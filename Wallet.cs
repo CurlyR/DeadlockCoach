@@ -110,13 +110,14 @@ namespace LaneCoach {
             !hasWalletFrame?"게임을 활성화하면 왼쪽 아래의 보유 영혼을 자동으로 읽어요.":
             noEngine?"Windows의 언어 옵션에서 광학 문자 인식(OCR)을 확인하세요.":
             suggested>=0?"읽은 잔액을 한 번 더 확인하고 있어요.":"숫자가 안 보이면 ‘영역 조절’에서 영혼 위치를 맞추세요.";
+        else if(Waiting)msg.Text="빠른 구매 대기열에서 다음 아이템을 확인하고 있어요.";
         else msg.Text=(n>=goalCost?"목표 달성  ·  안전할 때 상점에서 아이템을 확인하세요.":
             (goalCost-n).ToString("N0")+" 영혼 더 필요  ·  안전한 병사 막타부터 챙겨요.");
-        msg.Foreground=n>=goalCost?green:n<0?grey:gold;
-        Txt("Money").Foreground=n>=goalCost?green:n<0?grey:System.Windows.Media.Brushes.FloralWhite;
+        msg.Foreground=Waiting?grey:n>=goalCost?green:n<0?grey:gold;
+        Txt("Money").Foreground=!Waiting&&n>=goalCost?green:n<0?grey:System.Windows.Media.Brushes.FloralWhite;
         Txt("SmStatus").Text=n<0?Txt("Status").Text:
-            (manualCash?"수동 ":"")+n.ToString("N0")+" / "+goalCost.ToString("N0")+" 영혼"+(n>=goalCost?" · 상점 확인":"");
-        Txt("SmStatus").Foreground=n>=goalCost?green:grey;
+            (manualCash?"수동 ":"")+n.ToString("N0")+(Waiting?" 영혼 · 대기열 확인 중":" / "+goalCost.ToString("N0")+" 영혼"+(n>=goalCost?" · 상점 확인":""));
+        Txt("SmStatus").Foreground=!Waiting&&n>=goalCost?green:grey;
     }
  }
 }

@@ -83,6 +83,45 @@ namespace LaneCoach{
      Reset();tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
      Console.WriteLine("Single / dual layout, targets, timer, wallet and warnings passed");
    }
+   void CheckObjectives(){
+     Assert(QuickSetting.Parse("\"citadel_quickbuy_auto_buy_default\" \"1\"")==true&&
+        QuickSetting.Parse("citadel_quickbuy_auto_buy_default = false")==false&&QuickSetting.Parse("")==null,"saved setting");
+     var bag=new System.Collections.Generic.HashSet<string>{"3331811235","3077079169","380806748"};
+     Assert(new PurchaseGoal(ShopBook.ById["2152872419"],bag).Price==800,"two components");
+     Assert(new PurchaseGoal(ShopBook.ById["915014646"],bag).Price==4800,"nested component");
+     bag.Add("3261353684");
+     Assert(new PurchaseGoal(ShopBook.ById["915014646"],bag).Price==3200,"no double discount");
+     savedAuto=false;ChooseShop(ShopMode.Game);Assert(!FollowQueue,"respect disabled setting");
+     savedAuto=true;ChooseShop(ShopMode.Game);Assert(FollowQueue&&Waiting,"wait for queue");
+     var item=new PurchaseGoal(ShopBook.ById["84321454"],bag);
+     AcceptShop(item,shopEpoch,Now);Assert(Waiting,"ignore isolated detection");
+     AcceptShop(item,shopEpoch,Now);Assert(goalCost==1600&&!Waiting,"queue price");
+     bag.Add("1998374645");
+     var target=new PurchaseGoal(ShopBook.ById["2121044373"],bag);
+     int old=shopEpoch;
+     AcceptShop(target,old,Now);AcceptShop(target,old,Now);
+     Assert(goalCost==2400&&GoalName==target.Item.Name,"advance queue");
+     clock.Set(702,true,Now);ChooseMode(true);Consider(1910,Now);Consider(1910,Now);Render(true);
+     Assert(Txt("Buy").Text.Contains("490"),"balance vs upgrade price");
+     Assert(RiftReader.Opening("불안정한 균열이 열립니다...")&&RiftReader.Opening("An unstable rift is opening...")&&
+         !RiftReader.Opening("균열 점령 완료"),"opening notices");
+     Assert(rift.Earliest==680&&rift.Latest==800,"opening range");
+     Assert(!rift.Reading(true,700,1)&&!rift.Reading(false,701,1.5),"reject stray banner");
+     Assert(!rift.Reading(true,701,2)&&rift.Reading(true,702,2.6)&&rift.Open==721,"anchor first read");
+     Assert(!rift.Reading(true,704,4)&&rift.Earliest==1081&&rift.Latest==1201,"dedup and next range");
+     Assert(rift.Near(721)&&!rift.Near(750),"rift expires");
+     Render(true);PaintOverlay(702,true);
+     Assert(((TextBlock)liveCard.FindName("Left")).Text.Contains("19")&&((TextBlock)liveCard.FindName("Goal")).Text.Contains("12:01"),"rift and countdown");
+     Assert(((TextBlock)liveCard.FindName("Cash")).Text.Contains("탱크버스터")&&mapTargets.Length==0,"price in overlay, no invented side");
+     OverlayShot("rift-countdown",diagram);Shot("rift-dashboard");
+     ChooseShop(ShopMode.Manual,ShopBook.ById["84321454"]);AcceptShop(target,old,Now);
+     Assert(goalCost==1600,"late queue result ignored");
+     Modal("ShopPane","구매 목표");ShopLabels();Get<TextBox>("ShopQuery").Text="탱크버스터";Choices();
+     Assert(Get<StackPanel>("Choices").Children.Count==1,"search item");Shot("shop-search");ClosePanel();
+     Get<TextBox>("ShopQuery").Text="";ChooseMode(false);ChooseShop(ShopMode.Manual);savedAuto=null;
+     Reset();Assert(rift.Open<0,"clear rift on reset");
+     Console.WriteLine("Rift, auto-buy queue, component pricing and manual override passed");
+   }
    void Test(){
      try{
         Version next;
@@ -109,7 +148,11 @@ namespace LaneCoach{
         test.Set(500,true,102);test.Toggle(105);Assert(test.Time(107)==503,"hold");test.Toggle(107);Assert(test.Time(110)==506,"play");
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
+        ChooseShop(ShopMode.Manual);
         CheckOverlay();
+        CheckFocusClock();
+        Assert(ShopBook.All.Length>=150&&ShopBook.All.All(i=>i.Features!=null),"catalog and features paired");
+        CheckObjectives();
         Assert(Txt("CashMode").Text=="자동 인식 대기","default auto wallet");
         var first=new WalletSample{Amount=619,Height=1080};
         AcceptWallet(first,walletVersion,Now-4);
@@ -137,6 +180,14 @@ namespace LaneCoach{
                 var box=new System.Drawing.Rectangle(0,(int)Math.Round(.75*h)-(int)Math.Round(.65*h),(int)Math.Round(.27*h),(int)Math.Round(.17*h));
                 using(var img=new System.Drawing.Bitmap(f))
                 using(var strip=img.Clone(box,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+                   var q=new QuickBuy(img,h).Read();
+                   var queues=new System.Collections.Generic.Dictionary<string,string>{
+                       {"1036","84321454/1600"},{"1539","1804594021/3200"},{"1737","1235347618/1600"},
+                       {"2727","968099481/800"},{"2849","1193964439/3200"},{"Y203","787198704/2400"},
+                       {"Y209","1998374645/800"},{"Y210","2121044373/2400"}};
+                   string expected;queues.TryGetValue(Path.GetFileName(f).Split('-')[0],out expected);
+                   Assert((q==null?null:q.Item.Id+"/"+q.Price)==expected,"quickbuy fixture "+f);
+                   if(q!=null)Console.WriteLine("Queue "+Path.GetFileName(f)+" "+q.Item.English+" "+q.Price);
                    var sampleCash=System.Threading.Tasks.Task.Run(()=>GameClock.RecognizeWallet(strip,h,wallet,false,false)).Result;
                    Assert(sampleCash.Amount==values[i++],"auto find "+f+" read="+sampleCash.Amount);
                    AcceptWallet(sampleCash,walletVersion,Now);AcceptWallet(sampleCash,walletVersion,Now);

@@ -15,10 +15,12 @@ if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
     if(!$sdk){throw "Missing Windows Runtime metadata. Install Windows 10/11 SDK."}
     $lib+="/r:$($sdk.FullName)"
 }
-if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs')}
+if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs')}
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
+$lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
 $src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
+$src+=@('QuickBuy.cs','QuickSetting.cs','RiftReader.cs','Shop.cs','Rift.cs')
 foreach($file in @("Hud.cs","SoulReader.cs","Tactics.cs","Roam.cs","Player.cs","Visitors.cs")){if(Test-Path $file){$src+=$file}}
 & "$f\csc.exe" @lib @src
 if($LASTEXITCODE){throw "Compile failed"}

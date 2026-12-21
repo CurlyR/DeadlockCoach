@@ -7,19 +7,36 @@ namespace LaneCoach {
     // All seconds passed to this class use a monotonic time source.
     sealed class MatchClock {
         public bool Manual, Running, Synced, Game, Paused;
-        double basis, at, sampled=-100, changed=-100, prevAt;
+        double basis, at, sampled=-100, changed=-100, prevAt, firstAt;
+        double focusAt=double.NegativeInfinity, lastCapture=double.NegativeInfinity;
+        bool held;
+        int frozen;
         int previous=-1, candidateCount, first;
         public int Generation { get; private set; }
-        public bool Lost(double now){ return Synced && now-sampled>5.0; }
+        public bool Reconnecting { get { return held && Game; } }
+        public bool Lost(double now){ return Synced && (held || now-sampled>5.0); }
+        // Focus comes from the UI tick, independent of slow or failed OCR.
+        // Keep the last trusted basis for validating new reads after Alt+Tab.
+        public bool SetFocused(bool active,double now) {
+            if(Game==active || now<focusAt)return false;
+            if(Synced&&!held){frozen=Time(now);held=true;}
+            Generation++;
+            Game=active;
+            focusAt=now;
+            previous=-1;candidateCount=0;
+            return true;
+        }
         public int Time(double now){
+            if(held)return frozen;
             double dt = Manual ? (Running?now-at:0) :
                 (Synced && !Paused? Math.Min(5.0,now-at) : 0);
             return Math.Max(0,Math.Min(59999,(int)(basis+Math.Max(0,dt))));
         }
         public void Reset(){
             Generation++;
-            Manual=Running=Synced=Paused=Game=false;
+            Manual=Running=Synced=Paused=Game=held=false;
             basis=0;
+            focusAt=lastCapture=double.NegativeInfinity;
             previous=-1;candidateCount=0;
             sampled=changed=-100;
         }
@@ -35,28 +52,41 @@ namespace LaneCoach {
             at=now;Running=!Running;
         }
         public void Observe(int s,double now,bool game) {
-            if(Manual)return;
-            Game=game;
+            Observe(s,now,game,now);
+        }
+        public void Observe(int s,double now,bool game,double received) {
+            if(Manual||now<focusAt||now<=lastCapture||received-now>1.6)return;
+            lastCapture=now;
+            SetFocused(game,game?now:received);
             if(!game||s<0||s>=6000)return;
             bool stale=Lost(now);
             int delta=s-previous;
             double interval=now-prevAt;
-            if(previous>=0 && interval<=3.6 && delta>=0 && Math.Abs(interval-delta)<1.2) candidateCount++;
-            else {candidateCount=1;first=s;}
+            if(previous>=0 && interval<=3.6 && delta>=0 && (delta==0 || Math.Abs(interval-delta)<1.2))candidateCount++;
+            else {candidateCount=1;first=s;firstAt=now;}
             previous=s;prevAt=now;
 
-            // Initial lock needs a forward-moving clock. Larger changes need an
-            // independent sequence, so one misread never skips an objective.
-            bool lockable=candidateCount>=2 && s>first;
+            // Never bridge a focus change with one read. Accept a paused return
+            // only after repeated agreement within the possible elapsed time.
+            bool plausible=!Synced||s<=basis+(now-sampled)+1.45;
+            // A persistently bad initial minute must not prevent future recovery.
+            // A physically impossible jump requires a longer, advancing series.
+            bool corrected=candidateCount>=4 && s-first>=3 &&
+                Math.Abs((s-first)-(now-firstAt))<1.2;
+            bool lockable=(plausible||corrected) && candidateCount>=2 && s>first;
+            bool fixedClock=stale && plausible && s>=basis && s==first &&
+                candidateCount>=3 && now-firstAt>=1.65;
             bool near=Synced && !stale && (s==basis || (s>basis && Math.Abs(s-(basis+now-at))<=1.45) ||
                   (Paused && s>basis && s-basis<=2));
-            if(!near && !(lockable && (!Synced||stale||candidateCount>=3)))return;
-            if(Synced && !stale && s==basis){
+            if(!near && !fixedClock && !(lockable && (!Synced||stale||candidateCount>=3)))return;
+            if(fixedClock){
+                Paused=true;changed=now;
+            } else if(Synced && !stale && s==basis){
                 if(now-changed>1.85)Paused=true;
             } else {
                 Paused=false;changed=now;
             }
-            basis=s;at=sampled=now;Synced=true;
+            basis=s;at=sampled=now;Synced=true;held=false;
         }
     }
     static partial class GameClock {
@@ -101,7 +131,9 @@ namespace LaneCoach {
                     using(var g=Graphics.FromImage(img))g.CopyFromScreen(origin.X+box.X,origin.Y+box.Y,0,0,box.Size);
                     if(GetForegroundWindow()!=win)return -1;
                     if(reader==null) reader=new ClockReader();
-                    return reader.Read(img);
+                    int result=reader.Read(img);
+                    if(GetForegroundWindow()!=win){game=false;return -1;}
+                    return result;
                 }
             }catch(Exception){return -1;}
             finally{if(previous!=IntPtr.Zero) SetThreadDpiAwarenessContext(previous);}

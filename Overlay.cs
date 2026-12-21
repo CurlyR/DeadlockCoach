@@ -181,18 +181,20 @@ namespace LaneCoach {
         var left=(TextBlock)card.FindName("Left");
         left.Text=remaining<60?remaining+"초 후":Stamp(remaining)+" 후";
         left.Foreground=remaining<=30?mark:grey;
-        ((TextBlock)card.FindName("Goal")).Text=next.Label;
+        bool announce=ClockReady&&rift.Inline(seconds,next.Time);
+        if(announce){left.Text=rift.Prefix(seconds);left.Foreground=gold;}
+        ((TextBlock)card.FindName("Goal")).Text=announce?rift.Caption(seconds):next.Label;
+        if(ClockReady&&rift.Near(seconds)&&!risk&&!pinned&&!stopped)action.Text="균열이 표시된 다리와 아군 확인";
         var cash=(TextBlock)card.FindName("Cash");
         ((Border)card.FindName("CashBox")).Visibility=HasCash?Visibility.Visible:Visibility.Collapsed;
-        cash.Text=HasCash?(manualCash?"수동 ":"영혼 ")+balance.ToString("N0")+" / "+goalCost.ToString("N0"):"";
-        cash.Foreground=balance>=goalCost?green:grey;
+        cash.Text=HasCash?(manualCash?"수동 ":GoalName!=""?GoalName+" ":"영혼 ")+balance.ToString("N0")+(Waiting?"":" / "+goalCost.ToString("N0")):"";
+        cash.Foreground=!Waiting&&balance>=goalCost?green:grey;
     }
     bool OverlayEnabled {
         get{return single&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
     }
-    void UpdateOverlay(){
-        D.Rectangle client;
-        if(!OverlayEnabled||!GameClock.ActiveClient(out client)){HideOverlay();return;}
+    void UpdateOverlay(bool active,D.Rectangle client){
+        if(!OverlayEnabled||!active){HideOverlay();return;}
         if(overlay==null)CreateOverlay();
         if(!overlay.IsVisible&&!PrepareOverlay()){HideOverlay();return;}
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);

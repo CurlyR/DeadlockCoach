@@ -99,6 +99,7 @@ namespace LaneCoach {
         });
     }
     void ResetHud(){
+        ClearShop();
         framesVersion++;manualCash=false;InvalidateWallet();
         latestMap=latestWallet=null;goodBalance=goodTime=-100;
         Get<Image>("Preview").Source=null;
@@ -120,20 +121,22 @@ namespace LaneCoach {
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");
-        Txt("Cost").Text=goalCost.ToString("N0");
-        Btn("Cheaper").IsEnabled=goalCost>800; Btn("Dearer").IsEnabled=goalCost<6400;
+        ShopLabels();
         ShowMoney(n);
-        if(s>=35 && s<90){
+        if(s>=35&&s<90&&Waiting){
+            Txt("MainTip").Text="병사와 영혼을 챙기며 구매 준비";
+            Txt("Detail").Text="상점에서 필요한 아이템을 빠른 구매에 등록해요.\n목표가 잡히면 보유 영혼과 비교해 알려드려요.";
+        }else if(s>=35 && s<90){
             Txt("MainTip").Text=(n>=goalCost?"안전하면 첫 아이템을 사요":n>=0?"다음 병사와 영혼을 챙겨요":"첫 웨이브 뒤 잔액을 확인해요");
             Txt("Detail").Text=(n>=goalCost?"보유 영혼이 구매 목표에 도달했어요. 상점에 다녀온 뒤 먹을 수 있는 다음 병사를 확인해요.":n>=0?"상대가 장전할 때 짧게 압박해요. 우리 병사가 쓰러지면 상대의 공중 구슬을 쏴서 영혼을 뺏어요.":"보유 영혼이 목표에 도달했는지 직접 확인해요. 부족하면 다음 병사를 잡고 공중 구슬도 쏘세요.");
         }
-        Txt("ItemIdea").Text=s<300?"잦은 딜 교환에는 추가 재생을 고려하세요.":s<600?"적의 주력 공격에 맞춰 방어 아이템을 골라요.":"부품이 있다면 업그레이드에 필요한 차액을 설정하세요.";
-        DrawTarget(s);Explain(s);
+        ShowRift(s);DrawTarget(s);Explain(s);
         if(single&&!mini&&currentGoal>=0&&(overlay==null||!overlay.IsVisible))
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }
     void EditCost(int d){
-        goalCost=Math.Max(800,Math.Min(6400,goalCost+d));PaintHud(clock.Time(Now));
+        manualPrice=Math.Max(800,Math.Min(6400,(Waiting?0:goalCost)+d));
+        ChooseShop(ShopMode.Manual);
     }
     void SetCash(){
         int n;

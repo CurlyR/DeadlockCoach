@@ -19,7 +19,7 @@
     <TextBlock x:Name="Goal" FontSize="15" FontWeight="SemiBold" Foreground="#D7E3DE"/>
    </Viewbox>
    <Border x:Name="CashBox" Grid.Column="3" Grid.Row="1" Margin="7,3,0,3" Padding="9,0,0,0" BorderBrush="#496360" BorderThickness="1,0,0,0">
-    <TextBlock x:Name="Cash" VerticalAlignment="Center" FontSize="14" Foreground="#94E6C3" FontWeight="SemiBold"/>
+    <Viewbox MaxWidth="149" StretchDirection="DownOnly"><TextBlock x:Name="Cash" VerticalAlignment="Center" FontSize="14" Foreground="#94E6C3" FontWeight="SemiBold"/></Viewbox>
    </Border>
   </Grid>
  </Border>

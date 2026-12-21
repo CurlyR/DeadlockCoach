@@ -86,6 +86,7 @@
       <Border Margin="24,2,0,0" VerticalAlignment="Center" Background="#283F3C" BorderBrush="#41645C" BorderThickness="1" CornerRadius="6" Padding="13,4,13,6">
        <TextBlock x:Name="Stage" Foreground="#9BEACB" FontSize="16" FontWeight="Bold" Text="라인전"/>
       </Border>
+      <Button x:Name="Rift" Background="#EB16282D" BorderBrush="#46615A" Padding="12,7" FontSize="15" Margin="12,2,0,0" VerticalAlignment="Center"/>
      </StackPanel>
      <Viewbox Width="635" Height="60" StretchDirection="DownOnly" HorizontalAlignment="Left" Stretch="Uniform">
       <TextBlock x:Name="MainTip" FontWeight="Bold" FontSize="38" Foreground="#FFF9E9" Text="엄폐하면서 병사 막타부터"/>
@@ -158,13 +159,13 @@
       <TextBlock Text="보유 영혼" VerticalAlignment="Center" FontWeight="Bold" FontSize="17"/>
       <TextBlock x:Name="Money" Text="—" MinWidth="125" FontFamily="Bahnschrift" FontSize="31" Foreground="{StaticResource Green}" Margin="18,3,0,0" VerticalAlignment="Center"/>
       <Border Width="1" Background="#344747" Height="32" Margin="12,0,26,0"/>
-      <TextBlock Text="다음 구매 목표" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontWeight="Bold" Margin="0,0,14,0"/>
+      <Button x:Name="ShopGoal" Content="구매 목표  ▾" Padding="10,7" ToolTip="빠른 구매 연동 · 아이템 직접 선택" Background="#233C36" Foreground="{StaticResource Green}" FontWeight="Bold" Margin="0,0,8,0"/>
       <Button x:Name="Cheaper" Content="−" Style="{StaticResource Outline}" Height="36" FontSize="20" Padding="0" Width="36"/>
-      <TextBlock x:Name="Cost" Text="800" FontFamily="Bahnschrift" VerticalAlignment="Center" TextAlignment="Center" Width="99" FontSize="23" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Cost" Text="800" FontFamily="Bahnschrift" VerticalAlignment="Center" TextAlignment="Center" Width="90" FontSize="23" FontWeight="SemiBold"/>
       <Button x:Name="Dearer" Content="+" Style="{StaticResource Outline}" Height="36" FontSize="20" Padding="0" Width="36" Margin="0"/>
      </StackPanel>
-     <TextBlock x:Name="Buy" VerticalAlignment="Bottom" Margin="5,0,0,24" FontWeight="SemiBold" FontSize="18" Foreground="{StaticResource Mist}"/>
-     <TextBlock x:Name="ItemIdea" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,0,24" FontSize="15" Foreground="{StaticResource Gold}" Text="잦은 딜 교환에는 추가 재생을 고려하세요."/>
+     <TextBlock x:Name="Buy" Width="625" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5,0,0,24" FontWeight="SemiBold" FontSize="18" Foreground="{StaticResource Mist}"/>
+     <TextBlock x:Name="ItemIdea" MaxWidth="370" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,0,24" FontSize="15" Foreground="{StaticResource Gold}" Text="잦은 딜 교환에는 추가 재생을 고려하세요."/>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,20,0,0" HorizontalAlignment="Right" Height="40">
       <TextBlock x:Name="CashMode" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Green}" Text="자동 인식 대기" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <Button x:Name="RestoreCash" Visibility="Collapsed" Style="{StaticResource Outline}" Height="40" Foreground="{StaticResource Green}" Content="자동 인식 켜기"/>
@@ -237,6 +238,19 @@
         </Grid>
         <TextBlock Style="{StaticResource Sub}" Margin="0,15,0,0" Text="변경값은 현재 실행 중에 바로 적용돼요. 자동 감지가 틀릴 때 노랑 방향과 내 라인을 직접 선택하세요. 추천 원은 대략적인 위치예요. 직접 핀을 찍으면 다음 목표에서 자동으로 해제돼요."/>
        </StackPanel>
+       <StackPanel x:Name="ShopPane" Margin="0,16,0,0">
+        <TextBlock Style="{StaticResource Sub}" Text="게임 설정은 저장된 자동 구매 기본값을 따릅니다. 설정을 찾지 못하면 보이는 대기열을 사용해요. 코치는 목표 금액만 바꾸며 실제 구매는 게임에서 처리합니다."/>
+        <StackPanel Orientation="Horizontal" Margin="-8,14,0,12">
+         <Button x:Name="FollowGame" Style="{StaticResource Outline}" Content="게임 설정"/>
+         <Button x:Name="FollowQueue" Style="{StaticResource Outline}" Content="빠른 구매 연동"/>
+         <Button x:Name="FollowManual" Style="{StaticResource Outline}" Content="직접 선택"/>
+        </StackPanel>
+        <TextBlock x:Name="ShopState" Foreground="{StaticResource Gold}" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,18"/>
+        <TextBlock Text="직접 선택할 아이템 검색" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+        <TextBox x:Name="ShopQuery" Background="#10191B" Foreground="White" BorderBrush="#45635F" FontSize="17" Padding="11,8" CaretBrush="#86DFBB" MaxLength="50"/>
+        <ScrollViewer x:Name="ShopScroll" Height="245" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"><StackPanel x:Name="Choices"/></ScrollViewer>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,0" Text="목록은 정가입니다. 화면에서 확인된 부품 가격을 빼고 목표를 계산해요. ± 버튼으로 금액을 고정할 수도 있어요."/>
+       </StackPanel>
        <StackPanel x:Name="MoneyPane" Margin="0,18,0,0">
         <TextBlock Style="{StaticResource Sub}" Text="직접 입력한 잔액은 다시 입력하거나 자동 인식으로 전환할 때까지 유지돼요. 누적 영혼이 아닌 왼쪽 아래의 큰 숫자를 입력하세요."/>
         <StackPanel Orientation="Horizontal" Margin="0,16">
@@ -259,7 +273,7 @@
        <TextBlock x:Name="KeyNotice" Foreground="{StaticResource Gold}" TextWrapping="Wrap" FontSize="14"/>
       </StackPanel>
       <StackPanel x:Name="TablePane">
-       <TextBlock Margin="0,5,0,14" Style="{StaticResource Sub}" Text="경기 시간 기준이에요. 균열은 게임 내 알림을, 단지와 보스는 미니맵을 먼저 확인하세요."/>
+       <TextBlock Margin="0,5,0,14" Style="{StaticResource Sub}" Text="첫 균열 점령은 11:20~13:20 사이로 예상해요. 개방 예고가 뜰 때 Ctrl+F7로 20초를 직접 맞출 수 있어요. 다음 균열까지 약 6~8분이며 게임 안내를 우선하세요."/>
        <ScrollViewer x:Name="Scroll" Height="482" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="FullList" Margin="0,0,15,0"/></ScrollViewer>
        <TextBlock Text="35분 이후에도 다리 버프와 영혼 단지는 5분마다 확인하세요." Foreground="{StaticResource Gold}" Margin="0,16,0,0"/>
       </StackPanel>

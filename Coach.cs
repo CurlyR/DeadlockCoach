@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -109,8 +109,8 @@ namespace LaneCoach {
             state=paused?"수동 일시 정지":"수동 타이머";
             hint="시계는 직접 맞추고 지도와 잔액은 설정에 따라 읽어요.";
         }else if(lost){
-            state="시계 인식 중단";
-            hint="게임으로 돌아가면 다시 맞춰요. 안 되면 시간을 입력하세요.";
+            state=clock.Reconnecting?"경기 시간 다시 확인 중":clock.Game?"시계 인식 중단":"다른 창 사용 중 · 시간 고정";
+            hint=clock.Game?"상단 시계를 연속으로 확인한 뒤 경기 시간에 맞춰요.":"데드락으로 돌아가면 게임 시계를 다시 읽어요.";
         }else if(clock.Synced){
             state=clock.Paused?"게임 시계 멈춤":"게임 시계 연결됨";
             hint="상단 시계와 자동으로 맞추고 있어요.";
@@ -187,14 +187,26 @@ namespace LaneCoach {
         Btn("Bell").ToolTip=sound?"로밍 주의 및 주요 목표 30초 전 알림음 켜짐 · 눌러서 끄기":"로밍 주의 및 주요 목표 30초 전 알림음 꺼짐 · 눌러서 켜기";
         if(sound)Chime();
     }
+    bool foreground;
     void Update(){
-        Render();
-        UpdateOverlay();
+        System.Drawing.Rectangle client;
+        bool active=GameClock.ActiveClient(out client);
         double then=Now;
+        if(clock.SetFocused(active,then))nextSample=0;
+        if(foreground!=active){
+            if(!active)awayAt=then;
+            foreground=active;nextSample=nextFrame=0;
+            framesVersion++;goodTime=-100;movement=new Movement();directionVotes=0;
+            InvalidateWallet();ClearShop();rift.ClearCandidate();
+        }
+        Render();
+        UpdateOverlay(active,client);
+        if(!active)return;
         PollWallet(then);
-        if(then>=nextFrame&&!frameBusy && (clock.Manual || clock.Game))UpdateHud(then);
+        PollShop(then);PollRift(then);
+        if(then>=nextFrame&&!frameBusy)UpdateHud(then);
         if(clock.Manual||busy||then<nextSample)return;
-        nextSample=then+.84;
+        nextSample=then+(clock.Reconnecting?.53:.84);
         busy=true;int gen=clock.Generation;
         ThreadPool.QueueUserWorkItem(delegate{
             bool game;
@@ -202,7 +214,9 @@ namespace LaneCoach {
             if(!closing) win.Dispatcher.BeginInvoke(new Action(delegate{
                 busy=false;
                 if(gen!=clock.Generation)return;
-                clock.Observe(result,then,game);
+                int before=clock.Time(Now);
+                clock.Observe(result,then,game,Now);
+                if(before>clock.Time(Now)+60){ResetHud();lastRing=-1;rift.Reset();}
                 Render();
             }));
         });
@@ -211,7 +225,7 @@ namespace LaneCoach {
     void Modal(string name,string title){
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane"})
+        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
     }
@@ -244,7 +258,7 @@ namespace LaneCoach {
         if(Blocking) return;
         clock.Toggle(Now);Render(true);
     }
-    void Reset(){ResetHud();clock.Reset();lastRing=-1;nextSample=0;Render(true);}
+    void Reset(){ResetHud();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
     double Scale{get{var src=HwndSource.FromHwnd(hwnd);return src!=null&&src.CompositionTarget!=null?src.CompositionTarget.TransformToDevice.M11:1.0;}}
     Forms.Screen Current {get{return Forms.Screen.FromHandle(hwnd);}}
     void Place(Forms.Screen screen,bool expand) {
@@ -294,6 +308,7 @@ namespace LaneCoach {
             if(wp.ToInt32()==81)Toggle();
             if(wp.ToInt32()==82)Mini();
             if(wp.ToInt32()==83&&!Blocking)ChangeMode(!single);
+            if(wp.ToInt32()==84&&!Blocking)MarkRift(true);
             handled=true;
         }
         return IntPtr.Zero;
@@ -303,6 +318,8 @@ namespace LaneCoach {
         Get<Border>("Sky").Background=new Night().Create();
         Txt("UpdateLabel").Text=Updater.Label;
         InitHud();
+        InitShop();
+        Bind("Rift",MarkRift);
         Bind("Solo",()=>ChangeMode(true));Bind("Dual",()=>ChangeMode(false));
         ChooseMode(Forms.Screen.AllScreens.Length==1);
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
@@ -332,6 +349,8 @@ namespace LaneCoach {
             hotPlay=GameClock.RegisterHotKey(hwnd,81,0x4002,0x77);
             hotMini=GameClock.RegisterHotKey(hwnd,82,0x4002,0x78);
             hotMode=GameClock.RegisterHotKey(hwnd,83,0x4002,0x79);
+            hotRift=GameClock.RegisterHotKey(hwnd,84,0x4002,0x76);
+            if(!hotRift)Txt("KeyNotice").Text+="Ctrl+F7 사용 중 · 균열 버튼을 사용하세요. ";
             if(!hotMode){
                 Btn("Solo").ToolTip="게임 미니맵 위에 두 줄로 안내";
                 Btn("Dual").ToolTip="큰 창에서 지도와 상세 안내 보기";
@@ -346,6 +365,7 @@ namespace LaneCoach {
             if(hotPlay)GameClock.UnregisterHotKey(hwnd,81);
             if(hotMini)GameClock.UnregisterHotKey(hwnd,82);
             if(hotMode)GameClock.UnregisterHotKey(hwnd,83);
+            if(hotRift)GameClock.UnregisterHotKey(hwnd,84);
             if(overlay!=null)overlay.Close();
         };
         Render(true);

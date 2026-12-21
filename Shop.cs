@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace LaneCoach {
+ partial class Coach {
+    enum ShopMode { Game, Queue, Manual }
+    ShopMode shopMode=ShopMode.Game;
+    bool? savedAuto;
+    bool readingShop,readingSetting;
+    int shopEpoch,manualPrice=800;
+    double nextShop,nextSetting,seenItem=-100;
+    PurchaseGoal pending,goal;
+    ShopItem chosen;
+    bool FollowQueue {get{return shopMode==ShopMode.Queue||shopMode==ShopMode.Game&&savedAuto!=false;}}
+    bool Waiting {get{return FollowQueue&&goal==null;}}
+    string GoalName {get{return goal!=null?goal.Item.Name:chosen!=null?chosen.Name:"";}}
+    string ShopStatus {
+        get {
+            if(shopMode==ShopMode.Manual)return chosen==null?"직접 설정":"직접 선택";
+            if(shopMode==ShopMode.Queue)return "빠른 구매 연동";
+            return savedAuto==false?"자동 구매 꺼짐":savedAuto==true?"게임 설정 · 자동 구매":
+                !clock.Game&&goal==null?"게임 설정":"설정 미확인 · 대기열 기준";
+        }
+    }
+    void ShopLabels(){
+        Txt("Cost").Text=Waiting?"—":goalCost.ToString("N0");
+        Btn("Cheaper").IsEnabled=!Waiting&&goalCost>800;
+        Btn("Dearer").IsEnabled=Waiting||goalCost<6400;
+        string detail=Waiting?(!hudOn?"화면 인식 꺼짐":clock.Game?"첫 아이템 확인 중":"빠른 구매 대기"):
+          GoalName==""?"금액 고정":GoalName+(goalCost<goal.Item.Price?" · 부품 반영":"");
+        Txt("ItemIdea").Text=ShopStatus+"  /  "+detail;
+        if(Get<StackPanel>("ShopPane").Visibility==Visibility.Visible){
+            Txt("ShopState").Text=ShopStatus+"  ·  "+detail+(Waiting?"":"  ·  "+goalCost.ToString("N0")+" 영혼");
+            Btn("FollowGame").Foreground=shopMode==ShopMode.Game?green:grey;
+            Btn("FollowQueue").Foreground=shopMode==ShopMode.Queue?green:grey;
+            Btn("FollowManual").Foreground=shopMode==ShopMode.Manual?green:grey;
+        }
+    }
+    void ClearShop(){
+        shopEpoch++;nextShop=0;seenItem=-100;pending=null;
+        goal=chosen==null?null:new PurchaseGoal(chosen,new HashSet<string>());
+        goalCost=goal!=null?goal.Price:manualPrice;
+    }
+    void ChooseShop(ShopMode mode,ShopItem selected=null){
+        shopMode=mode;chosen=selected;
+        ClearShop();PaintHud(clock.Time(Now));
+    }
+    void AcceptShop(PurchaseGoal data,int epoch,double stamp){
+        if(epoch!=shopEpoch||!hudOn)return;
+        if(FollowQueue&&goal!=null&&data!=null&&!data.Same(goal)){
+            goal=null;goalCost=manualPrice;
+        }
+        if(data==null||stamp-seenItem>1.6||!data.Same(pending)){
+            pending=data;
+            if(data!=null)seenItem=stamp;
+            return;
+        }
+        seenItem=stamp;
+        if(!data.Same(goal)){
+            goal=data;goalCost=data.Price;
+            PaintHud(clock.Time(Now));
+        }
+    }
+    void PollShop(double now){
+        if(shopMode==ShopMode.Game&&!readingSetting&&now>=nextSetting){
+            nextSetting=now+8;readingSetting=true;
+            ThreadPool.QueueUserWorkItem(delegate{
+                var value=QuickSetting.Read();
+                if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
+                    readingSetting=false;
+                    if(savedAuto==value)return;
+                    savedAuto=value;
+                    if(shopMode==ShopMode.Game)ClearShop();
+                }));
+            });
+        }
+        if(!hudOn||(!FollowQueue&&chosen==null))return;
+        if(goal!=null&&now-seenItem>2.1&&(chosen==null||goal.Price!=chosen.Price))ClearShop();
+        if(readingShop||now<nextShop)return;
+        int gen=shopEpoch;var selected=chosen;
+        nextShop=now+.49;readingShop=true;
+        ThreadPool.QueueUserWorkItem(delegate{
+            var result=GameClock.Purchase(selected);
+            if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
+                readingShop=false;
+                if(Now-now<1.3)AcceptShop(result,gen,now);
+            }));
+        });
+    }
+    void Choices(){
+        var list=Get<StackPanel>("Choices");list.Children.Clear();
+        string q=Get<TextBox>("ShopQuery").Text.Trim().Replace(" ","").ToLowerInvariant();
+        foreach(var entry in ShopBook.All.Where(x=>(x.Name+x.English+x.Category+x.Price).Replace(" ","").ToLowerInvariant().Contains(q))){
+            var item=entry;
+            var row=Row(278,140,125);
+            Add(row,Text(item.Name,16,white,true),0);
+            Add(row,Text(item.Category,15,grey),1);
+            var price=Text(item.Price.ToString("N0")+" 영혼",15,gold);
+            price.HorizontalAlignment=HorizontalAlignment.Right;Add(row,price,2);
+            var b=new Button{Content=row,Height=43,ToolTip=item.English};
+            b.Click+=delegate{ChooseShop(ShopMode.Manual,item);ClosePanel();};
+            list.Children.Add(b);
+        }
+        if(list.Children.Count==0)list.Children.Add(Text("이름이나 가격을 다시 확인하세요.",15,grey));
+        Get<ScrollViewer>("ShopScroll").ScrollToHome();
+    }
+    void InitShop(){
+        Bind("ShopGoal",()=>{
+            Modal("ShopPane","구매 목표");
+            ShopLabels();Choices();Get<TextBox>("ShopQuery").Focus();
+        });
+        Bind("FollowGame",()=>{ChooseShop(ShopMode.Game);nextSetting=0;ClosePanel();});
+        Bind("FollowQueue",()=>{ChooseShop(ShopMode.Queue);ClosePanel();});
+        Bind("FollowManual",()=>{ChooseShop(ShopMode.Manual);Get<TextBox>("ShopQuery").Focus();});
+        Get<TextBox>("ShopQuery").TextChanged+=delegate{Choices();};
+    }
+ }
+}

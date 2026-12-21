@@ -69,7 +69,7 @@ namespace LaneCoach {
     Point[] mapTargets=new Point[0];
     void DrawTarget(int t) {
         int beat=t%300;
-        bool shop=HasCash&&balance>=goalCost;
+        bool shop=!Waiting&&HasCash&&balance>=goalCost;
         int side=lane==2?1:0;
         Point[] targets;
         string label;
@@ -83,7 +83,7 @@ namespace LaneCoach {
         else if(t<475){targets=new[]{Guardians[lane]};label="병사와 상대 가디언 압박";}
         else if(t<570){targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};label="파트너가 안전하면 옆 라인 지원";}
         else if(t<660){targets=new[]{Pads[flipped?1:0]};label="노란 라인 단지 근처에서 엄호";}
-        else if(t<720){targets=Bridges;label="균열 안내가 뜬 쪽 다리로 합류";}
+        else if(t<720){targets=Bridges;label="균열 예고가 뜨면 해당 다리 확인";}
         else if(beat<45&&t>=900){targets=Bridges;label="단지 위치와 다리 버프 확인";}
         else if(t<1080){targets=Guardians;label="남아 있는 가디언 중 가까운 곳";}
         else if(t<1200){targets=Walkers;label="아군 병사가 닿은 워커 확인";}
@@ -99,6 +99,9 @@ namespace LaneCoach {
         }
         if(MapLive&&RoamWindow(t)&&movement.VisibleHere>=2&&(!tracking||Now-movement.LastPlayer<4)) {
             targets=new[]{HomeGuards[lane]};label="파트너와 함께 라인 수비";
+        }
+        if(ClockReady&&rift.Near(t)){
+            targets=new Point[0];label="게임에 균열이 표시된 다리와 아군 확인";
         }
         if(previousStage!=label){manualPin=null;previousStage=label;}
         string key=label+"-"+lane+"-"+flipped+"-"+hidePins;
@@ -122,7 +125,7 @@ namespace LaneCoach {
         }
     }
     bool ShopWindow(int t){
-        return HasCash&&balance>=goalCost&&t>=30&&t<480&&(t<260||t>340);
+        return !Waiting&&HasCash&&balance>=goalCost&&t>=30&&t<480&&(t<260||t>340);
     }
     void Ring(Canvas cv,double x,double y,double rad,Brush color,double width) {
         var e=new Ellipse{Width=rad*2,Height=rad*2,Stroke=color,StrokeThickness=width};
