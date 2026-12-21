@@ -49,7 +49,7 @@ namespace LaneCoach {
  partial class Coach {
     bool single,hotMode;
     Window overlay;
-    Canvas overlayStage,overlayPins;
+    Canvas overlayStage,overlayPins,overlaySlots;
     Viewbox liveCard,previewCard,overlayMap;
     D.Rectangle lastClient;
     Point[] drawnTargets;
@@ -99,7 +99,11 @@ namespace LaneCoach {
     void CreateOverlay(){
         liveCard=CreateCard();
         overlayPins=new Canvas{Width=424,Height=424,ClipToBounds=true};
-        overlayMap=new Viewbox{Child=overlayPins,Stretch=Stretch.Fill};
+        overlaySlots=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
+        BuildSlots(overlaySlots,false);
+        var layers=new Grid{Width=424,Height=424,ClipToBounds=true};
+        layers.Children.Add(overlaySlots);layers.Children.Add(overlayPins);
+        overlayMap=new Viewbox{Child=layers,Stretch=Stretch.Fill};
         overlayStage=new Canvas();
         overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
         overlay=new Window{
@@ -142,9 +146,10 @@ namespace LaneCoach {
         }
     }
     void PaintOverlay(int seconds,bool aligned){
+        PaintSlots(overlaySlots,seconds,aligned);
         bool risk=aligned&&showingRisk;
         bool confirmed=!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4;
-        bool show=aligned&&!risk&&!hidePins&&(confirmed||manualPin.HasValue||seconds>=570);
+        bool show=aligned&&!risk&&returning<0&&!hidePins&&(confirmed||manualPin.HasValue||seconds>=570);
         var targets=show?mapTargets:emptyPins;
         Point threat=new Point(-1,-1);
         if(risk&&movement.OriginSpot.X>0&&movement.AlertUntil-Now>4.1)
@@ -156,9 +161,9 @@ namespace LaneCoach {
             if(threat.X>=0)OverlayPin(pins,threat,danger,true);
             drawnTargets=targets;drewRisk=risk;drewPin=manualPin.HasValue;lastThreat=threat;
         }
-        PaintCard(liveCard,seconds,risk,show);
+        PaintCard(liveCard,seconds,risk,show,aligned);
     }
-    void PaintCard(Viewbox card,int seconds,bool risk,bool show){
+    void PaintCard(Viewbox card,int seconds,bool risk,bool show,bool aligned=true){
         bool stopped=clock.Manual?!clock.Running:clock.Paused;
         var time=(TextBlock)card.FindName("Time");
         time.Text=Stamp(seconds);
@@ -185,6 +190,14 @@ namespace LaneCoach {
         if(announce){left.Text=rift.Prefix(seconds);left.Foreground=gold;}
         ((TextBlock)card.FindName("Goal")).Text=announce?rift.Caption(seconds):next.Label;
         if(ClockReady&&rift.Near(seconds)&&!risk&&!pinned&&!stopped)action.Text="균열이 표시된 다리와 아군 확인";
+        if(aligned&&!risk&&returning>=0){
+            action.Text=ReturnText(returning);action.Foreground=mark;
+        }else if(!risk&&SlotsEnabled&&slotNotice!=""&&!defend&&!rift.Near(seconds)){
+            action.Text=slotNotice;action.Foreground=slotColor;
+        }else if(!risk&&SlotsEnabled&&!announce&&remaining>30&&nextSlot>=0&&slotDue[nextSlot]-seconds<remaining){
+            left.Text=Stamp(slotDue[nextSlot]-seconds)+" 후";left.Foreground=slotColor;
+            ((TextBlock)card.FindName("Goal")).Text="슬롯 · "+slotSites[nextSlot].Name;
+        }
         var cash=(TextBlock)card.FindName("Cash");
         ((Border)card.FindName("CashBox")).Visibility=HasCash?Visibility.Visible:Visibility.Collapsed;
         cash.Text=HasCash?(manualCash?"수동 ":GoalName!=""?GoalName+" ":"영혼 ")+balance.ToString("N0")+(Waiting?"":" / "+goalCost.ToString("N0")):"";

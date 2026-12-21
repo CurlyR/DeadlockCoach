@@ -1,12 +1,28 @@
 # 데드락 코치 개발 가이드
 
-**소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 다른 PC에서 이어서 작업할 때는 최신 `main`을 받으세요. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
+**소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
+
+## 라인 복귀 경고와 슬롯머신 타이머 · v1.3.2
+
+### 라인 복귀 경고
+
+[라인 파밍 공략](https://obeloworks.com/guide/lane-farming/)을 참고했습니다. `Waves.cs`는 아군 쪽 라인을 따라 붉은 병사 점을 찾고 구조물, 영웅 테두리, 집라인과 고립된 점을 걸러냅니다. `LaneReturn.cs`는 최근 35초 안에 확인한 라인이나 수동 지정 라인을 기준으로 내 위치가 라인 밖에 있고 적 병사 무리가 0.45초 이상 세 번 연속 보이면 최대 6초 동안 복귀를 안내합니다. 같은 라인의 알림 간격은 최소 24초입니다. 위치를 놓쳤거나 이미 라인으로 돌아왔으면 안내를 내립니다. 적 영웅 접근 경고가 우선입니다.
+
+`WaveTests.cs`는 네 가지 배율의 모의 화면과 선택 자료인 `wavetest/*.png` 다섯 장을 검사합니다. `Test.cs`의 1080p·1440p 공개 자료에서도 슬롯머신 표시 전후의 병사 판독을 비교했습니다. `FarmingTests.cs`에서 라인 이탈, 복귀, 경고 우선순위, 시계 전환과 재생성 시각을 검사합니다. 실제 일반전의 오탐률은 아직 측정하지 않았습니다.
+
+### 슬롯머신 표시와 재생성 타이머
+
+- **위치**는 일반전 빌드 27545739의 `dl_midtown`에서 확인한 11개 캠프 중심입니다. [Deadlock API 지도](https://api.deadlock-api.com/v1/assets/map)의 `neutral_camps` 중 `kind=vault`인 항목과 대조했습니다. 종탑 3대와 차고·극장 각 2대를 포함해 총 15대입니다. [지도 변경 안내](https://www.playdeadlock.com/cityneversleeps/)와 [슬롯머신 규칙](https://deadlock.wiki/Sinner%27s_Sacrifice)을 참고하세요.
+- **표시**는 `SlotMachines.cs`에서 관리합니다. 424 × 424 지도에서 중심 (214, 212), 투영 지름 383을 사용합니다. 노란 라인이 오른쪽이면 중심을 기준으로 180도 회전합니다. 1080p 기본 설정에서 보라색 모서리의 바깥 폭은 약 12픽셀입니다. 중앙은 투명하게 두고 기계 대수와 주변 몬스터 정보는 큰 지도의 툴팁에 넣었습니다.
+- **동작**은 `Hud.cs`와 `Overlay.cs`가 같은 좌표를 사용합니다. 07:30부터 자동으로 표시하고, 로밍 주의와 라인 복귀 경고, 전체 표시 끄기가 우선합니다. 중수용은 미니맵을 읽지 못하면 표시를 숨깁니다.
+- **타이머**는 `SlotTimers.cs`에서 캠프별로 [전체 정리 시각에 300초](https://deadlock.wiki/Cursed_Apple#8:00)를 더합니다. 위치와 잔존 여부는 구분합니다. Ctrl+F6은 가까운 지점이 연속으로 확인됐을 때만 받고, 큰 지도에서는 Shift+클릭으로 지점을 명시합니다. 자동 시계 연결 중 창을 전환하면 최근 시계 표본이 있을 때만 전환 후 5초까지 멈춘 시각으로 기록할 수 있습니다. 같은 지점에 다시 입력하면 취소하며 새 경기에서는 기록을 초기화합니다.
+- **검증**은 `Test.cs`의 `CheckSlots`에서 시각 경계, 방향 전환, 표시 모드, 수동 핀과 위험 경고를 확인합니다. 공개 정지 화면 [1080p](https://steamcommunity.com/sharedfiles/filedetails/?id=3860338117)와 [1440p](https://steamcommunity.com/sharedfiles/filedetails/?id=3860338065)에서 표시 전후의 라인 방향, 내 위치와 적 인원 판독을 비교했습니다. 원본 이미지 `slots-1080.jpg`, `slots-1440.jpg`가 없으면 해당 비교만 생략합니다. 실제 경기와 다른 HUD 배율에서의 정렬은 미확인입니다.
 
 ## 집에서 처음 빌드하기
 
 Windows 11 x64에서 Git과 PowerShell 7을 사용합니다. 빌드는 Windows에 포함된 .NET Framework의 `csc.exe`와 WPF를 사용합니다. 화면 숫자를 읽으려면 Windows 언어 옵션에 광학 문자 인식(OCR) 기능이 설치돼 있어야 합니다.
 
-쓰기 가능한 폴더에서 다음 명령을 실행하세요. 이미 복제했다면 저장소에서 `git status`로 로컬 변경을 확인하고 `git pull --ff-only`로 동기화하세요.
+쓰기 가능한 폴더에서 다음 명령을 실행하세요. 이미 복제했다면 저장소에서 `git status`로 로컬 변경을 확인하고 `git pull --ff-only`로 동기화하세요. 소스 ZIP을 사용한다면 압축을 푼 폴더에서 `./build.ps1 -Test`부터 실행하세요.
 
 ```powershell
 git clone https://github.com/CurlyR/DeadlockCoach.git
@@ -72,6 +88,9 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 - [ ] 모니터 수에 따라 기본 모드가 선택됩니다. 상단 버튼과 Ctrl+F10으로 모드를 전환하면 초보용에서는 게임 위 표시가 사라집니다.
 - [ ] 중수용에서 창 모드와 테두리 없는 창 모드를 확인합니다. 지도 위를 클릭하면 게임이 입력을 받고, 다른 창으로 바꾸면 안내가 사라집니다. Ctrl+F9로 미니 창을 열어도 안내가 겹치지 않습니다.
 - [ ] 영역 조절 후 금색 추천 원과 민트색 임시 핀이 실제 지도에 맞습니다. 표시 끄기로 추천 원을 숨길 수 있고 적 접근 추정 시 경고가 보입니다.
+- [ ] 슬롯머신 자동 모드에서 07:29에는 표시가 없고 07:30부터 11곳이 보입니다. 양 진영에서 08:00 이후 게임 아이콘과 비교하고, 큰 지도에서 지점 설명과 핀 찍기가 함께 동작하는지 확인합니다.
+- [ ] 기계와 몬스터를 모두 정리한 뒤 Ctrl+F6 또는 Shift+클릭으로 기록합니다. 08:47에 기록한 곳이 13:47에 다시 밝아지는지, 다른 지점의 타이머를 따로 취소할 수 있는지 확인합니다.
+- [ ] 라인을 비운 동안 아군 쪽 적 병사 무리와 복귀 경고를 비교합니다. 라인 복귀, 적 영웅 접근, 창 전환과 알림 끄기 때 안내가 가려지는지 확인합니다.
 - [ ] 일반전 본인 시점에서 시계 연결 전에도 영혼을 읽습니다. 목표액을 넘기면 구매 안내가 뜨고 구매 후 잔액이 줄면 사라집니다. 직접 입력 후 자동 인식으로 복귀할 수 있습니다.
 - [ ] 자동 구매 기본값이 켜짐, 꺼짐, 미확인인 경우를 각각 확인합니다. 빠른 구매 순서를 바꾸면 두 번 일치한 새 목표로 갱신되고, 목록이 비거나 인식이 불확실하면 대기합니다. 아이템 검색과 수동 금액 조절도 확인합니다.
 - [ ] 대확장 3,200 영혼에서 보유한 신비의 확장 800 영혼이 한 번만 빠져 목표가 2,400이 됩니다. 같은 아이템이라도 부품을 사면 목표가 갱신됩니다.
@@ -82,16 +101,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.3.1` 다음 수정 버전을 `v1.3.2`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.3.2.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.3.2` 다음 수정 버전을 `v1.3.3`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.3.3.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.3.2"
+git commit -m "Release v1.3.3"
 git push origin main
-git tag -a v1.3.2 -m "Deadlock Coach v1.3.2"
-git push origin v1.3.2
+git tag -a v1.3.3 -m "Deadlock Coach v1.3.3"
+git push origin v1.3.3
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

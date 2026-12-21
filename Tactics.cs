@@ -113,6 +113,7 @@ namespace LaneCoach {
         }
         var cv=Get<Canvas>("Markers");cv.Children.Clear();
         Btn("Pins").Content=hidePins?"표시 켜기":"표시 끄기";
+        Btn("Slots").IsEnabled=!hidePins;
         Txt("Destination").Text=manualPin.HasValue?"내 핀 · 우클릭으로 해제":label;
         mapTargets=hidePins?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
         if(hidePins)return;

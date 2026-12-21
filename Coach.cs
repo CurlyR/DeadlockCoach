@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -184,7 +184,7 @@ namespace LaneCoach {
     void ToggleBell(){
         sound=!sound;Btn("Bell").Content=sound?"\uEA8F":"\uE7ED";
         Btn("Bell").Foreground=sound?green:grey;
-        Btn("Bell").ToolTip=sound?"로밍 주의 및 주요 목표 30초 전 알림음 켜짐 · 눌러서 끄기":"로밍 주의 및 주요 목표 30초 전 알림음 꺼짐 · 눌러서 켜기";
+        Btn("Bell").ToolTip=sound?"로밍·복귀 경고와 주요 목표 알림음 켜짐 · 눌러서 끄기":"로밍·복귀 경고와 주요 목표 알림음 꺼짐 · 눌러서 켜기";
         if(sound)Chime();
     }
     bool foreground;
@@ -200,6 +200,8 @@ namespace LaneCoach {
             InvalidateWallet();ClearShop();rift.ClearCandidate();
         }
         Render();
+        SlotHotkey(active&&ClockReady&&last>=480&&!Blocking&&SlotsEnabled&&
+            !showingRisk&&returning<0);
         UpdateOverlay(active,client);
         if(!active)return;
         PollWallet(then);
@@ -216,7 +218,7 @@ namespace LaneCoach {
                 if(gen!=clock.Generation)return;
                 int before=clock.Time(Now);
                 clock.Observe(result,then,game,Now);
-                if(before>clock.Time(Now)+60){ResetHud();lastRing=-1;rift.Reset();}
+                if(before>clock.Time(Now)+60){ResetHud();ResetSlots();lastRing=-1;rift.Reset();}
                 Render();
             }));
         });
@@ -258,7 +260,7 @@ namespace LaneCoach {
         if(Blocking) return;
         clock.Toggle(Now);Render(true);
     }
-    void Reset(){ResetHud();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
+    void Reset(){ResetHud();ResetSlots();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
     double Scale{get{var src=HwndSource.FromHwnd(hwnd);return src!=null&&src.CompositionTarget!=null?src.CompositionTarget.TransformToDevice.M11:1.0;}}
     Forms.Screen Current {get{return Forms.Screen.FromHandle(hwnd);}}
     void Place(Forms.Screen screen,bool expand) {
@@ -309,6 +311,7 @@ namespace LaneCoach {
             if(wp.ToInt32()==82)Mini();
             if(wp.ToInt32()==83&&!Blocking)ChangeMode(!single);
             if(wp.ToInt32()==84&&!Blocking)MarkRift(true);
+            if(wp.ToInt32()==85&&hotSlot&&!Blocking)MarkNearbySlot();
             handled=true;
         }
         return IntPtr.Zero;
@@ -366,6 +369,7 @@ namespace LaneCoach {
             if(hotMini)GameClock.UnregisterHotKey(hwnd,82);
             if(hotMode)GameClock.UnregisterHotKey(hwnd,83);
             if(hotRift)GameClock.UnregisterHotKey(hwnd,84);
+            SlotHotkey(false);
             if(overlay!=null)overlay.Close();
         };
         Render(true);

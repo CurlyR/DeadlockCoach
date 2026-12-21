@@ -12,6 +12,7 @@ namespace LaneCoach {
  // Approximate crossings in normalised HUD coordinates. Movement between lanes
  // is distinguished from standing in the jungle and from icons appearing once.
  internal sealed class Movement {
+    public readonly LaneReturn Return=new LaneReturn();
     public int Lane=-1;
     public double LastPlayer=-100;
     int maybe=-1,votes;
@@ -102,15 +103,22 @@ namespace LaneCoach {
     }
  }
  partial class Coach {
-    bool tracking=true,manualFlip,showingRisk;
+    bool tracking=true,manualFlip,showingRisk,returnOn=true;
+    int returning=-1;
+    static string ReturnText(int side){
+        return (side==0?"왼쪽":side==1?"중앙":"오른쪽")+" 복귀 확인 · 적 병사 추정";
+    }
     Movement movement=new Movement();
     int directionVotes;
-    double lastDanger=-100;
+    double lastDanger=-100,lastReturn=-100;
     static bool RoamWindow(int s){
        return (s>=165&&s<215)||(s>=260&&s<310)||(s>=480&&s<570)||(s>=780&&s<1080&&s%300>180&&s%300<270);
     }
     void See(ViewFrame f,double stamp){
        movement.Step(f.Me,f.Others,stamp,tracking?-1:lane);
+       if(returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused))
+           movement.Return.Step(f.Me,stamp<movement.AlertUntil?0:f.WaveMask,tracking?-1:lane,stamp);
+       else movement.Return.Clear();
        if(tracking&&movement.Lane>=0&&lane!=movement.Lane){
           lane=movement.Lane;currentDest="";manualPin=null;
        }
@@ -118,10 +126,17 @@ namespace LaneCoach {
           directionVotes=Math.Max(-4,Math.Min(4,directionVotes+(f.Flip==1?1:-1)));
           if(directionVotes==(flipped?-4:4)){flipped=!flipped;MakeMap();currentDest="";}
        }
+       ObserveSlotPosition(f.Me,stamp);
     }
     void Explain(int s){
        bool found=MapLive&&movement.Lane>=0&&Now-movement.LastPlayer<4;
        bool risk=MapLive&&Now<movement.AlertUntil&&(!tracking||found);
+       int back=!risk&&MapLive&&returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused)?
+           movement.Return.Alert(Now):-1;
+       if(back!=returning){
+           returning=back;currentDest="";DrawTarget(s);
+           if(back>=0&&sound&&Now-lastReturn>15&&Now-lastDanger>10){Chime();lastReturn=Now;}
+       }
        string side=lane==0?"왼쪽":lane==1?"중앙":"오른쪽";
        var banner=Txt("Situation");
        if(showingRisk!=risk){showingRisk=risk;currentDest="";DrawTarget(s);}
@@ -129,7 +144,8 @@ namespace LaneCoach {
           Get<Canvas>("Markers").Opacity=0;
           Txt("Destination").Text="이동을 멈추고 아군 쪽으로 물러나요";
        }
-       Get<Border>("Warning").Visibility=risk?Visibility.Visible:Visibility.Collapsed;
+       Get<Border>("Warning").Visibility=risk||back>=0?Visibility.Visible:Visibility.Collapsed;
+       if(risk)Txt("WarningDetail").Text="추격을 멈추고 우리 가디언 쪽으로 빠지며 위험 핑을 찍어요.";
        var alerts=Get<Canvas>("Alerts");alerts.Children.Clear();
        if(risk){
          Txt("WarningTitle").Text=movement.Message.Split('·')[0];
@@ -143,6 +159,14 @@ namespace LaneCoach {
            banner.Foreground=gold;
            Get<Border>("Signal").Background=B("532D25");
            if(sound&&Now-lastDanger>10){Chime();lastDanger=Now;}
+       }else if(back>=0){
+           string message=ReturnText(back);
+           banner.Text=Txt("WarningTitle").Text=message;
+           Txt("WarningDetail").Text="우리 쪽으로 병사가 밀려와요. 아군이 없다면 파밍을 멈추고 복귀하세요.";
+           Txt("Destination").Text="미니맵에서 아군과 병사 위치 확인";
+           Get<Canvas>("Markers").Opacity=0;
+           Get<Border>("Signal").Background=B("483723");
+           banner.Foreground=gold;
        }else{
            string prefix=tracking?(found?side+" 추정":(MapLive?"라인 탐색 중":"라인 자동 인식")):side+" 선택";
            string message=s<165?"첫 교전은 파트너와 함께":s<220?"3분 상자 쪽 지원 검토":s<260?"옆 라인 인원 확인":s<310?"다리로 이동할 때 옆 라인 지원 검토":s<480?"우리 가디언과 파트너 확인":s<570?"옆 라인에 수적 우위를 만들 기회":s<720?"단지와 균열 쪽 아군 확인":"병사를 밀고 아군에게 합류";
@@ -155,10 +179,10 @@ namespace LaneCoach {
            banner.Foreground=RoamWindow(s)?green:grey;
        }
        if(risk)Txt("SmTip").Text="로밍 주의 · 뒤로 빠지고 핑";
-       else if(mini)Txt("SmTip").Text=Txt("MainTip").Text;
+       else if(mini)Txt("SmTip").Text=back>=0?ReturnText(back):Txt("MainTip").Text;
        Btn("Track").Foreground=tracking?green:grey;
        Btn("Track").Background=tracking?B("233C36"):Brushes.Transparent;
-       if(risk)return;
+       if(risk||back>=0)return;
        if(tracking&&!found&&MapLive&&manualPin==null&&s<475&&!hidePins){
            Get<Canvas>("Markers").Opacity=MapLive?.18:1;
            if(MapLive)Txt("Destination").Text="위치 확인 중 · 아래에서 라인 직접 선택 가능";

@@ -1,0 +1,95 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using D=System.Drawing;
+
+namespace LaneCoach {
+ partial class Coach {
+    void CheckFarming(){
+        var jungle=new D.PointF(.35f,.57f);
+        var middle=new D.PointF(.5f,.57f);
+        var unknown=new D.PointF(-1,-1);
+        var data=new LaneReturn();
+        for(int i=0;i<4;i++)data.Step(jungle,7,-1,i*.25);
+        Assert(data.Alert(.75)<0,"no inferred home from jungle");
+        for(int i=0;i<4;i++)data.Step(middle,7,-1,1+i*.25);
+        Assert(data.Alert(1.75)<0,"no return while already there");
+        for(int i=0;i<4;i++)data.Step(jungle,5,-1,2+i*.25);
+        Assert(data.Alert(2.75)<0,"ignore unrelated lane");
+        data.Step(jungle,2,-1,3);data.Step(jungle,2,-1,3.25);
+        Assert(data.Alert(3.25)<0,"short wave ignored");
+        data.Step(unknown,2,-1,3.4);data.Step(jungle,2,-1,3.5);
+        Assert(data.Alert(3.5)<0,"missing player breaks streak");
+        data.Step(jungle,2,-1,3.75);data.Step(jungle,2,-1,4);
+        Assert(data.Alert(4)==1,"return to last stable lane");
+        data.Step(middle,2,-1,4.25);
+        Assert(data.Alert(4.25)<0,"return clears alert");
+        for(int i=0;i<4;i++)data.Step(jungle,2,-1,4.5+i*.25);
+        Assert(data.Alert(5.25)<0,"suppress repeated warning");
+        for(int i=0;i<4;i++)data.Step(jungle,1,0,6+i*.25);
+        Assert(data.Alert(6.75)==0&&data.Alert(8)<0,"manual lane, stale sample");
+        for(int i=0;i<4;i++)data.Step(new D.PointF(.5f,.87f),4,2,8+i*.25);
+        Assert(data.Alert(8.75)<0,"do not send players out from base");
+
+        Reset();ChooseMode(true);
+        Action<int> at=s=>{clock.Set(s,false,Now);Render(true);PaintOverlay(s,true);};
+        at(479);ToggleSlot(0);Assert(slotDue.All(v=>v==0),"no clears before spawn");
+        at(527);manualPin=new Point(120,240);currentDest="";ToggleSlot(0);
+        Assert(slotDue[0]==827&&manualPin.HasValue,"08:47 to 13:47, keep custom pin");
+        var layer=Get<Canvas>("SlotSites");
+        Assert(layer.Children[0].Opacity<.5&&layer.Children[1].Opacity==1,"dim only recorded site");
+        ToggleSlot(1);ToggleSlot(1);Assert(slotDue[1]==0&&slotDue[0]==827,"cancel a single site");
+        at(551);ToggleSlot(2);feedbackUntil=-100;at(551);
+        Assert(nextSlot==0&&slotDue[2]==851&&Txt("SlotStatus").Text.Contains("04:36"),"two independent camp timers");
+        var bell=slotSites[0].Center;
+        var pos=new D.PointF((float)bell.X/424,(float)bell.Y/424);
+        ObserveSlotPosition(pos,1);ObserveSlotPosition(pos,1.3);
+        Assert(nearSlot==0&&nearHits==2,"stable nearest site");
+        var a=slotSites[9].Center;var b=slotSites[10].Center;
+        ObserveSlotPosition(new D.PointF((float)a.X/424,(float)(a.Y+b.Y)/848),1.6);
+        Assert(nearSlot<0,"uncertain plaza position");
+        flipped=true;pos=new D.PointF((float)(2*SlotCenterX-bell.X)/424,1-pos.Y);
+        ObserveSlotPosition(pos,2);ObserveSlotPosition(pos,2.3);at(551);
+        Assert(nearSlot==0&&slotDue[0]==827&&overlaySlots.Children[0].Opacity<.5,"clock and camp rotate together");
+        flipped=false;manualPin=null;currentDest="";
+        at(826);Assert(nextSlot==0&&Txt("SlotStatus").Text.Contains("00:01"),"game clock countdown");
+        Assert(((TextBlock)liveCard.FindName("Left")).Text.Contains("00:01"),"next slot in overlay");
+        OverlayShot("slots-timer",diagram);
+        at(827);Assert(nextSlot==2&&slotNotice.Contains("재확인")&&layer.Children[0].Opacity==1,"due and following site");
+        OverlayShot("slots-ready",diagram);
+        at(833);Assert(slotDue[0]==0&&slotDue[2]==851&&slotNotice=="","expire notice");
+        at(490);Assert(slotDue.All(v=>v==0),"rewind removes impossible records");
+        ToggleSlot(3);Reset();Assert(slotDue.All(v=>v==0),"clear on new match");
+        clock.Observe(526,Now-1.6,true);clock.Observe(527,Now-.6,true);
+        awayAt=Now;clock.SetFocused(false,awayAt);ToggleSlot(2);
+        Assert(slotDue[2]==clock.Time(Now)+300&&slotNotice.Contains("전환 시각"),"recent frozen anchor");
+        awayAt=Now-8;ToggleSlot(4);Assert(slotDue[4]==0,"no stale alt-tab record");
+        Reset();
+
+        tracking=false;lane=2;clock.Set(532,true,Now);
+        latestMap=new RenderTargetBitmap(530,530,96,96,PixelFormats.Pbgra32);mapH=1080;goodTime=Now;
+        ToggleSlot(0);
+        for(int i=0;i<3;i++)See(new ViewFrame{Me=jungle,WaveMask=4},Now-.5+i*.25);
+        Render(true);PaintOverlay(532,true);
+        var action=(TextBlock)liveCard.FindName("Action");
+        Assert(returning==2&&action.Text.Contains("오른쪽 복귀")&&overlayPins.Children.Count==0&&
+            overlaySlots.Visibility==Visibility.Collapsed&&Txt("SlotStatus").Text=="","return over farming");
+        OverlayShot("return-warning",diagram);
+        PaintOverlay(532,false);Assert(!action.Text.Contains("복귀 확인"),"no stale overlay warning");
+        ToggleSlot(1);Assert(slotDue[1]==0,"do not record unseen during warning");
+        mini=true;Render(true);Assert(Txt("SmTip").Text.Contains("복귀"),"mini warning");mini=false;
+        movement.AlertUntil=Now+4;movement.Message="왼쪽에서 적 접근 추정 · 뒤로 빠지고 핑";
+        Render(true);PaintOverlay(532,true);
+        Assert(action.Text.Contains("후퇴")&&returning<0,"player danger first");
+        movement.AlertUntil=-100;Render(true);
+        Btn("ReturnToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert(returning<0&&!returnOn&&Get<Border>("Warning").Visibility==Visibility.Collapsed,"turn off return notices");
+        Btn("ReturnToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Reset();lane=1;tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
+        Console.WriteLine("Lane return, alert priority, camp timers and cancellation passed");
+    }
+ }
+}

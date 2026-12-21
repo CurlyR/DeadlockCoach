@@ -14,6 +14,7 @@ namespace LaneCoach {
         int previous=-1, candidateCount, first;
         public int Generation { get; private set; }
         public bool Reconnecting { get { return held && Game; } }
+        public bool FreshAt(double now){return Synced&&now>=sampled&&now-sampled<=3;}
         public bool Lost(double now){ return Synced && (held || now-sampled>5.0); }
         // Focus comes from the UI tick, independent of slow or failed OCR.
         // Keep the last trusted basis for validating new reads after Alt+Tab.

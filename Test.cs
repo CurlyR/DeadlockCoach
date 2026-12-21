@@ -83,6 +83,93 @@ namespace LaneCoach{
      Reset();tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
      Console.WriteLine("Single / dual layout, targets, timer, wallet and warnings passed");
    }
+   // Optional public screenshot fixtures (not distributed). Compare the
+   // same crop before and after drawing just the slot layer.
+   void CheckSlotFrame(int height,bool reverse){
+     string stem="slots-"+height;
+     if(!File.Exists(stem+".jpg"))return;
+     using(var source=new System.Drawing.Bitmap(stem+".jpg")){
+        var bounds=new System.Drawing.Rectangle(0,0,source.Width,source.Height);
+        var layout=new OverlayLayout(bounds,initialMap);
+        Assert(source.Height==height,"slot fixture dimensions");
+        PositionOverlay(layout,1);
+        using(var crop=source.Clone(layout.Map,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+           int side=Movement.YellowSide(crop);
+           Assert(side==(reverse?1:0),"recognize fixture direction");
+           for(int i=0;i<8;i++)See(new ViewFrame{Flip=side},Now);
+           Assert(flipped==reverse,"orient slots from minimap");
+           Render(true);
+           PaintOverlay(480,true);
+           Assert(overlayPins.Children.Count==0,"isolate slot marks");
+           OverlayShot(stem,ViewFrame.From(crop));
+           using(var output=new System.Drawing.Bitmap(stem+".png"))
+           using(var marked=output.Clone(new System.Drawing.Rectangle(layout.Map.Left-layout.Bounds.Left,
+                   layout.Map.Top-layout.Bounds.Top,layout.Map.Width,layout.Map.Height),System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+              Assert(Movement.YellowSide(marked)==side,"slot colors preserve yellow side");
+              Assert(Player.Locate(marked)==Player.Locate(crop),"slot colors preserve player marker");
+              Assert(Visitors.Find(marked).Length==Visitors.Find(crop).Length,"slot colors preserve enemy count");
+              int waveMask=Waves.Find(crop);
+              Assert(waveMask==(height==1080?6:4)&&Waves.Find(marked)==waveMask,"slot colors preserve visible waves "+height+" "+waveMask);
+              Console.WriteLine(stem+" orientation, player and enemy checks passed");
+           }
+        }
+     }
+   }
+   void CheckSlots(){
+     ChooseMode(true);
+     var layer=Get<Canvas>("SlotSites");
+     Action<string> click=id=>Btn(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+     Action<int> at=t=>{clock.Set(t,false,Now);Render(true);PaintOverlay(t,true);};
+     Func<Canvas,int,Point> center=(canvas,i)=>{
+        var g=(Grid)canvas.Children[i];
+        return canvas.RenderTransform.Transform(new Point(Canvas.GetLeft(g)+g.Width/2,Canvas.GetTop(g)+g.Height/2));
+     };
+     Assert(layer.Children.Count==11&&overlaySlots.Children.Count==11,"one marker per slot site");
+     Assert(!overlaySlots.IsHitTestVisible&&layer.Children.Cast<Grid>().All(g=>g.ToolTip!=null&&g.Width<=14),"small markers, tips only on dashboard");
+     at(449);
+     Assert(layer.Visibility==Visibility.Collapsed&&overlaySlots.Visibility==Visibility.Collapsed,"before preview");
+     click("Slots");PaintOverlay(449,true);
+     Assert(layer.Visibility==Visibility.Visible&&overlaySlots.Visibility==Visibility.Visible,"always on");
+     click("Slots");at(480);
+     Assert(layer.Visibility==Visibility.Collapsed&&overlaySlots.Visibility==Visibility.Collapsed,"slots only off");
+     click("Slots");at(450);
+     Assert(layer.Visibility==Visibility.Visible&&overlaySlots.Visibility==Visibility.Visible,"preview without a lane lock");
+     PaintOverlay(450,false);Assert(overlaySlots.Visibility==Visibility.Collapsed,"stale overlay has no slots");
+     at(480);
+     Assert((center(layer,0)-new Point(273,247)).Length<3,"bell tower on yellow-left map");
+     click("Flip");PaintOverlay(480,true);
+     Assert((center(layer,0)-new Point(155,178)).Length<3,"bell tower on yellow-right map");
+     for(int i=0;i<slotSites.Length;i++){
+        Assert(center(layer,i)==center(overlaySlots,i),"matching overlay position");
+        for(int j=0;j<i;j++)Assert((center(layer,i)-center(layer,j)).Length>14,"slot sites stay separate");
+     }
+     click("Flip");click("Track");
+     for(int i=0;i<4;i++)See(new ViewFrame{Flip=1},Now);
+     at(480);Assert((center(overlaySlots,0)-new Point(155,178)).Length<3,"automatic rotation");
+     for(int i=0;i<8;i++)See(new ViewFrame{Flip=0},Now);
+     at(480);Assert(!flipped,"automatic return");
+     click("Pins");PaintOverlay(480,true);
+     Assert(!Btn("Slots").IsEnabled&&layer.Visibility==Visibility.Collapsed&&overlaySlots.Visibility==Visibility.Collapsed,"global hide");
+     click("Pins");manualPin=new Point(200,210);currentDest="";at(480);
+     Assert(overlayPins.Children.Count==3&&overlaySlots.Visibility==Visibility.Visible,"keep manual pin above slots");
+     manualPin=null;currentDest="";tracking=false;
+     latestMap=new RenderTargetBitmap(530,530,96,96,PixelFormats.Pbgra32);mapH=1080;goodTime=Now;
+     movement.AlertUntil=Now+5;at(480);
+     Assert(layer.Visibility==Visibility.Collapsed&&overlaySlots.Visibility==Visibility.Collapsed,"warning hides slots");
+     movement.AlertUntil=-100;at(1210);
+     Assert(layer.Visibility==Visibility.Visible&&overlaySlots.Visibility==Visibility.Visible,"slots return after warning and stay late");
+     Reset();ChooseMode(false);lane=0;clock.Set(480,true,Now);Render(true);
+     Assert(layer.Visibility==Visibility.Visible&&!OverlayEnabled,"dashboard only");
+     Shot("slots-dashboard");ChooseMode(true);Render(true);PaintOverlay(480,true);OverlayShot("slots-overlay",diagram);
+     tracking=true;lane=1;Reset();at(480);
+     CheckSlotFrame(1080,false);CheckSlotFrame(1440,true);
+     if(flipped)click("Flip");
+     click("Track");
+     PositionOverlay(new OverlayLayout(new System.Drawing.Rectangle(0,0,1920,1080),initialMap),1);
+     Reset();ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
+     Assert(layer.Visibility==Visibility.Collapsed,"reset preview");
+     Console.WriteLine("Slot sites: time, size, directions, warnings, pins and modes passed");
+   }
    void CheckObjectives(){
      Assert(QuickSetting.Parse("\"citadel_quickbuy_auto_buy_default\" \"1\"")==true&&
         QuickSetting.Parse("citadel_quickbuy_auto_buy_default = false")==false&&QuickSetting.Parse("")==null,"saved setting");
@@ -150,6 +237,9 @@ namespace LaneCoach{
         Shot("home");
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
+        CheckSlots();
+        CheckWaves();
+        CheckFarming();
         CheckFocusClock();
         Assert(ShopBook.All.Length>=150&&ShopBook.All.All(i=>i.Features!=null),"catalog and features paired");
         CheckObjectives();

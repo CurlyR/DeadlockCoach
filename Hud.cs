@@ -17,7 +17,7 @@ namespace LaneCoach {
     public D.Rectangle Box(int h) {return new D.Rectangle((int)Math.Round(X*h),(int)Math.Round(Y*h),(int)Math.Round(W*h),(int)Math.Round(H*h));}
  }
  sealed class ViewFrame {
-    public int Height,Flip=-1;
+    public int Height,Flip=-1,WaveMask;
     public D.Rectangle Client;
     public D.PointF Me=new D.PointF(-1,-1);
     public D.PointF[] Others=new D.PointF[0];
@@ -43,7 +43,7 @@ namespace LaneCoach {
         try{using(var g=D.Graphics.FromImage(bmp))g.CopyFromScreen(x,y,0,0,bmp.Size);return bmp;}
         catch{bmp.Dispose();throw;}
     }
-    public static ViewFrame Frame(Region map) {
+    public static ViewFrame Frame(Region map,bool readWaves) {
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr win=ForegroundGame();
@@ -60,6 +60,7 @@ namespace LaneCoach {
                     frame.Me=Player.Locate(crop);
                     frame.Flip=Movement.YellowSide(crop);
                     frame.Others=Visitors.Find(crop);
+                    if(readWaves)frame.WaveMask=Waves.Find(crop);
                 }
             }
             return GetForegroundWindow()==win?frame:null;
@@ -82,9 +83,9 @@ namespace LaneCoach {
         if(!hudOn)return;
         frameBusy=true;
         nextFrame=now+((clock.Manual||clock.Game)?.23:.90);
-        var version=framesVersion;Region radar=map;
+        var version=framesVersion;Region radar=map;bool readWaves=returnOn;
         ThreadPool.QueueUserWorkItem(delegate{
-            var data=GameClock.Frame(radar);
+            var data=GameClock.Frame(radar,readWaves);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 frameBusy=false;
                 if(version!=framesVersion||data==null)return;
@@ -130,7 +131,8 @@ namespace LaneCoach {
             Txt("MainTip").Text=(n>=goalCost?"안전하면 첫 아이템을 사요":n>=0?"다음 병사와 영혼을 챙겨요":"첫 웨이브 뒤 잔액을 확인해요");
             Txt("Detail").Text=(n>=goalCost?"보유 영혼이 구매 목표에 도달했어요. 상점에 다녀온 뒤 먹을 수 있는 다음 병사를 확인해요.":n>=0?"상대가 장전할 때 짧게 압박해요. 우리 병사가 쓰러지면 상대의 공중 구슬을 쏴서 영혼을 뺏어요.":"보유 영혼이 목표에 도달했는지 직접 확인해요. 부족하면 다음 병사를 잡고 공중 구슬도 쏘세요.");
         }
-        ShowRift(s);DrawTarget(s);Explain(s);
+        ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);
+        PaintSlots(Get<Canvas>("SlotSites"),s,true);
         if(single&&!mini&&currentGoal>=0&&(overlay==null||!overlay.IsVisible))
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }
@@ -173,12 +175,18 @@ namespace LaneCoach {
         RefreshRadar();
     }
     void InitHud(){
-        Bind("Track",()=>{manualFlip=false;tracking=true;directionVotes=0;manualPin=null;currentDest="";if(movement.Lane>=0)lane=movement.Lane;PaintHud(clock.Time(Now));});
+        Bind("ReturnToggle",()=>{
+            returnOn=!returnOn;movement.Return.Clear();
+            Btn("ReturnToggle").Content=returnOn?"복귀 알림 끄기":"복귀 알림 켜기";
+            PaintHud(clock.Time(Now));
+        });
+        Bind("Track",()=>{manualFlip=false;tracking=true;movement.Return.Clear();directionVotes=0;manualPin=null;currentDest="";if(movement.Lane>=0)lane=movement.Lane;PaintHud(clock.Time(Now));});
         for(int i=0;i<3;i++){
-           int k=i;Bind("Lane"+i,()=>{tracking=false;lane=k;manualPin=null;currentDest="";PaintHud(clock.Time(Now));});
+           int k=i;Bind("Lane"+i,()=>{tracking=false;lane=k;movement.Return.Clear();manualPin=null;currentDest="";PaintHud(clock.Time(Now));});
         }
         Bind("Pins",()=>{hidePins=!hidePins;manualPin=null;currentDest="";PaintHud(clock.Time(Now));});
-        Bind("Flip",()=>{manualFlip=true;flipped=!flipped;manualPin=null;currentDest="";MakeMap();RefreshRadar();});
+        Bind("Flip",()=>{manualFlip=true;flipped=!flipped;manualPin=null;currentDest="";MakeMap();RefreshRadar();PaintHud(clock.Time(Now));});
+        InitSlots();
         Bind("Cheaper",()=>EditCost(-800));Bind("Dearer",()=>EditCost(800));
         Bind("Tune",()=>{editMoney=false;Modal("HudPane","화면 인식 영역");Calibrate(0,0,0);});
         Bind("EditMap",()=>{editMoney=false;Calibrate(0,0,0);});Bind("EditCash",()=>{editMoney=true;Calibrate(0,0,0);});
@@ -196,7 +204,10 @@ namespace LaneCoach {
         Bind("CashAuto",AutoCash);Bind("RestoreCash",AutoCash);
         Bind("CashZone",()=>{editMoney=true;Modal("HudPane","보유 영혼 인식 영역");Calibrate(0,0,0);});
         var grid=Get<Grid>("MapArea");
-        grid.MouseLeftButtonDown+=(o,e)=>{hidePins=false;manualPin=e.GetPosition(grid);currentDest="";DrawTarget(clock.Time(Now));};
+        grid.MouseLeftButtonDown+=(o,e)=>{
+            if((System.Windows.Input.Keyboard.Modifiers&System.Windows.Input.ModifierKeys.Shift)!=0)return;
+            hidePins=false;manualPin=e.GetPosition(grid);currentDest="";DrawTarget(clock.Time(Now));
+        };
         grid.MouseRightButtonDown+=(o,e)=>{manualPin=null;currentDest="";DrawTarget(clock.Time(Now));};
         MakeMap();RefreshRadar();
     }
