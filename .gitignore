@@ -1,0 +1,15 @@
+*.exe
+*.pdb
+*.zip
+*.png
+*.jpg
+*.avif
+*.user
+*.exe.previous-*
+*.exe.incoming-*
+.vs/
+.vscode/
+bin/
+obj/
+*test/
+.env*

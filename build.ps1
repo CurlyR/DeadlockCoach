@@ -1,0 +1,26 @@
+param([switch]$Test, [string]$Destination=".\DeadlockCoach.exe")
+$ErrorActionPreference='Stop'
+Push-Location $PSScriptRoot
+try {
+$f="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
+$lib=@("/nologo","/codepage:65001","/platform:x64","/optimize+","/resource:Main.xaml,Main.xaml","/r:System.Drawing.dll","/r:System.Windows.Forms.dll","/r:System.Xaml.dll","/r:System.Runtime.dll","/r:System.Runtime.Serialization.dll","/r:System.Runtime.InteropServices.WindowsRuntime.dll","/r:System.Runtime.WindowsRuntime.dll")
+foreach($name in "PresentationFramework","PresentationCore","WindowsBase"){$lib+="/r:$f\WPF\$name.dll"}
+$names="Foundation","Media","Graphics","Storage","Globalization"
+$parts=@($names | ForEach-Object { "$env:windir\System32\WinMetadata\Windows.$_.winmd" })
+if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
+    foreach($part in $parts){$lib+="/r:$part"}
+} else {
+    $sdk=Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\*\Windows.winmd" -File |
+      Sort-Object FullName -Descending | Select-Object -First 1
+    if(!$sdk){throw "Missing Windows Runtime metadata. Install Windows 10/11 SDK."}
+    $lib+="/r:$($sdk.FullName)"
+}
+if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs')}
+else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
+$src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs')
+foreach($file in @("Hud.cs","SoulReader.cs","Tactics.cs","Roam.cs","Player.cs","Visitors.cs")){if(Test-Path $file){$src+=$file}}
+& "$f\csc.exe" @lib @src
+if($LASTEXITCODE){throw "Compile failed"}
+if($Test){& .\Try.exe; if($LASTEXITCODE){throw "Test failed"}}
+} finally {Pop-Location}
+

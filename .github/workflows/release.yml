@@ -1,0 +1,67 @@
+name: Release Deadlock Coach
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions: {}
+
+concurrency:
+  group: deadlock-coach-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Match the tag to the source version
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Expected a stable tag such as v1.1.0"
+          }
+          $version = $tag.Substring(1) + '.0'
+          $attribute = '[assembly: AssemblyVersion("' + $version + '")]'
+          if (-not (Select-String -LiteralPath ./Coach.cs -SimpleMatch $attribute -CaseSensitive -Quiet)) {
+            throw "Set AssemblyVersion in Coach.cs to $version before tagging."
+          }
+
+      - name: Run the tests and build the standalone EXE
+        run: |
+          ./build.ps1 -Test
+          ./build.ps1 -Destination ./DeadlockCoach.exe
+          $file = Get-Item -LiteralPath ./DeadlockCoach.exe
+          $expected = $env:GITHUB_REF_NAME.Substring(1) + '.0'
+          $assembly = [Reflection.AssemblyName]::GetAssemblyName($file.FullName)
+          if ($assembly.Version.ToString() -ne $expected -or $file.VersionInfo.FileVersion -ne $expected) {
+            throw "Expected assembly and file versions to be $expected"
+          }
+
+      - name: Publish and verify the Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $repo = $env:GITHUB_REPOSITORY
+          $hash = (Get-FileHash -LiteralPath ./DeadlockCoach.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          gh release create $tag ./DeadlockCoach.exe --repo $repo --verify-tag --latest --title "Deadlock Coach $tag" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "Release creation failed" }
+          $release = gh api "repos/$repo/releases/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.draft -or $release.prerelease) { throw "Release is not public and stable" }
+          $asset = @($release.assets | Where-Object { $_.name -ceq 'DeadlockCoach.exe' })
+          if ($asset.Count -ne 1 -or $asset[0].state -ne 'uploaded' -or $asset[0].digest -ne "sha256:$hash") {
+            throw "Published EXE is missing or does not match the build"
+          }
+          "Published $tag with SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY
