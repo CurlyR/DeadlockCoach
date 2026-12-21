@@ -10,10 +10,78 @@ namespace LaneCoach{
    void Assert(bool ok,string msg){if(!ok)throw new Exception(msg);}
    void Shot(string s){
      var root=(FrameworkElement)win.Content;
-     root.Measure(new Size(win.Width,win.Height));root.Arrange(new Rect(0,0,win.Width,win.Height));root.UpdateLayout();
-     var bm=new RenderTargetBitmap((int)win.Width,(int)win.Height,96,96,PixelFormats.Pbgra32);
+     RenderShot(root,win.Width,win.Height,s);
+   }
+   void RenderShot(FrameworkElement root,double width,double height,string s){
+     root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();
+     var bm=new RenderTargetBitmap((int)width,(int)height,96,96,PixelFormats.Pbgra32);
      bm.Render(root);
      var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bm));using(var f=File.Create(s+".png"))enc.Save(f);
+   }
+   void OverlayShot(string s,ImageSource underlay){
+     var stage=overlayStage;
+     var layer=overlayMap;
+     var mapImage=new Image{Source=underlay,Stretch=Stretch.Fill,Width=layer.Width,Height=layer.Height};
+     Canvas.SetLeft(mapImage,Canvas.GetLeft(layer));Canvas.SetTop(mapImage,Canvas.GetTop(layer));
+     stage.Children.Insert(0,mapImage);
+     RenderShot((FrameworkElement)overlay.Content,stage.Width,stage.Height,s);
+     stage.Children.Remove(mapImage);
+   }
+   void CheckOverlay(){
+     CreateOverlay();
+     ChooseMode(true);
+     Assert(!OverlayEnabled,"no recommendations before lock");
+     var client=new System.Drawing.Rectangle(0,0,1920,1080);
+     var pos=new OverlayLayout(client,initialMap);
+     Assert(pos.Map==new System.Drawing.Rectangle(1488,642,421,421),"minimap crop at 1080");
+     foreach(int h in new[]{720,900,1080,1440,2160}){
+        var area=new System.Drawing.Rectangle(-2560,-220,h*16/9,h);
+        foreach(var region in new[]{initialMap,new Region(.16,.18,.24,.24),new Region(0,0,.488,.488)}){
+           var p=new OverlayLayout(area,region);
+           Assert(area.Contains(p.Bounds)&&p.Card.Bottom<p.Map.Top,"card inside game and above map");
+           Assert(p.Map.Left==area.Right-(int)Math.Round(.49*h)+region.Box(h).Left,"custom x");
+           Assert(p.Map.Top==area.Bottom-(int)Math.Round(.49*h)+region.Box(h).Top,"custom y");
+           PositionOverlay(p,1.5);
+           Assert(Math.Abs(overlay.Left*1.5-p.Bounds.Left)<.01,"negative desktop + DPI");
+        }
+     }
+     PositionOverlay(pos,1);
+     clock.Set(289,true,Now);Consider(685,Now);Consider(685,Now);Render(true);
+     Assert(OverlayEnabled,"manual timer works in overlay");
+     PaintOverlay(289,true);
+     var layer=overlayPins;
+     Assert(layer.Children.Count==0,"no invented lane");
+     Assert(((TextBlock)liveCard.FindName("Time")).Text=="04:49"&&((TextBlock)liveCard.FindName("Left")).Text=="11초 후","timer + next");
+     Assert(((TextBlock)liveCard.FindName("Cash")).Text.Contains("685"),"wallet in card");
+     tracking=false;lane=1;Render(true);PaintOverlay(289,true);
+     Assert(layer.Children.Count==6,"both bridge markers");
+     OverlayShot("single",diagram);Shot("one-monitor");
+     PaintOverlay(289,false);Assert(layer.Children.Count==0,"stale map hidden");
+     manualPin=new Point(190,218);currentDest="";Render(true);PaintOverlay(289,true);
+     Assert(layer.Children.Count==3&&Canvas.GetLeft(layer.Children[0])==171,"custom pin");
+     hidePins=true;manualPin=null;Render(true);PaintOverlay(289,true);
+     Assert(layer.Children.Count==0,"pins hidden");
+     hidePins=false;latestMap=new RenderTargetBitmap(530,530,96,96,PixelFormats.Pbgra32);
+     goodTime=Now;mapH=1080;movement.OriginSpot=new System.Drawing.PointF(.4f,.48f);
+     movement.AlertUntil=Now+6;movement.Message="왼쪽에서 적 접근 추정 · 뒤로 빠지고 핑";
+     Render(true);PaintOverlay(289,true);
+     Assert(layer.Children.Count==2&&((TextBlock)liveCard.FindName("Action")).Text.Contains("후퇴"),"warning replaces targets");
+     OverlayShot("single-risk",diagram);
+     movement.AlertUntil=-100;Render(true);PaintOverlay(289,true);
+     Assert(layer.Children.Count==6,"warning cleared");
+     clock.Set(300,true,Now);Render(true);PaintOverlay(300,true);
+     Assert(((TextBlock)liveCard.FindName("Left")).Text=="01:00 후","new goal");
+     clock.Set(48,true,Now);manualCash=true;balance=844;Render(true);PaintOverlay(48,true);
+     Assert(((TextBlock)liveCard.FindName("Action")).Text.Contains("상점")&&mapTargets[0]==Shops[1],"shop marker matches guidance");
+     balance=44;Render(true);PaintOverlay(48,true);
+     Assert(!((TextBlock)liveCard.FindName("Action")).Text.Contains("상점")&&mapTargets[0]==Crossings[1],"purchase cleared");
+     manualCash=false;
+     mini=true;Assert(!OverlayEnabled,"no mini overlap");mini=false;
+     ChooseMode(false);Assert(!OverlayEnabled,"dual disables overlay");
+     clock.Reset();clock.Observe(50,Now-8,true);clock.Observe(51,Now-7,true);
+     ChooseMode(true);Assert(clock.Synced&&!OverlayEnabled,"lost auto clock hides overlay");
+     Reset();tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
+     Console.WriteLine("Single / dual layout, targets, timer, wallet and warnings passed");
    }
    void Test(){
      try{
@@ -41,6 +109,7 @@ namespace LaneCoach{
         test.Set(500,true,102);test.Toggle(105);Assert(test.Time(107)==503,"hold");test.Toggle(107);Assert(test.Time(110)==506,"play");
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
+        CheckOverlay();
         Assert(Txt("CashMode").Text=="자동 인식 대기","default auto wallet");
         var first=new WalletSample{Amount=619,Height=1080};
         AcceptWallet(first,walletVersion,Now-4);
@@ -125,7 +194,11 @@ namespace LaneCoach{
                    clock.Set(289,false,Now);
                    for(int j=0;j<5;j++)See(new ViewFrame{Me=me,Others=others,Flip=Movement.YellowSide(crop)},Now);
                    mapH=1440;latestMap=ViewFrame.From(frame);map=new Region(.05,.064,.39,.39);goodTime=Now;
-                   Consider(805,Now);Consider(810,Now);Render(true);Shot("onmap");movement=mov;movement.LastPlayer=Now;movement.AlertUntil=Now+6;goodTime=Now;Render(true);Shot("danger");Reset();
+                   Consider(805,Now);Consider(810,Now);Render(true);Shot("onmap");
+                   PositionOverlay(new OverlayLayout(new System.Drawing.Rectangle(0,0,2560,1440),map),1);
+                   PaintOverlay(289,MapLive);
+                   OverlayShot("sample-overlay",ViewFrame.Crop(latestMap,map,mapH));
+                   movement=mov;movement.LastPlayer=Now;movement.AlertUntil=Now+6;goodTime=Now;Render(true);Shot("danger");Reset();
                }
             }
         }
@@ -142,9 +215,19 @@ namespace LaneCoach{
         if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true") {
         var sample=new Coach();sample.Init(true);
         var handle=new System.Windows.Interop.WindowInteropHelper(sample.win).EnsureHandle();
+        sample.CreateOverlay();Assert(sample.PrepareOverlay(),"click through");
+        sample.PositionOverlay(new OverlayLayout(new System.Drawing.Rectangle(-30000,-30000,1920,1080),initialMap),1);
+        sample.overlay.Show();
+        int flags=WindowFlags(new System.Windows.Interop.WindowInteropHelper(sample.overlay).Handle,ExStyle);
+        Assert((flags&TransparentToolWindow)==TransparentToolWindow&&(flags&0x80000)!=0,"nonactivating layered tool window");
+        sample.HideOverlay();Assert(!sample.overlay.IsVisible,"hidden");
+        sample.ChangeMode(true);Assert(sample.single,"single enabled");
+        sample.ChangeMode(false);Assert(!sample.single,"dual restored");
+        Console.WriteLine("Native overlay flags 0x{0:X} Ctrl+F10 {1}",flags,sample.hotMode);
         Console.WriteLine("Bounds {0} {1} {2} {3} shortCuts {4} {5}",sample.win.Left,sample.win.Top,sample.win.Width,sample.win.Height,sample.hotMini,sample.hotPlay);
         sample.win.Close();
         }
+        overlay.Close();
         Console.WriteLine("All tests passed");
      } catch(Exception e){Console.WriteLine(e); Environment.ExitCode=1;}
    }

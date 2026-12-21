@@ -66,6 +66,7 @@ namespace LaneCoach {
         d.DrawText(t,new Point(x-t.Width/2,y-10));
     }
     string previousStage="";
+    Point[] mapTargets=new Point[0];
     void DrawTarget(int t) {
         int beat=t%300;
         bool shop=HasCash&&balance>=goalCost;
@@ -93,7 +94,7 @@ namespace LaneCoach {
             targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};
             label="옆 라인 확인 · 밀었을 때만 이동";
         }
-        if(shop && t>=30 && t<480 && (t<260||t>340)){
+        if(ShopWindow(t)){
             targets=new[]{Shops[lane]};label="목표 금액 도달 · 열린 상점 확인";
         }
         if(MapLive&&RoamWindow(t)&&movement.VisibleHere>=2&&(!tracking||Now-movement.LastPlayer<4)) {
@@ -110,15 +111,18 @@ namespace LaneCoach {
         var cv=Get<Canvas>("Markers");cv.Children.Clear();
         Btn("Pins").Content=hidePins?"표시 켜기":"표시 끄기";
         Txt("Destination").Text=manualPin.HasValue?"내 핀 · 우클릭으로 해제":label;
+        mapTargets=hidePins?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
         if(hidePins)return;
-        if(manualPin.HasValue)targets=new[]{manualPin.Value};
-        foreach(var pos in targets){
+        foreach(var pos in mapTargets){
            var c=manualPin.HasValue?green:gold;
            double x=pos.X,y=pos.Y;
            Ring(cv,x,y,24,B("CA081414"),5);Ring(cv,x,y,24,c,2.6);
            var p=new Path{Data=Geometry.Parse("M0 0 L16 0 8 10 Z"),Stroke=B("172020"),StrokeThickness=1,Fill=c};
            Canvas.SetLeft(p,x-8);Canvas.SetTop(p,y-39);cv.Children.Add(p);
         }
+    }
+    bool ShopWindow(int t){
+        return HasCash&&balance>=goalCost&&t>=30&&t<480&&(t<260||t>340);
     }
     void Ring(Canvas cv,double x,double y,double rad,Brush color,double width) {
         var e=new Ellipse{Width=rad*2,Height=rad*2,Stroke=color,StrokeThickness=width};

@@ -1,0 +1,205 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using D=System.Drawing;
+using Forms=System.Windows.Forms;
+using Shape=System.Windows.Shapes.Path;
+
+namespace LaneCoach {
+ static partial class GameClock {
+    // Recheck focus even during a manual clock or while the OCR worker is busy.
+    public static bool ActiveClient(out D.Rectangle area) {
+        area=D.Rectangle.Empty;
+        IntPtr old=IntPtr.Zero;
+        try {
+            var game=ForegroundGame();
+            if(game==IntPtr.Zero)return false;
+            old=SetThreadDpiAwarenessContext(new IntPtr(-4));
+            Rect rc;Point pos=new Point();
+            if(!GetClientRect(game,out rc)||!ClientToScreen(game,ref pos)||rc.R<600||rc.B<400)return false;
+            area=new D.Rectangle(pos.X,pos.Y,rc.R,rc.B);
+            return GetForegroundWindow()==game;
+        }catch(Exception){return false;}
+        finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
+    }
+ }
+
+ struct OverlayLayout {
+    public D.Rectangle Map,Card,Bounds;
+    public OverlayLayout(D.Rectangle client,Region region) {
+        int h=client.Height;
+        // Same crop and rounding as GameClock.Frame, in physical desktop pixels.
+        int side=(int)Math.Round(h*.49);
+        Map=region.Box(h);
+        Map.Offset(client.Right-side,client.Bottom-side);
+        int w=Math.Min(client.Width-12,Math.Max(314,(int)Math.Round(h*392.0/1080)));
+        int height=(int)Math.Round(w*66.0/392);
+        int x=Math.Max(client.Left+6,Math.Min(client.Right-w-6,Map.Left+(Map.Width-w)/2));
+        Card=new D.Rectangle(x,Map.Top-height-Math.Max(4,h/160),w,height);
+        Bounds=D.Rectangle.Union(Map,Card);
+    }
+ }
+
+ partial class Coach {
+    bool single,hotMode;
+    Window overlay;
+    Canvas overlayStage,overlayPins;
+    Viewbox liveCard,previewCard,overlayMap;
+    D.Rectangle lastClient;
+    Point[] drawnTargets;
+    bool drewRisk,drewPin;
+    Point lastThreat;
+    static readonly Brush
+        mark=B("FFD699"), danger=B("FF9387"), clockBadge=B("21463F"),
+        dangerBadge=B("69352D"), mutedBadge=B("324146"), ink=B("EB081417"),
+        white=B("F6F8F1");
+    const int ExStyle=-20, TransparentToolWindow=0x20|0x80|0x08000000;
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
+    static extern int WindowFlags(IntPtr window,int index);
+    [DllImport("user32.dll",EntryPoint="SetWindowLongW")]
+    static extern int SetWindowFlags(IntPtr window,int index,int value);
+
+    void ChooseMode(bool useSingle) {
+        single=useSingle;
+        var preview=Get<Border>("CoachPreview");
+        if(single&&previewCard==null)preview.Child=previewCard=CreateCard();
+        preview.Visibility=single?Visibility.Visible:Visibility.Collapsed;
+        var zoom=Get<Viewbox>("MapZoom");
+        zoom.Width=zoom.Height=single?579:668;
+        zoom.Margin=new Thickness(0,single?136:45,0,0);
+        Btn("Solo").Background=single?clockBadge:Brushes.Transparent;
+        Btn("Solo").Foreground=single?green:grey;
+        Btn("Dual").Background=single?Brushes.Transparent:clockBadge;
+        Btn("Dual").Foreground=single?grey:green;
+        Btn("MoveBtn").Visibility=Forms.Screen.AllScreens.Length>1?Visibility.Visible:Visibility.Collapsed;
+        if(!single)HideOverlay();
+    }
+    void ChangeMode(bool useSingle) {
+        if(mini)Mini();
+        ChooseMode(useSingle);
+        if(!single&&Current.Primary){
+            var screen=Array.Find(Forms.Screen.AllScreens,x=>!x.Primary);
+            if(screen!=null)Place(screen,large);
+        }
+        Render(true);
+    }
+    void HideOverlay(){
+        if(overlay!=null&&overlay.IsVisible)overlay.Hide();
+    }
+    static Viewbox CreateCard(){
+        using(Stream xml=Assembly.GetExecutingAssembly().GetManifestResourceStream("Overlay.xaml"))
+            return (Viewbox)XamlReader.Load(xml);
+    }
+    void CreateOverlay(){
+        liveCard=CreateCard();
+        overlayPins=new Canvas{Width=424,Height=424,ClipToBounds=true};
+        overlayMap=new Viewbox{Child=overlayPins,Stretch=Stretch.Fill};
+        overlayStage=new Canvas();
+        overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
+        overlay=new Window{
+            Title="데드락 코치 · 싱글",WindowStartupLocation=WindowStartupLocation.Manual,
+            WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+            Background=Brushes.Transparent,AllowsTransparency=true,
+            ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,
+            FontFamily=win.FontFamily,Foreground=white,Content=new Viewbox{Stretch=Stretch.Fill,Child=overlayStage}
+        };
+    }
+    bool PrepareOverlay(){
+        var handle=new WindowInteropHelper(overlay).EnsureHandle();
+        // A layered, non-activating tool window passes mouse input to the game.
+        // Only this app's own window receives style changes.
+        int flags=WindowFlags(handle,ExStyle);
+        SetWindowFlags(handle,ExStyle,flags|TransparentToolWindow);
+        return (WindowFlags(handle,ExStyle)&TransparentToolWindow)==TransparentToolWindow;
+    }
+    void PositionOverlay(OverlayLayout layout,double scale){
+        var bounds=layout.Bounds;
+        var stage=overlayStage;
+        stage.Width=bounds.Width;stage.Height=bounds.Height;
+        PositionPart(liveCard,layout.Card,bounds);
+        PositionPart(overlayMap,layout.Map,bounds);
+        overlay.Width=bounds.Width/scale;overlay.Height=bounds.Height/scale;
+        overlay.Left=bounds.X/scale;overlay.Top=bounds.Y/scale;
+    }
+    static void PositionPart(FrameworkElement part,D.Rectangle rect,D.Rectangle bounds){
+        part.Width=rect.Width;part.Height=rect.Height;
+        Canvas.SetLeft(part,rect.Left-bounds.Left);Canvas.SetTop(part,rect.Top-bounds.Top);
+    }
+    static readonly Point[] emptyPins=new Point[0];
+    void OverlayPin(Canvas canvas,Point p,Brush color,bool warning){
+        double size=warning?21:19;
+        Ring(canvas,p.X,p.Y,size,ink,5.4);
+        Ring(canvas,p.X,p.Y,size,color,2.8);
+        if(!warning){
+            var arrow=new Shape{Data=Geometry.Parse("M0 0 L16 0 8 10 Z"),Fill=color,Stroke=ink,StrokeThickness=1.4};
+            Canvas.SetLeft(arrow,p.X-8);Canvas.SetTop(arrow,p.Y-34);canvas.Children.Add(arrow);
+        }
+    }
+    void PaintOverlay(int seconds,bool aligned){
+        bool risk=aligned&&showingRisk;
+        bool confirmed=!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4;
+        bool show=aligned&&!risk&&!hidePins&&(confirmed||manualPin.HasValue||seconds>=570);
+        var targets=show?mapTargets:emptyPins;
+        Point threat=new Point(-1,-1);
+        if(risk&&movement.OriginSpot.X>0&&movement.AlertUntil-Now>4.1)
+            threat=new Point(movement.OriginSpot.X*424,movement.OriginSpot.Y*424);
+        if(drawnTargets!=targets||drewRisk!=risk||drewPin!=manualPin.HasValue||lastThreat!=threat){
+            var pins=overlayPins;
+            pins.Children.Clear();
+            foreach(var target in targets)OverlayPin(pins,target,manualPin.HasValue?green:mark,false);
+            if(threat.X>=0)OverlayPin(pins,threat,danger,true);
+            drawnTargets=targets;drewRisk=risk;drewPin=manualPin.HasValue;lastThreat=threat;
+        }
+        PaintCard(liveCard,seconds,risk,show);
+    }
+    void PaintCard(Viewbox card,int seconds,bool risk,bool show){
+        bool stopped=clock.Manual?!clock.Running:clock.Paused;
+        var time=(TextBlock)card.FindName("Time");
+        time.Text=Stamp(seconds);
+        time.Foreground=risk?white:stopped?grey:green;
+        ((Border)card.FindName("Badge")).Background=risk?dangerBadge:stopped?mutedBadge:clockBadge;
+        var action=(TextBlock)card.FindName("Action");
+        bool pinned=show&&manualPin.HasValue;
+        bool defend=show&&MapLive&&RoamWindow(seconds)&&movement.VisibleHere>=2&&
+            (!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4);
+        string now=Txt("MainTip").Text;
+        if(show&&seconds>=105&&!(seconds>=270&&seconds<300))now=previousStage;
+        if(ShopWindow(seconds))now="목표 금액 도달 · 안전하면 상점 확인";
+        if(defend)now="적 여럿 · 파트너와 라인 수비";
+        if(pinned)now="직접 표시한 위치 확인";
+        if(stopped)now="일시 정지  ·  "+now;
+        if(risk)now=Txt("WarningTitle").Text.Trim()+" · 후퇴";
+        action.Text=now;action.Foreground=risk?danger:white;
+        var next=Playbook.Goals.Find(goal=>goal.Time>seconds);
+        int remaining=next.Time-seconds;
+        var left=(TextBlock)card.FindName("Left");
+        left.Text=remaining<60?remaining+"초 후":Stamp(remaining)+" 후";
+        left.Foreground=remaining<=30?mark:grey;
+        ((TextBlock)card.FindName("Goal")).Text=next.Label;
+        var cash=(TextBlock)card.FindName("Cash");
+        ((Border)card.FindName("CashBox")).Visibility=HasCash?Visibility.Visible:Visibility.Collapsed;
+        cash.Text=HasCash?(manualCash?"수동 ":"영혼 ")+balance.ToString("N0")+" / "+goalCost.ToString("N0"):"";
+        cash.Foreground=balance>=goalCost?green:grey;
+    }
+    bool OverlayEnabled {
+        get{return single&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
+    }
+    void UpdateOverlay(){
+        D.Rectangle client;
+        if(!OverlayEnabled||!GameClock.ActiveClient(out client)){HideOverlay();return;}
+        if(overlay==null)CreateOverlay();
+        if(!overlay.IsVisible&&!PrepareOverlay()){HideOverlay();return;}
+        var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
+        if(src==null||src.CompositionTarget==null){HideOverlay();return;}
+        PositionOverlay(new OverlayLayout(client,map),src.CompositionTarget.TransformToDevice.M11);
+        PaintOverlay(last,MapLive&&lastClient==client);
+        if(!overlay.IsVisible)overlay.Show();
+    }
+ }
+}

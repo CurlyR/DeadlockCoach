@@ -18,6 +18,7 @@ namespace LaneCoach {
  }
  sealed class ViewFrame {
     public int Height,Flip=-1;
+    public D.Rectangle Client;
     public D.PointF Me=new D.PointF(-1,-1);
     public D.PointF[] Others=new D.PointF[0];
     public BitmapSource Map;
@@ -51,7 +52,7 @@ namespace LaneCoach {
             Rect rc;Point origin=new Point();
             if(!GetClientRect(win,out rc)||!ClientToScreen(win,ref origin)||rc.R<600||rc.B<400)return null;
             int h=rc.B;
-            var frame=new ViewFrame{Height=h};
+            var frame=new ViewFrame{Height=h,Client=new D.Rectangle(origin.X,origin.Y,rc.R,rc.B)};
             int side=(int)Math.Round(h*.49);
             using(var source=ReadPart(win,origin.X+rc.R-side,origin.Y+h-side,side,side)){
                 frame.Map=ViewFrame.From(source);
@@ -90,7 +91,7 @@ namespace LaneCoach {
                 bool active=(clock.Manual||clock.Synced&&!clock.Lost(Now));
                 if(active || clock.Game){
                     mapH=data.Height;latestMap=data.Map;
-                    if(active){goodTime=now;See(data,now);}
+                    if(active){goodTime=now;lastClient=data.Client;See(data,now);}
                 }
                 if(active)RefreshRadar();
                 PaintHud(clock.Time(Now));
@@ -115,7 +116,7 @@ namespace LaneCoach {
            Txt("MapState").Text=live?"실시간":"예시 지도";
            Txt("MapState").Foreground=live?green:grey;
         }
-        Txt("MapTitle").Text=live?"확대 미니맵":"이동 가이드";
+        Txt("MapTitle").Text=single?"싱글 미리보기":live?"확대 미니맵":"이동 가이드";
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");
@@ -128,6 +129,8 @@ namespace LaneCoach {
         }
         Txt("ItemIdea").Text=s<300?"잦은 딜 교환에는 추가 재생을 고려하세요.":s<600?"적의 주력 공격에 맞춰 방어 아이템을 골라요.":"부품이 있다면 업그레이드에 필요한 차액을 설정하세요.";
         DrawTarget(s);Explain(s);
+        if(single&&!mini&&currentGoal>=0&&(overlay==null||!overlay.IsVisible))
+            PaintCard(previewCard,s,showingRisk,!hidePins);
     }
     void EditCost(int d){
         goalCost=Math.Max(800,Math.Min(6400,goalCost+d));PaintHud(clock.Time(Now));
@@ -152,7 +155,9 @@ namespace LaneCoach {
            if(clear||dx!=0||dy!=0||zoom!=0){
               calibrated=!clear;wallet=clear?initialMoney:z;InvalidateWallet();
            }
-        }else map=z;
+        }else if(!map.Equals(z)){
+           map=z;goodTime=-100;movement=new Movement();directionVotes=0;currentDest="";
+        }
         framesVersion++;
         var prev=editMoney?ViewFrame.Crop(latestWallet,wallet,cashH):ViewFrame.Crop(latestMap,map,mapH);
         Get<Image>("Preview").Source=prev;

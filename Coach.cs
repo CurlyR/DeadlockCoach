@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -116,7 +116,8 @@ namespace LaneCoach {
             hint="상단 시계와 자동으로 맞추고 있어요.";
         }else{
             state=clock.Game?"시계 확인 중":"게임 연결 대기 중";
-            hint=clock.Game?"경기 시계가 움직이면 연결돼요. 안 되면 수동으로 맞추세요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
+            hint=clock.Game?"경기 시계가 움직이면 연결돼요. 안 되면 수동으로 맞추세요.":
+                single?"데드락에서 시계가 연결되면 미니맵 위에 두 줄로 안내해요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
         }
         if(Txt("Status").Text!=state||force){
             Txt("Status").Text=Txt("SmStatus").Text=state;
@@ -188,6 +189,7 @@ namespace LaneCoach {
     }
     void Update(){
         Render();
+        UpdateOverlay();
         double then=Now;
         PollWallet(then);
         if(then>=nextFrame&&!frameBusy && (clock.Manual || clock.Game))UpdateHud(then);
@@ -264,6 +266,7 @@ namespace LaneCoach {
     }
     void Mini(){
         if(Blocking)return;
+        HideOverlay();
         if(win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal;
         mini=!mini;
         Get<Viewbox>("Dashboard").Visibility=mini?Visibility.Collapsed:Visibility.Visible;
@@ -290,6 +293,7 @@ namespace LaneCoach {
         if(msg==0x0312){
             if(wp.ToInt32()==81)Toggle();
             if(wp.ToInt32()==82)Mini();
+            if(wp.ToInt32()==83&&!Blocking)ChangeMode(!single);
             handled=true;
         }
         return IntPtr.Zero;
@@ -299,6 +303,8 @@ namespace LaneCoach {
         Get<Border>("Sky").Background=new Night().Create();
         Txt("UpdateLabel").Text=Updater.Label;
         InitHud();
+        Bind("Solo",()=>ChangeMode(true));Bind("Dual",()=>ChangeMode(false));
+        ChooseMode(Forms.Screen.AllScreens.Length==1);
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
         Get<Grid>("Small").MouseLeftButtonDown+=Drag;
         Bind("MiniBtn",Mini);Bind("Back",Mini);Bind("SmPlay",Toggle);
@@ -325,6 +331,12 @@ namespace LaneCoach {
             HwndSource.FromHwnd(hwnd).AddHook(Handle);
             hotPlay=GameClock.RegisterHotKey(hwnd,81,0x4002,0x77);
             hotMini=GameClock.RegisterHotKey(hwnd,82,0x4002,0x78);
+            hotMode=GameClock.RegisterHotKey(hwnd,83,0x4002,0x79);
+            if(!hotMode){
+                Btn("Solo").ToolTip="게임 미니맵 위에 두 줄로 안내";
+                Btn("Dual").ToolTip="큰 창에서 지도와 상세 안내 보기";
+                Txt("KeyNotice").Text+="Ctrl+F10 사용 중 · 상단 싱글·듀얼 버튼을 사용하세요. ";
+            }
             if(!hotPlay){Txt("PlayKey").Visibility=Visibility.Collapsed;Txt("KeyNotice").Text+="Ctrl+F8 사용 중 · 수동 시작 버튼을 사용하세요. ";}
             if(!hotMini){Btn("MiniBtn").ToolTip="미니 창으로 전환";Txt("KeyNotice").Text+="Ctrl+F9 사용 중 · 미니 창 버튼을 사용하세요.";}
         };
@@ -333,6 +345,8 @@ namespace LaneCoach {
             if(tick!=null)tick.Stop();
             if(hotPlay)GameClock.UnregisterHotKey(hwnd,81);
             if(hotMini)GameClock.UnregisterHotKey(hwnd,82);
+            if(hotMode)GameClock.UnregisterHotKey(hwnd,83);
+            if(overlay!=null)overlay.Close();
         };
         Render(true);
         if(live){
