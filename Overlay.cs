@@ -103,7 +103,7 @@ namespace LaneCoach {
         overlayStage=new Canvas();
         overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
         overlay=new Window{
-            Title="데드락 코치 · 싱글",WindowStartupLocation=WindowStartupLocation.Manual,
+            Title="데드락 코치 · 중수용",WindowStartupLocation=WindowStartupLocation.Manual,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
             Background=Brushes.Transparent,AllowsTransparency=true,
             ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,

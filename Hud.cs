@@ -117,7 +117,7 @@ namespace LaneCoach {
            Txt("MapState").Text=live?"실시간":"예시 지도";
            Txt("MapState").Foreground=live?green:grey;
         }
-        Txt("MapTitle").Text=single?"싱글 미리보기":live?"확대 미니맵":"이동 가이드";
+        Txt("MapTitle").Text=single?"중수용 미리보기":live?"확대 미니맵":"이동 가이드";
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");

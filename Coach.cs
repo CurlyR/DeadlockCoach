@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -354,7 +354,7 @@ namespace LaneCoach {
             if(!hotMode){
                 Btn("Solo").ToolTip="게임 미니맵 위에 두 줄로 안내";
                 Btn("Dual").ToolTip="큰 창에서 지도와 상세 안내 보기";
-                Txt("KeyNotice").Text+="Ctrl+F10 사용 중 · 상단 싱글·듀얼 버튼을 사용하세요. ";
+                Txt("KeyNotice").Text+="Ctrl+F10 사용 중 · 상단 중수용·초보용 버튼을 사용하세요. ";
             }
             if(!hotPlay){Txt("PlayKey").Visibility=Visibility.Collapsed;Txt("KeyNotice").Text+="Ctrl+F8 사용 중 · 수동 시작 버튼을 사용하세요. ";}
             if(!hotMini){Btn("MiniBtn").ToolTip="미니 창으로 전환";Txt("KeyNotice").Text+="Ctrl+F9 사용 중 · 미니 창 버튼을 사용하세요.";}
