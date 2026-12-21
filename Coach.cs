@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -197,16 +197,17 @@ namespace LaneCoach {
             if(!active)awayAt=then;
             foreground=active;nextSample=nextFrame=0;
             framesVersion++;goodTime=-100;movement=new Movement();directionVotes=0;
-            InvalidateWallet();ClearShop();rift.ClearCandidate();ClearVitals();ClearLoot(active);
+            InvalidateWallet();ClearShop();rift.ClearCandidate();ClearVitals();ClearLoot(active);ClearGuidance();
         }
         if(active)SelectResolution(client.Size);
         CheckMapMode(active);
         Render();
         EventKeys(active&&!Blocking);
         SlotHotkey(active&&ClockReady&&last>=480&&!Blocking&&SlotsEnabled&&
-            !showingRisk&&returning<0&&!LowHealth&&!MapSuspended);
+            !showingRisk&&returning<0&&!LowHealth&&!MapSuspended&&!Respawning);
         UpdateOverlay(active,client);
         if(!active)return;
+        PollAutoEvents(then);PollCombat(then);PollShopIntel(then);
         PollVitals(then);PollWallet(then);
         PollShop(then);PollRift(then);
         if(then>=nextFrame&&!frameBusy)UpdateHud(then);
@@ -230,7 +231,7 @@ namespace LaneCoach {
     void Modal(string name,string title){
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane"})
+        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
     }
@@ -325,7 +326,7 @@ namespace LaneCoach {
         Get<Border>("Sky").Background=new Night().Create();
         Txt("UpdateLabel").Text=Updater.Label;
         InitHud();
-        InitShop();InitPlan();InitTools();
+        InitShop();InitPlan();InitShopIntel();InitTools();InitGuide();
         Bind("Rift",MarkRift);
         Bind("Solo",()=>ChangeMode(true));Bind("Dual",()=>ChangeMode(false));
         ChooseMode(Forms.Screen.AllScreens.Length==1);

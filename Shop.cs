@@ -35,18 +35,21 @@ namespace LaneCoach {
         Txt("ItemIdea").Text=ShopStatus+"  /  "+detail;
         if(Get<StackPanel>("ShopPane").Visibility==Visibility.Visible){
             Txt("ShopState").Text=ShopStatus+"  ·  "+detail+(Waiting?"":"  ·  "+goalCost.ToString("N0")+" 영혼");
+            if(QueueReview!="")Txt("ShopState").Text=QueueReview;
             Btn("FollowGame").Foreground=shopMode==ShopMode.Game?green:grey;
             Btn("FollowQueue").Foreground=shopMode==ShopMode.Queue?green:grey;
             Btn("FollowManual").Foreground=shopMode==ShopMode.Manual?green:grey;
         }
     }
     void ClearShop(){
+        ForgetLinked();
         shopEpoch++;nextShop=0;seenItem=confirmedItem=-100;pending=null;
         goal=chosen==null?null:new PurchaseGoal(chosen,new HashSet<string>());
         goalCost=goal!=null?goal.Price:manualPrice;
         if(Blocking)RefreshPlanButtons();
     }
     void ChooseShop(ShopMode mode,ShopItem selected=null){
+        lastQueue="";lastQueueAt=-100;
         shopMode=mode;chosen=selected;
         if(selected!=null)planNext.Remove(selected);
         ClearShop();PaintHud(clock.Time(Now));
@@ -54,6 +57,8 @@ namespace LaneCoach {
     void AcceptShop(PurchaseGoal data,int epoch,double stamp){
         if(epoch!=shopEpoch||!hudOn)return;
         if(FollowQueue&&goal!=null&&data!=null&&!data.Same(goal)){
+            lastQueue="";lastQueueAt=-100;
+            ForgetLinked();
             goal=null;goalCost=manualPrice;
             if(Blocking)RefreshPlanButtons();
             PaintHud(clock.Time(Now));
@@ -67,11 +72,13 @@ namespace LaneCoach {
         // must not discount subsequent purchases in the local plan.
         var owned=new HashSet<string>(data.Owned);
         owned.IntersectWith(pending.Owned);
+        var prior=pending;
         pending=data;
         var stable=new PurchaseGoal(data.Item,owned);
         if(stable.Price!=data.Price)return;
         seenItem=confirmedItem=stamp;
-        if(!stable.Same(goal)||!owned.SetEquals(goal.Owned)){
+        bool changed=MatchPlan(data,prior,stamp);
+        if(changed||!stable.Same(goal)||!owned.SetEquals(goal.Owned)){
             goal=stable;planNext.Remove(goal.Item);
             goalCost=PlanHeadCost;
             if(Blocking)RefreshPlanButtons();
@@ -79,6 +86,10 @@ namespace LaneCoach {
         }
     }
     void ExpireShop(double now){
+        if(linkedPlan&&(!CanLink||now-linkedAt>2.1)){
+            ForgetLinked();
+            if(Blocking)RefreshPlanButtons();
+        }
         if(goal!=null&&now-confirmedItem>2.1&&(chosen==null||goal.Owned.Count>0))ClearShop();
     }
     void PollShop(double now){
@@ -98,9 +109,10 @@ namespace LaneCoach {
         ExpireShop(now);
         if(readingShop||now<nextShop)return;
         int gen=shopEpoch;var selected=chosen;bool planning=planNext.Count>0;
+        bool preview=CanLink;
         nextShop=now+.49;readingShop=true;
         ThreadPool.QueueUserWorkItem(delegate{
-            var result=GameClock.Purchase(selected,planning);
+            var result=GameClock.Purchase(selected,planning,preview);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 readingShop=false;
                 if(Now-now<1.3)AcceptShop(result,gen,now);

@@ -3,8 +3,7 @@ using System.Windows;
 
 namespace LaneCoach {
  partial class Coach {
-    // Only an explicit "camp cleared" action starts a timer. Do not
-    // infer clears from missing icons or from walking past a machine.
+    // Manual records override single-machine estimates from MapIntel.
     const int SlotCooldown=300;
     readonly int[] slotDue=new int[slotSites.Length];
     int nextSlot=-1,nearSlot=-1,nearHits;
@@ -57,14 +56,14 @@ namespace LaneCoach {
     }
     void ToggleSlot(int index){
         int s=clock.Time(Now);
-        if(!SlotsEnabled||LowHealth||MapSuspended||showingRisk||returning>=0)return;
+        if(!SlotsEnabled||Respawning||LowHealth||MapSuspended||showingRisk||returning>=0)return;
         bool undo=(clock.Manual||clock.Synced)&&slotDue[index]>s;
         bool frozen=!ClockReady&&!foreground&&Now-awayAt<=5&&clock.FreshAt(awayAt);
         if(!undo&&!ClockReady&&!frozen){
             SlotFeedback("경기 시계를 먼저 연결하세요");return;
         }
         if(!undo&&s<480){SlotFeedback("슬롯머신은 08:00부터 기록해요");return;}
-        slotDue[index]=undo?0:s+SlotCooldown;
+        SlotEdited(index);slotDue[index]=undo?0:s+SlotCooldown;
         SlotFeedback(undo?slotSites[index].Name+" · 기록 취소":
             (frozen?"전환 시각 "+Stamp(s):slotSites[index].Name)+" · "+Stamp(slotDue[index])+" 재확인");
         PaintHud(s);
@@ -82,8 +81,8 @@ namespace LaneCoach {
         }
         slotNotice=Now<feedbackUntil?slotFeedback:ready;
         var status=Txt("SlotStatus");
-        string countdown=nextSlot<0?"":slotSites[nextSlot].Name+" · "+Stamp(slotDue[nextSlot]-s)+" 후";
-        status.Text=LowHealth||MapSuspended||!SlotsEnabled||showingRisk||returning>=0?"":slotNotice!=""?slotNotice:countdown;
+        string countdown=nextSlot<0?"":(EstimatedSlot(nextSlot)?"추정 ":"")+slotSites[nextSlot].Name+" · "+Stamp(slotDue[nextSlot]-s)+" 후";
+        status.Text=QuietMap||LowHealth||MapSuspended||!SlotsEnabled||showingRisk||returning>=0?"":slotNotice!=""?slotNotice:countdown;
         if(mini&&status.Text!=""&&!showingRisk&&returning<0){
             if(slotNotice!="")Txt("SmTip").Text=slotNotice;
             else if(!rift.Near(s)&&currentGoal>=0&&slotDue[nextSlot]<Playbook.Goals[currentGoal].Time)

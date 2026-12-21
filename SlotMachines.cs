@@ -78,7 +78,7 @@ namespace LaneCoach {
         Get<Path>("SlotKey").Stroke=Btn("Slots").Foreground;
     }
     void PaintSlots(Canvas layer,int seconds,bool aligned){
-        bool visible=aligned&&objectives.Landing(seconds)==""&&!LowHealth&&!MapSuspended&&SlotsEnabled&&!showingRisk&&returning<0&&
+        bool visible=aligned&&!QuietMap&&objectives.Landing(seconds)==""&&!LowHealth&&!MapSuspended&&SlotsEnabled&&!showingRisk&&returning<0&&
             (slotDisplay==SlotDisplay.Always||seconds>=SlotPreview);
         layer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         layer.RenderTransform=flipped?slotTurn:Transform.Identity;
@@ -94,7 +94,7 @@ namespace LaneCoach {
             corners.Stroke=ready?Brushes.White:slotColor;
             if(layer==overlaySlots)continue;
             string tip="슬롯머신 · "+slotSites[i].Tip+"\n"+
-                (pending?Stamp(slotDue[i])+" 재확인 예정 · Shift+클릭으로 취소":
+                (pending?Stamp(slotDue[i])+(EstimatedSlot(i)?" 재생성 추정":" 재확인 예정")+" · Shift+클릭으로 취소":
                  seconds<480?"08:00 첫 등장":"모두 정리한 뒤 Shift+클릭으로 5분 기록");
             if((string)mark.ToolTip!=tip)mark.ToolTip=tip;
         }

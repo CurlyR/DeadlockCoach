@@ -243,7 +243,7 @@ namespace LaneCoach{
         CheckFocusClock();
         Assert(ShopBook.All.Length>=150&&ShopBook.All.All(i=>i.Features!=null),"catalog and features paired");
         CheckObjectives();
-        CheckNewFeatures();
+        CheckNewFeatures();CheckGuide();
         Assert(Txt("CashMode").Text=="자동 인식 대기","default auto wallet");
         var first=new WalletSample{Amount=619,Height=1080};
         AcceptWallet(first,walletVersion,Now-4);

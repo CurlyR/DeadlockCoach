@@ -5,8 +5,37 @@ using System.Windows.Controls;
 
 namespace LaneCoach {
  partial class Coach {
-    // Only slot 1 follows the visible game queue. Slots 2 and 3 are local.
+    // Never overwrite a plan that the user has edited. Two matching reads
+    // confirm optional trailing icons. Drop them when the head expires.
     readonly List<ShopItem> planNext=new List<ShopItem>(2);
+    bool linkedPlan;
+    double linkedAt=-100;
+    string lastQueue="";
+    double lastQueueAt=-100;
+    string QueueReview {get{
+        return Waiting&&autoPlan&&hudOn&&!foreground&&planNext.Count==0&&Now-lastQueueAt<20&&lastQueue!=""?
+            "직전 연동 · "+lastQueue:"";
+    }}
+    bool CanLink{get{return FollowQueue&&autoPlan&&(planNext.Count==0||linkedPlan);}}
+    bool ForgetLinked(){
+        if(!linkedPlan)return false;
+        linkedPlan=false;linkedAt=-100;planNext.Clear();
+        goalCost=PlanHeadCost;
+        return true;
+    }
+    bool MatchPlan(PurchaseGoal now,PurchaseGoal prior,double stamp){
+        if(!CanLink)return ForgetLinked();
+        if(now.Following.Length!=prior.Following.Length)return false;
+        for(int i=0;i<now.Following.Length;i++)if(now.Following[i]!=prior.Following[i])return false;
+        if(now.Following.Length==0){lastQueue="";return ForgetLinked();}
+        linkedAt=lastQueueAt=stamp;
+        if(linkedPlan&&planNext.Count==now.Following.Length&&planNext[0]==now.Following[0]&&
+            (planNext.Count==1||planNext[1]==now.Following[1]))return false;
+        planNext.Clear();planNext.AddRange(now.Following);linkedPlan=true;
+        lastQueue=now.Item.Name;
+        foreach(var item in planNext)lastQueue+=" → "+item.Name;
+        return true;
+    }
     readonly Dictionary<ShopItem,Button> planAdd=new Dictionary<ShopItem,Button>();
     readonly TextBlock[] planNames=new TextBlock[3],planPrices=new TextBlock[3],
                          planTotals=new TextBlock[3],planNeeds=new TextBlock[3];
@@ -30,6 +59,7 @@ namespace LaneCoach {
         return costs;
     }
     void ResetPlan(){
+        linkedPlan=false;linkedAt=lastQueueAt=-100;lastQueue="";
         planNext.Clear();
         PlanHint="";
         goalCost=PlanHeadCost;
@@ -42,7 +72,7 @@ namespace LaneCoach {
             if(remove>=planNext.Count)return;
             planNext.RemoveAt(remove);
         }else ResetPlan();
-        goalCost=PlanHeadCost;
+        linkedPlan=false;linkedAt=lastQueueAt=-100;lastQueue="";goalCost=PlanHeadCost;
         PaintHud(clock.Time(Now));
         RefreshPlanButtons();
         Get<TextBox>("ShopQuery").SelectAll();
@@ -86,7 +116,10 @@ namespace LaneCoach {
             Add(row,planNeeds[i]=Text("",15,gold),3);
             int index=i-1;
             planActions[i]=i==0?PlanButton("다음으로","2번을 직접 선택한 첫 목표로 변경해요. 게임에서 구매하지 않아요.",()=>{
-                if(planNext.Count>0)ChooseShop(ShopMode.Manual,planNext[0]);
+                if(planNext.Count>0){
+                    linkedPlan=false;
+                    ChooseShop(ShopMode.Manual,planNext[0]);
+                }
             }):PlanButton("삭제","이 목표를 계획에서 삭제",()=>EditPlan(null,index));
             Add(row,planActions[i],4);
             panel.Children.Add(row);
@@ -100,7 +133,7 @@ namespace LaneCoach {
         int count=planNext.Count+1;
         bool open=Blocking&&Get<StackPanel>("ShopPane").Visibility==Visibility.Visible;
         PlanHint="";
-        if(!open&&count==1)return;
+        if(!open&&count==1&&saleCredit==0)return;
         var costs=PlanCosts(goal,goalCost,planNext);
         int total=0,cash=HasCash?balance:-1;
         string summary=(GoalName==""?"첫 목표":GoalName)+" "+(Waiting?"대기":goalCost==0?"보유 중":PlanNeed(goalCost,cash));
@@ -111,7 +144,7 @@ namespace LaneCoach {
             if(!open)continue;
             string name=i==0?(Waiting?"첫 목표 대기":goal==null?"고정 금액":goal.Item.Name):
                 filled?planNext[i-1].Name:"‘＋ 다음’으로 추가";
-            planNames[i].Text=(i+1)+"   "+name;
+            planNames[i].Text=(i+1)+"   "+(i>0&&filled&&linkedPlan?"자동 · ":"")+name;
             planNames[i].Foreground=filled?white:grey;
             bool priced=filled&&!Waiting;
             planPrices[i].Text=!priced?"—":costs[i]==0?"보유":costs[i].ToString("N0");
@@ -121,8 +154,9 @@ namespace LaneCoach {
             planActions[i].IsEnabled=i==0?count>1:filled;
         }
         if(open)planClear.IsEnabled=count>1;
+        PaintSale(total,cash,open);
         if(count==1)return;
-        PlanHint=count+"개 "+(Waiting?"· 첫 목표 대기":total.ToString("N0")+" · "+PlanNeed(total,cash));
+        if(saleCredit==0||Waiting)PlanHint=(linkedPlan?"자동 ":"")+count+"개 "+(Waiting?"· 첫 목표 대기":total.ToString("N0")+" · "+PlanNeed(total,cash));
         Txt("Buy").Text=Waiting?"빠른 구매 첫 목표를 확인하면 다음 목표의 누적액을 계산해요.":summary;
     }
  }

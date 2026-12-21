@@ -61,9 +61,10 @@
      <Border Width="1" Height="20" Background="#3B4E4E" Margin="18,2,18,0"/>
      <TextBlock Text="일반전" Foreground="#BDCDCA" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
     </StackPanel>
-    <Border x:Name="Signal" ToolTip="시야에 잡힌 적의 이동을 추정해요. 모든 로밍을 감지하지는 못해요." Margin="335,0,0,0" Padding="21,10" CornerRadius="9" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#19272A"><TextBlock x:Name="Situation" MaxWidth="500" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16" Foreground="#C5DBD7"/></Border>
+    <Border x:Name="Signal" ToolTip="시야에 잡힌 적의 이동을 추정해요. 모든 로밍을 감지하지는 못해요." Margin="335,0,0,0" Padding="21,10" CornerRadius="9" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#19272A"><TextBlock x:Name="Situation" MaxWidth="427" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16" Foreground="#C5DBD7"/></Border>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,18,0">
-     <Button x:Name="Tools" Content="경기 도구" Background="#28483D" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="보스·소생·집라인 기록과 체력·영혼 입력"/>
+     <Button x:Name="Guide" Content="자동 안내" Background="#28483D" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="자동 인식 설정과 팀 공유 문구"/>
+     <Button x:Name="Tools" Content="경기 도구" Background="#203338" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="보스·소생·집라인 기록과 체력·영혼 입력"/>
      <Button x:Name="LootFilter" Width="135" Margin="0,0,12,0" ToolTip="주변 표시 전환 · Ctrl+F5  /  회복 간식 5초 · Ctrl+F1" Background="#203338"/>
      <Border Background="#101A1D" BorderBrush="#344548" BorderThickness="1" CornerRadius="10" Padding="3" Margin="0,0,14,0">
       <StackPanel Orientation="Horizontal">
@@ -100,13 +101,15 @@
      </Viewbox>
      <TextBlock x:Name="Detail" Foreground="#D2DFD9" FontSize="19" Margin="0,7,0,0" HorizontalAlignment="Left" Width="592" LineHeight="29" TextWrapping="Wrap"/>
     </StackPanel>
-    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#DB0E1D20" CornerRadius="11" BorderThickness="1" BorderBrush="#7758756C" Padding="17,10" Margin="0,0,24,19" Width="330" ToolTip="경기 도구에서 기록한 시각 기준 추정치예요.">
+    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#DB0E1D20" CornerRadius="11" BorderThickness="1" BorderBrush="#7758756C" Padding="17,10" Margin="0,0,24,19" Width="330" ToolTip="화면에서 확인하거나 직접 기록한 시각을 기준으로 계산해요.">
      <StackPanel>
       <Viewbox StretchDirection="DownOnly" Height="28" HorizontalAlignment="Left"><TextBlock x:Name="VitalsLine" FontSize="17" FontWeight="Bold"/></Viewbox>
       <Border Height="1" Background="#455E5C" Margin="0,4,0,8"/>
       <TextBlock x:Name="BoostLine" FontSize="16" FontWeight="SemiBold" Foreground="#ADE2D0" Height="26"/>
       <TextBlock x:Name="BossLine" FontSize="16" FontWeight="SemiBold" Foreground="#F5CD91" Height="26"/>
       <TextBlock x:Name="CrystalLine" FontSize="16" FontWeight="SemiBold" Height="26"/>
+      <TextBlock x:Name="StructureLine" FontSize="15" FontWeight="SemiBold" Height="25" Foreground="#BBD5ED" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="LiveInfo" FontSize="15" FontWeight="SemiBold" Height="24" Foreground="#D5E2DB" TextTrimming="CharacterEllipsis"/>
      </StackPanel>
     </Border>
     <Border x:Name="Warning" Visibility="Collapsed" Background="#FF3A2222" CornerRadius="11" Margin="23,110,371,15" Padding="20,9">
@@ -157,6 +160,7 @@
       <Border x:Name="CoachPreview" Width="490" Height="82.5" VerticalAlignment="Top" Visibility="Collapsed" Margin="0,50,0,0"/>
       <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제">
        <Image x:Name="Radar" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
+       <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="LootSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="SlotSites" ClipToBounds="True"/>
        <Canvas x:Name="Markers" IsHitTestVisible="False" ClipToBounds="True"/>
@@ -237,9 +241,53 @@
        </StackPanel>
        <TextBlock x:Name="Err" Foreground="{StaticResource Gold}"/>
       </StackPanel>
+      <StackPanel x:Name="GuidePane" Margin="0,6,0,0">
+       <TextBlock Style="{StaticResource Sub}" Text="버튼을 누르면 설정이 바뀌고 이 PC에 저장됩니다. 버튼에 마우스를 올리면 인식 조건을 볼 수 있어요."/>
+       <TextBlock Text="지도와 목표" FontWeight="Bold" FontSize="17" Margin="0,12,0,7"/>
+       <UniformGrid Columns="3" Margin="-4,0,-4,0">
+        <Button x:Name="PrefAutoEvents" Tag="가속·보스·소생" ToolTip="화면의 가속·보스·아군 소생 시간을 확인합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefAutoSlots" Tag="슬롯 자동 추정" ToolTip="단일 기계 지점 중 정리 근거가 충분할 때만 기록합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefBridgeTime" Tag="다리 카운트다운" ToolTip="등장 직전 20초 동안 숫자를 표시합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefTunnels" Tag="터널 입구" ToolTip="하늘색 아치로 고정 입구를 표시합니다. 현재 층은 판독하지 않습니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefMissing" Tag="적 시야 이탈" ToolTip="적이 연속해서 보이다가 사라진 라인을 알립니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefReminder" Tag="지도 확인" ToolTip="15초, 20초, 30초, 45초, 끔 순환 · 교전 시 보류" Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+       </UniformGrid>
+       <TextBlock Text="전투와 구매" FontWeight="Bold" FontSize="17" Margin="0,12,0,7"/>
+       <UniformGrid Columns="3" Margin="-4,0,-4,0">
+        <Button x:Name="PrefWatchCombat" Tag="체력 급감" ToolTip="짧은 순간 체력이 5%p 이상 줄면 파밍 안내를 잠시 숨깁니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefReload" Tag="재장전" ToolTip="조준점의 장전 게이지가 움직일 때 남은 시간을 추정합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefEffects" Tag="상태 이상" ToolTip="화면에 표시된 회복 감소 등 한국어와 영어 문구를 확인합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefTimers" Tag="아이템 대기" ToolTip="연속으로 줄어드는 숫자가 있는 칸을 알려줍니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefItemGrid" Tag="아이템 배치" ToolTip="화면 왼쪽 아래 아이템 슬롯 배치를 선택합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefAutoPlan" Tag="2·3번 구매 연동" ToolTip="화면에 보이는 빠른 구매 예약을 최대 세 개까지 따라갑니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+       </UniformGrid>
+       <TextBlock Text="알림과 화면" FontWeight="Bold" FontSize="17" Margin="0,12,0,7"/>
+       <UniformGrid Columns="3" Margin="-4,0,-4,0">
+        <Button x:Name="PrefPurchases" Tag="구매 알림" ToolTip="전체, 적군, 아군, 끔 순환 · 화면에서 확인된 구매만 표시합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefAutoProfile" Tag="HUD 선택" ToolTip="저장한 지도의 배치가 현재 화면에 맞는지 비교합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefDeathPlan" Tag="부활 준비" ToolTip="사망이 확인되면 구매 목표와 복귀할 라인을 안내합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+       </UniformGrid>
+       <Border Margin="0,17,0,0" Background="#0F1D21" BorderBrush="#344C4B" BorderThickness="1" Padding="15,12" CornerRadius="10">
+        <StackPanel>
+         <TextBlock x:Name="DetectionInfo" Foreground="#92DEBF" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+         <TextBlock x:Name="DetectionMap" Foreground="#C8D4D3" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+         <TextBlock x:Name="DetectionShop" Foreground="#C8D4D3" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+       </Border>
+       <Grid Margin="0,16,0,7">
+        <TextBlock Text="팀 공유 문구" Style="{StaticResource Heading}" FontSize="17"/>
+        <Button x:Name="CopyTeam" Background="#28483D" Foreground="{StaticResource Green}" HorizontalAlignment="Right" Content="문구 복사" Padding="13,6"/>
+       </Grid>
+       <TextBlock x:Name="TeamMessage" FontSize="16" Foreground="#F4CE9A" MinHeight="45" TextWrapping="Wrap"/>
+       <Grid Margin="0,5,0,0">
+        <TextBlock x:Name="GuideResult" MaxWidth="470" HorizontalAlignment="Left" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Mist}"/>
+        <Button x:Name="ToTools" HorizontalAlignment="Right" Style="{StaticResource Outline}" Content="경기 기록 보정  →"/>
+       </Grid>
+      </StackPanel>
       <StackPanel x:Name="ToolsPane" Margin="0,13,0,0">
        <Grid>
-        <TextBlock Text="경기 시각 기록" Style="{StaticResource Heading}"/>
+        <TextBlock Text="경기 시각 보정" Style="{StaticResource Heading}"/>
+        <Button x:Name="ToGuide" HorizontalAlignment="Left" Margin="175,0,0,0" Content="자동 안내 · 팀 공유" Foreground="{StaticResource Green}" Background="#243C38" Padding="10,5"/>
         <TextBlock x:Name="EventTime" HorizontalAlignment="Right" FontSize="18" Foreground="{StaticResource Green}"/>
        </Grid>
        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,9" Text="해당 버튼을 누르면 현재 시각을 기록해요. 놓쳤다면 당시 시각을 먼저 입력하세요."/>
@@ -347,10 +395,11 @@
          <Button x:Name="FollowManual" Style="{StaticResource Outline}" Content="직접 선택"/>
         </StackPanel>
         <TextBlock x:Name="ShopState" Foreground="{StaticResource Gold}" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,18"/>
-        <StackPanel x:Name="PlanPanel" Margin="0,0,0,10"/>
+        <StackPanel x:Name="PlanPanel" Margin="0,0,0,6"/>
+        <StackPanel x:Name="SalePanel" Margin="0,0,0,8"/>
         <TextBlock Text="직접 선택할 아이템 검색" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
         <TextBox x:Name="ShopQuery" Background="#10191B" Foreground="White" BorderBrush="#45635F" FontSize="17" Padding="11,8" CaretBrush="#86DFBB" MaxLength="50"/>
-        <ScrollViewer x:Name="ShopScroll" Height="213" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"><StackPanel x:Name="Choices"/></ScrollViewer>
+        <ScrollViewer x:Name="ShopScroll" Height="186" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"><StackPanel x:Name="Choices"/></ScrollViewer>
         <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,0" Text="이름을 누르면 첫 목표가 바뀌어요. ‘＋ 다음’으로 두 개까지 더 추가하세요. 확인한 부품은 한 번만 차감해요."/>
        </StackPanel>
        <StackPanel x:Name="MoneyPane" Margin="0,18,0,0">
@@ -374,7 +423,7 @@
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="08:00 이후 기계와 몬스터를 모두 정리하면 그 자리에서 Ctrl+F6을 누르세요. 큰 지도에서는 표시를 Shift+클릭해도 돼요. 한 번 더 하면 취소돼요. 5분 뒤에 다시 알려드려요. 실제 생성 여부는 게임에서 확인하세요."/>
        <TextBlock Text="안내 기준" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,0" Text="2026년 12월 일반전 기준 · 칠라타의 라인전 가이드와 Deadlock Wiki 참고. 초록색 눈과 시야에 보이는 붉은 테두리로 라인과 적의 접근을 추정해요. 로밍 추천은 시간과 보이는 적 기준이에요. 위치가 틀리면 라인을 직접 선택하세요. 가려진 적은 놓칠 수 있어요. 개인 시점의 일반전 전용이에요."/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,4" Text="경기 도구에서 체력과 영혼을 보정할 수 있어요. 게임에서 Ctrl을 누른 채 F1은 간식, F2는 가속 사용, F3은 보스 처치, F4는 아군 수정 획득, F5는 주변 표시 전환에 쓰세요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,4" Text="자동 안내에서 인식 옵션과 팀 공유 문구를 확인하세요. 게임에서 Ctrl을 누른 채 F1은 간식, F2는 가속, F3은 보스 처치, F4는 아군 수정 보정, F5는 주변 표시 전환에 쓰세요."/>
        <TextBlock x:Name="KeyNotice" Foreground="{StaticResource Gold}" TextWrapping="Wrap" FontSize="14"/>
       </StackPanel>
       <StackPanel x:Name="TablePane">

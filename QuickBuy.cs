@@ -53,15 +53,17 @@ namespace LaneCoach {
     public ShopItem Item;
     public int Price;
     public readonly HashSet<string> Owned;
-    public PurchaseGoal(ShopItem item,HashSet<string> owned){
+    public readonly ShopItem[] Following;
+    public PurchaseGoal(ShopItem item,HashSet<string> owned,params ShopItem[] following){
         Owned=new HashSet<string>(owned);
+        Following=following;
         Item=item;Price=item.Price-item.Credit(owned);
     }
     public bool Same(PurchaseGoal other){return other!=null&&Item==other.Item&&Price==other.Price;}
  }
  // Identify a visible quickbuy icon by local contrast, not by the number on its badge.
  // Match inventory slots separately so that already-owned upgrades are credited once.
- sealed class QuickBuy {
+ sealed partial class QuickBuy {
     readonly int h,w,rows;
     readonly byte[] data;
     readonly double[] vector=new double[129];
@@ -119,10 +121,11 @@ namespace LaneCoach {
         }
         return votes>26;
     }
-    ShopItem Queued(){
+    ShopItem Queued(out double anchor){
+        anchor=0;
         ShopItem best=null; double high=0,second=0;
         bool badge=false;
-        foreach(double x in new[]{.395,.4025,.449,.458,.464})
+        foreach(double x in new[]{.395,.4025,.449,.458,.464,.50463})
         foreach(double y in new[]{.049,.051})
         foreach(double size in new[]{.046,.050,.052}){
             if(!Feature(x,y,size))continue;
@@ -130,11 +133,39 @@ namespace LaneCoach {
                 double s=Score(item);
                 if(s>high){
                     if(item!=best)second=high;
-                    best=item;high=s;badge=MintBadge(x,y);
+                    best=item;high=s;badge=MintBadge(x,y);anchor=x;
                 }else if(item!=best&&s>second)second=s;
             }
         }
         return high>=(badge?.77:.855)&&high-second>.055?best:null;
+    }
+    // The small numeric badge is a count, not an item. Only match a
+    // contiguous row of visible, distinct icons to the right of the head.
+    ShopItem Preview(int x){
+        ShopItem best=null;double high=0,second=0;
+        foreach(int dx in new[]{0,-2,2})foreach(int by in new[]{55,53,57})
+        foreach(int size in new[]{50,54,58}){
+            if(!Feature((x+dx)/1080.0,by/1080.0,size/1080.0))continue;
+            Rank(ref best,ref high,ref second);
+        }
+        return high>=.825&&high-second>=.065?best:null;
+    }
+    void Rank(ref ShopItem best,ref double high,ref double second){
+        foreach(var item in ShopBook.All){
+            double s=Score(item);
+            if(s>high){
+                if(item!=best)second=high;
+                best=item;high=s;
+            }else if(item!=best&&s>second)second=s;
+        }
+    }
+    ShopItem[] Upcoming(ShopItem head,double anchor){
+        if(anchor<.45||w<h*.55)return new ShopItem[0];
+        int x=anchor>.49?615:565;
+        var next=Preview(x);
+        if(next==null||next==head)return new ShopItem[0];
+        var last=Preview(x+78);
+        return last==null||last==head||last==next?new[]{next}:new[]{next,last};
     }
     HashSet<string> Inventory(){
         var owned=new HashSet<string>();
@@ -153,14 +184,28 @@ namespace LaneCoach {
         }
         return owned;
     }
-    public PurchaseGoal Read(ShopItem requested=null,bool plan=false){
-        var item=requested??Queued();
+    public PurchaseGoal Read(ShopItem requested=null,bool plan=false,bool preview=false){
+        double anchor=0;
+        var item=requested??Queued(out anchor);
         if(item==null)return null;
-        return new PurchaseGoal(item,plan||item.Parts.Length>0?Inventory():new HashSet<string>());
+        var next=preview&&requested==null?Upcoming(item,anchor):new ShopItem[0];
+        return new PurchaseGoal(item,plan||item.Parts.Length>0||next.Length>0?Inventory():new HashSet<string>(),next);
     }
  }
  static partial class GameClock {
-    public static PurchaseGoal Purchase(ShopItem requested,bool plan=false){
+    // Extend only the right edge of the calibrated strip, keeping the
+    // existing position and scale of the inventory and first purchase.
+    static Bitmap ReadPlanArea(IntPtr game,int x,int y,int width,int height){
+        var box=Layout.Area(true,width,height);
+        int initial=(int)Math.Ceiling(ExtraLayout.QuickDefault.W*height);
+        int rows=(int)Math.Ceiling(ExtraLayout.QuickDefault.H*height);
+        double scale=box.Width/(double)initial;
+        int cols=Math.Min(width-box.X,(int)Math.Ceiling(.68*height*scale));
+        var strip=ReadPart(game,x+box.X,y+box.Y,cols,box.Height);
+        if(strip.Height==rows&&box.Width==initial)return strip;
+        using(strip)return new Bitmap(strip,(int)Math.Round(cols/scale),rows);
+    }
+    public static PurchaseGoal Purchase(ShopItem requested,bool plan=false,bool preview=false){
         IntPtr old=IntPtr.Zero;
         try{
             var game=ForegroundGame();
@@ -168,8 +213,8 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point pos=new Point();
             if(!GetClientRect(game,out rc)||!ClientToScreen(game,ref pos)||rc.B<540||rc.R<rc.B*.51)return null;
-            using(var strip=ReadQuickArea(game,pos.X,pos.Y,rc.R,rc.B)){
-                var goal=new QuickBuy(strip,rc.B).Read(requested,plan);
+            using(var strip=preview?ReadPlanArea(game,pos.X,pos.Y,rc.R,rc.B):ReadQuickArea(game,pos.X,pos.Y,rc.R,rc.B)){
+                var goal=new QuickBuy(strip,rc.B).Read(requested,plan,preview);
                 return GetForegroundWindow()==game?goal:null;
             }
         }catch(Exception){return null;}

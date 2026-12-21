@@ -127,12 +127,12 @@ namespace LaneCoach {
           if(directionVotes==(flipped?-4:4)){flipped=!flipped;MakeMap();currentDest="";}
        }
        ObserveSlotPosition(f.Me,stamp);
-       ObserveLoot(f,stamp);
+       ObserveLoot(f,stamp);ObserveIntel(f,stamp);
     }
     void Explain(int s){
        bool found=MapLive&&movement.Lane>=0&&Now-movement.LastPlayer<4;
-       bool risk=MapLive&&Now<movement.AlertUntil&&(!tracking||found);
-       int back=!risk&&MapLive&&returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused)?
+       bool risk=!Respawning&&MapLive&&Now<movement.AlertUntil&&(!tracking||found);
+       int back=!Respawning&&!risk&&MapLive&&returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused)?
            movement.Return.Alert(Now):-1;
        if(back!=returning){
            returning=back;currentDest="";DrawTarget(s);
@@ -184,7 +184,7 @@ namespace LaneCoach {
        Btn("Track").Foreground=tracking?green:grey;
        Btn("Track").Background=tracking?B("233C36"):Brushes.Transparent;
        if(risk||back>=0)return;
-       if(!LowHealth&&tracking&&!found&&MapLive&&manualPin==null&&s<475&&!hidePins){
+       if(!QuietMap&&!LowHealth&&tracking&&!found&&MapLive&&manualPin==null&&s<475&&!hidePins){
            Get<Canvas>("Markers").Opacity=MapLive?.18:1;
            if(MapLive)Txt("Destination").Text="위치 확인 중 · 아래에서 라인 직접 선택 가능";
            currentDest="";

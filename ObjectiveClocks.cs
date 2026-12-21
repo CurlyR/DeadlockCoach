@@ -6,51 +6,93 @@ namespace LaneCoach {
  // All three events are confirmed separately. An unrecorded use is unknown.
  sealed class ObjectiveClocks {
     public int LastBoost=-1,Crystal=-1,Kill=-1,Count;
-    public int Respawn {get{return Kill<0?-1:Kill+(Count==1?420:Count==2?360:300);}}
-    public int RejuvEnd {get{return Crystal<0?-1:Crystal+180;}}
-    public int BoostDue {get{return LastBoost<0?360:LastBoost+360;}}
-    public void Reset(){LastBoost=Crystal=Kill=-1;Count=0;}
+    // A visible countdown gives an endpoint without establishing a use, kill
+    // number, or capture. Keep these observations separate from manual events.
+    readonly int[] readEnd={-1,-1,-1,-1,-1},readAt={-1,-1,-1,-1,-1};
+    int activeBoostEnd=-1,lastBuffEnd=-1;
+    public bool Automatic(int key){return readEnd[key]>=0;}
+    public int Respawn {get{return Automatic(3)?readEnd[3]:Kill<0?-1:Kill+(Count==1?420:Count==2?360:300);}}
+    public int RejuvEnd {get{return Automatic(4)?readEnd[4]:Crystal<0?-1:Crystal+180;}}
+    public int BoostDue {get{return Automatic(2)?readEnd[2]:LastBoost<0?360:LastBoost+360;}}
+    public void ForgetRead(int key){
+        readAt[key]=readEnd[key]=-1;
+        if(key==2)activeBoostEnd=-1;
+    }
+    // Unlike a fixed cooldown, the buff can run out of charges early.
+    // Withdraw an unconfirmed estimate, but never extend the same buff.
+    public void CheckCoverage(int s){
+        if(Automatic(4)&&readEnd[4]>s&&s-readAt[4]>6)ForgetRead(4);
+    }
+    public void ReadEnd(int key,int s,int end,bool active){
+        if(key<2||key>4||end<=s||end-s>(key==2?360:key==3?420:180))return;
+        if(key==2&&(s<360||end<719))return;
+        if(key==4&&lastBuffEnd>s){
+            if(Math.Abs(lastBuffEnd-end)>2)return;
+            end=lastBuffEnd;
+        }
+        int existing=key==2?BoostDue:key==3?Respawn:RejuvEnd;
+        if(existing>s){
+            // A new crystal does not extend the buff. Never restart a live
+            // timer after a spurious OCR jump or replace a manual correction.
+            if(!Automatic(key)||Math.Abs(existing-end)>2)return;
+            end=existing;
+        }
+        readAt[key]=s;readEnd[key]=end;
+        if(key==4)lastBuffEnd=end;
+        if(key==2&&active)activeBoostEnd=end-328;
+    }
+    public void Reset(){
+        LastBoost=Crystal=Kill=lastBuffEnd=-1;Count=0;
+        for(int k=2;k<=4;k++)ForgetRead(k);
+    }
     public void Rewind(int s){
+        if(readAt[4]>s+2||lastBuffEnd>s+182)lastBuffEnd=-1;
+        for(int k=2;k<=4;k++)if(readAt[k]>s+2)ForgetRead(k);
         if(LastBoost>s+2)LastBoost=-1;
         if(Crystal>s+2)Crystal=-1;
         if(Kill>s+2){Kill=-1;Count=0;}
     }
     public string Landing(int s){
-        if(Kill<0||s<Kill||s>=Kill+12||Crystal>=Kill)return "";
+        if(Automatic(3)||Kill<0||s<Kill||s>=Kill+12||Crystal>=Kill||RejuvEnd>s)return "";
         return s<Kill+7?"수정 착지 약 "+(Kill+7-s)+"초 · 입구 경계":"수정 착지 확인 · 강한 근접 공격";
     }
     public string Boost(int s){
         if(s<360)return "가속 개방 "+Playbook.Stamp(360-s);
-        if(LastBoost<0)return "가속 상태 확인";
-        if(s<LastBoost+32)return "가속 중 "+Playbook.Stamp(LastBoost+32-s);
+        if(!Automatic(2)&&LastBoost<0)return "가속 상태 확인";
+        int active=Automatic(2)?activeBoostEnd:LastBoost+32;
+        if(s<active)return "가속 중 "+Playbook.Stamp(active-s);
         return s<BoostDue?"가속 대기 "+Playbook.Stamp(BoostDue-s):"가속 준비 예상";
     }
     public string Record(int key,int s,int count){
         if(key==2){
             if(s<360)return "집라인 가속은 06:00부터 기록할 수 있어요.";
-            if(s<BoostDue)return "가속 대기 중이에요. 잘못 기록했다면 지운 뒤 다시 입력하세요.";
+            if(!Automatic(2)&&s<BoostDue)return "가속 대기 중이에요. 잘못 기록했다면 지운 뒤 다시 입력하세요.";
+            ForgetRead(2);
             LastBoost=s;return "가속 사용 · "+Playbook.Stamp(s);
         }
         if(key==3){
-            if(s<Respawn)return "보스 재등장 전이에요. 이전 기록을 먼저 확인하세요.";
+            if(!Automatic(3)&&s<Respawn)return "보스 재등장 전이에요. 이전 기록을 먼저 확인하세요.";
+            ForgetRead(3);
             Kill=s;Count=count>0?count:Count+1;
             if(Crystal<Kill)Crystal=-1;
             return "보스 "+Count+"회 처치 · "+Playbook.Stamp(Respawn)+" 재등장 예상";
         }
         if(s<Kill)return "수정 획득은 보스 처치 이후로 맞춰 주세요.";
-        if(s<RejuvEnd)return "소생 시각을 고치려면 먼저 기록을 지우세요.";
+        if(!Automatic(4)&&s<RejuvEnd)return "소생 시각을 고치려면 먼저 기록을 지우세요.";
+        ForgetRead(4);lastBuffEnd=-1;
         Crystal=s;return "소생 수정 · "+Playbook.Stamp(RejuvEnd)+"까지 예상";
     }
     public void Clear(int key){
+        ForgetRead(key);
         if(key==2)LastBoost=-1;
         if(key==3){Kill=-1;Count=0;}
-        if(key==4)Crystal=-1;
+        if(key==4)Crystal=lastBuffEnd=-1;
     }
     public string Nearest(int s,out int left){
         left=int.MaxValue;
         string title="";
         foreach(int key in new[]{4,3,2}){
-            int due=key==4?RejuvEnd:key==3?Respawn:LastBoost>=0?BoostDue:-1;
+            int due=key==4?RejuvEnd:key==3?Respawn:LastBoost>=0||Automatic(2)?BoostDue:-1;
             if(due<0||due-s< -5||due-s>=left)continue;
             left=due-s;
             title=key==4?"소생 종료 예상":key==3?"보스 재등장 예상":"가속 준비 예상";
@@ -101,7 +143,12 @@ namespace LaneCoach {
             if(stamp<0||stamp>s){Feedback("현재 경기 시각까지의 분과 초를 입력하세요.");return;}
         }
         int count=hot?0:Get<ComboBox>("KillNumber").SelectedIndex;
-        Feedback(objectives.Record(key,stamp,count));
+        int before=key==2?objectives.LastBoost:key==3?objectives.Kill:objectives.Crystal;
+        bool wasAuto=objectives.Automatic(key);
+        string result=objectives.Record(key,stamp,count);
+        int after=key==2?objectives.LastBoost:key==3?objectives.Kill:objectives.Crystal;
+        if(before!=after||wasAuto&&!objectives.Automatic(key))EventEdited(key);
+        Feedback(result);
         if(!hot){
             Get<TextBox>("EventStamp").Clear();
             Get<ComboBox>("KillNumber").SelectedIndex=0;
@@ -114,7 +161,7 @@ namespace LaneCoach {
         for(int i=2;i<=4;i++){
             int key=i;
             Bind("Stamp"+i,()=>RecordNow(key,false));
-            Bind("Undo"+i,()=>{objectives.Clear(key);Feedback("기록을 지웠어요.");});
+            Bind("Undo"+i,()=>{objectives.Clear(key);EventEdited(key);Feedback("기록을 지웠어요.");});
         }
         Bind("ApplyVitals",SetVitals);
         Bind("AutoVitals",()=>{entered=new VitalsSample();FillVitals();Feedback("네 항목 모두 화면 인식으로 전환했어요.");});
@@ -124,29 +171,30 @@ namespace LaneCoach {
     void OpenTools(){
         Modal("ToolsPane","경기 도구");
         FillVitals();Get<TextBox>("EventStamp").Clear();Get<ComboBox>("KillNumber").SelectedIndex=0;
-        Txt("ToolsResult").Text="보스 처치와 아군의 수정 획득은 각각 기록하세요. 소생 횟수를 다 쓰면 기록을 지우세요.";
+        Txt("ToolsResult").Text="자동 기록이 빠졌을 때만 보정하세요. 처치 시각을 직접 기록하면 수정 착지도 안내해요.";
         PaintHud(clock.Time(Now));
     }
     void ResetTools(){
-        objectives.Reset();ResetPlan();ClearLoot();ClearVitals();entered=new VitalsSample();
+        objectives.Reset();ResetGuidance();ResetPlan();ClearLoot();ClearVitals();entered=new VitalsSample();
         noteUntil=-1;eventNote="";currentDest="";
     }
     string ReturnGuide(int laneIndex,int s){
         return (laneIndex==0?"왼쪽":laneIndex==1?"중앙":"오른쪽")+" 복귀 확인 · "+objectives.Boost(s);
     }
+    string Tagged(int key,string label){return AutoTag(key)==""?label:"자동 · "+label;}
     void DisplayTools(int s){
         if(ClockReady)objectives.Rewind(s);
         var o=objectives;
         string boost=o.Boost(s);
-        string boss=o.Kill<0?"보스 처치 미기록":s>=o.Respawn?"보스 재등장 확인":"보스 재등장 "+Stamp(o.Respawn-s);
-        string crystal=o.Crystal<0?"소생 수정 미기록":s>=o.RejuvEnd?"소생 종료 예상":"소생 최대 "+Stamp(o.RejuvEnd-s);
-        Txt("Event2").Text=boost;
-        Txt("Event3").Text=o.Kill<0?boss:o.Count+"회 · "+boss;
-        Txt("Event4").Text=crystal;
+        string boss=o.Respawn<0?"보스 처치 미기록":s>=o.Respawn?"보스 재등장 확인":"보스 재등장 "+Stamp(o.Respawn-s);
+        string crystal=o.RejuvEnd<0?"소생 수정 미기록":s>=o.RejuvEnd?"소생 종료 예상":"소생 최대 "+Stamp(o.RejuvEnd-s);
+        Txt("Event2").Text=Tagged(2,boost);
+        Txt("Event3").Text=Tagged(3,o.Count>0&&o.Kill>=0&&!o.Automatic(3)?o.Count+"회 · "+boss:boss);
+        Txt("Event4").Text=Tagged(4,crystal);
         Txt("EventTime").Text=Stamp(s)+(ClockReady?" 기준":" 고정");
-        Txt("BoostLine").Text=boost;
-        Txt("BossLine").Text=o.Kill<0&&o.Crystal<0?"보스 처치   Ctrl+F3":boss;
-        Txt("CrystalLine").Text=o.Landing(s)!=""?o.Landing(s):o.Crystal<0?"수정 획득   Ctrl+F4":crystal;
+        Txt("BoostLine").Text=Tagged(2,boost);
+        Txt("BossLine").Text=o.Respawn<0?"보스 처치   Ctrl+F3":Tagged(3,boss);
+        Txt("CrystalLine").Text=o.Landing(s)!=""?o.Landing(s):o.RejuvEnd<0?"수정 획득   Ctrl+F4":Tagged(4,crystal);
         Txt("CrystalLine").Foreground=o.RejuvEnd>s?green:grey;
         Btn("LootFilter").Content=LootModeText;
         Btn("MapPause").Content=mapPaused?"지도 안내 켜기":"지도 안내 끄기";

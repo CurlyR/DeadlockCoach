@@ -65,10 +65,13 @@ namespace LaneCoach {
     string ProfileFile{get{return Path.Combine(profileFolder,resolution.Width+"x"+resolution.Height+".hud");}}
     void ForgetMap(){
         framesVersion++;goodTime=-100;directionVotes=0;movement=new Movement();
-        manualPin=null;currentDest="";nearHits=0;ClearLoot();RefreshRadar();
+        manualPin=null;currentDest="";nearHits=0;ClearLoot();ClearIntel();ClearCombat();RefreshRadar();
     }
+    // Only query the two detail keys while the game owns the foreground.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int virtualKey);
     void CheckMapMode(bool active){
-        bool tab=active&&Keyboard.IsKeyDown(Key.Tab);
+        bool tab=active&&GetAsyncKeyState(0x09)<0;
         if(tab!=expandedMap){expandedMap=tab;ForgetMap();}
     }
     void PauseMap(bool pause){
@@ -163,6 +166,7 @@ namespace LaneCoach {
             File.WriteAllLines(temp,lines);
             if(File.Exists(ProfileFile))File.Replace(temp,ProfileFile,null);
             else File.Move(temp,ProfileFile);
+            profilePinned=true;CacheOtherMap();
             ProfileNotice("영역 4개와 주변·슬롯·복귀·지도 안내 설정을 저장했어요.");
         }catch(Exception){ProfileNotice("저장에 실패했어요. 현재 설정은 유지됩니다.");}
         finally{if(temp!=null)try{File.Delete(temp);}catch(Exception){}}
@@ -182,13 +186,13 @@ namespace LaneCoach {
             lootMode=0;slotDisplay=SlotDisplay.Auto;returnOn=true;
         }
         profileVersion++;badLayout=false;guardVotes=0;nextSample=nextFrame=0;
-        ForgetMap();ClearShop();InvalidateWallet();ClearVitals();UpdateSlotLabel();
+        ForgetMap();ClearShop();InvalidateWallet();ClearVitals();ClearGuidance();UpdateSlotLabel();CacheOtherMap();
         ProfileNotice(invalid?"저장값을 읽지 못해 기본 설정을 사용해요.":loaded?"저장한 설정을 불러왔어요.":"저장 전 · 기본 위치를 사용해요.");
         Calibrate(0,0,0);
     }
     void SelectResolution(D.Size size){
         if(resolution==size)return;
-        resolution=size;
+        resolution=size;profilePinned=false;
         latestMap=latestWallet=clockPreview=queuePreview=null;nextPreview=0;
         LoadProfile(-1);
     }
@@ -202,10 +206,10 @@ namespace LaneCoach {
 #endif
         Bind("EditClock",()=>{editExtra=1;Calibrate(0,0,0);});
         Bind("EditQueue",()=>{editExtra=2;Calibrate(0,0,0);});
-        Bind("ProfileBase",()=>{if(profileIndex!=0)LoadProfile(0);});
-        Bind("ProfileQol",()=>{if(profileIndex!=1)LoadProfile(1);});
+        Bind("ProfileBase",()=>SelectSavedProfile(0));
+        Bind("ProfileQol",()=>SelectSavedProfile(1));
         Bind("SaveHud",SaveProfile);
-        Bind("LoadHud",()=>LoadProfile(profileIndex));
+        Bind("LoadHud",()=>{profilePinned=true;LoadProfile(profileIndex);});
     }
  }
 }

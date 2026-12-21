@@ -108,6 +108,8 @@ namespace LaneCoach {
         }
         if(ClockReady&&objectives.Landing(t)!=""){targets=emptyPins;label=objectives.Landing(t);}
         if(LowHealth){targets=emptyPins;label="아군 쪽으로 후퇴하고 회복하기";}
+        if(InCombat){targets=emptyPins;label="엄폐하며 교전 상황 확인";}
+        if(Respawning){targets=emptyPins;label="복귀할 라인 확인";}
         if(MapSuspended){targets=emptyPins;label="지도 안내 일시 중지";}
         if(previousStage!=label){manualPin=null;previousStage=label;}
         string key=label+"-"+lane+"-"+flipped+"-"+hidePins;
@@ -121,7 +123,7 @@ namespace LaneCoach {
         Btn("Pins").Content=hidePins?"표시 켜기":"표시 끄기";
         Btn("Slots").IsEnabled=!hidePins;
         Txt("Destination").Text=manualPin.HasValue?"내 핀 · 우클릭으로 해제":label;
-        mapTargets=hidePins||MapSuspended?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
+        mapTargets=QuietMap||hidePins||MapSuspended?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
         if(hidePins)return;
         foreach(var pos in mapTargets){
            var c=manualPin.HasValue?green:gold;

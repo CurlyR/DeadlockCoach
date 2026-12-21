@@ -202,7 +202,7 @@ namespace LaneCoach {
     }
     LootSite NearbyLoot(int seconds,LootSite first){
         double now=Now;
-        if(lootHits<2||!LootFresh(now)||(!LowHealth&&now>=peekUntil&&(rift.Near(seconds)||objectives.Landing(seconds)!="")))return null;
+        if(QuietMap||lootHits<2||!LootFresh(now)||(!LowHealth&&now>=peekUntil&&(rift.Near(seconds)||objectives.Landing(seconds)!="")))return null;
         return PickLoot(lootMe,flipped,seconds,now<peekUntil?Snack:lootMode,LowHealth,first,bridgeSample);
     }
     string LootTip {

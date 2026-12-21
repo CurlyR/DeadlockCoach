@@ -38,9 +38,9 @@ namespace LaneCoach {
     bool readingVitals;
     void ClearVitals(){vitals=new StableVitals();nextVitals=0;}
     bool FreshVitals{get{return hudOn&&foreground&&vitals.Fresh(Now);}}
-    int Health{get{return entered.Health>=0?entered.Health:FreshVitals?vitals.Reading.Health:-1;}}
+    int Health{get{return Respawning?-1:entered.Health>=0?entered.Health:FreshVitals?vitals.Reading.Health:-1;}}
     bool LowHealth{get{return Health>=0&&Health<=35;}}
-    int AtRisk{get{return entered.Unsecured>=0?entered.Unsecured:FreshVitals?vitals.Reading.Unsecured:-1;}}
+    int AtRisk{get{return Respawning?-1:entered.Unsecured>=0?entered.Unsecured:FreshVitals?vitals.Reading.Unsecured:-1;}}
     int Shortfall{get{return HasCash&&!Waiting?StableVitals.Deficit(balance,AtRisk,goalCost):0;}}
     string DeathHint{get{return Shortfall>0?"사망 시 구매까지 "+Shortfall.ToString("N0")+" 부족":"";}}
     void PollVitals(double now){
@@ -54,6 +54,7 @@ namespace LaneCoach {
                 readingVitals=false;
                 if(version!=framesVersion||receiver!=vitals||!foreground||!hudOn||Now-now>1.2)return;
                 receiver.Observe(result,now);
+                if(result!=null&&entered.Health<0)combatWatch.Health(result.Health,now);
             }));
         });
     }
@@ -95,7 +96,7 @@ namespace LaneCoach {
         Txt("Behind").FontWeight=down?FontWeights.Bold:FontWeights.Normal;
         string hp=Health<0?"체력 —":"체력 "+Health+"%"+(entered.Health>=0?" 수동":"");
         string risk=AtRisk<0?"미확보 —":HasCash&&AtRisk>balance?"미확보 확인":"미확보 "+AtRisk.ToString("N0")+(entered.Unsecured>=0?" 수동":"");
-        Txt("VitalsLine").Text=hp+"   ·   "+risk;
+        Txt("VitalsLine").Text=Respawning?"부활 대기 중":hp+"   ·   "+risk;
         Txt("VitalsLine").Foreground=LowHealth?danger:Shortfall>0?gold:grey;
         Txt("VitalsNow").Text=hp+"    "+risk+"    "+(valid?teams.Allies.ToString("N0")+" 대 "+teams.Enemies.ToString("N0"):"팀 영혼 —");
         if(Shortfall>0){
@@ -103,7 +104,7 @@ namespace LaneCoach {
             Txt("Buy").Foreground=danger;
         }
         if(PlanHint!="")Txt("ItemIdea").Text=PlanHint;
-        if(LowHealth&&!showingRisk&&returning<0){
+        if(!Respawning&&LowHealth&&!showingRisk&&returning<0){
             Txt("WarningTitle").Text="체력 "+Health+"% · 우선 안전하게 회복";
             Txt("WarningDetail").Text=MapAligned&&LootTip!=""?LootTip+" · 안전한 길인지 먼저 확인하세요.":"교전을 멈추고 아군 쪽으로 물러나요. 엄폐 후 회복하세요.";
             Get<Border>("Warning").Visibility=Visibility.Visible;
@@ -113,12 +114,16 @@ namespace LaneCoach {
     }
     string PersonalAction(int s,bool aligned){
         if(LowHealth)return "체력 "+Health+"% · "+(aligned&&!hidePins&&LootTip!=""?LootTip:"후퇴 후 회복");
+        string combat=CombatHint();if(combat!="")return combat;
         if(ClockReady&&objectives.Landing(s)!="")return objectives.Landing(s);
         if(ClockReady&&rift.Near(s))return "";
         if(Shortfall>0)return DeathHint;
         if(Now<noteUntil)return eventNote;
+        if(aligned&&showMissing&&MissingHint!="")return MissingHint;
         if(SlotsEnabled&&slotNotice!="")return "";
         if(aligned&&!hidePins&&BridgeTip!="")return BridgeTip+" · 아군 확인";
+        if(PurchaseHint!="")return PurchaseHint;
+        if(reminding)return "미니맵 확인 · 적 위치와 빈 라인";
         if(aligned&&!hidePins&&LootTip!=""&&lootMode!=0)return LootTip;
         return "";
     }
