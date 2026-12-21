@@ -49,7 +49,7 @@ namespace LaneCoach {
  partial class Coach {
     bool single,hotMode;
     Window overlay;
-    Canvas overlayStage,overlayPins,overlaySlots;
+    Canvas overlayStage,overlayPins,overlaySlots,overlayLoot;
     Viewbox liveCard,previewCard,overlayMap;
     D.Rectangle lastClient;
     Point[] drawnTargets;
@@ -102,6 +102,8 @@ namespace LaneCoach {
         overlaySlots=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
         BuildSlots(overlaySlots,false);
         var layers=new Grid{Width=424,Height=424,ClipToBounds=true};
+        overlayLoot=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
+        layers.Children.Add(overlayLoot);
         layers.Children.Add(overlaySlots);layers.Children.Add(overlayPins);
         overlayMap=new Viewbox{Child=layers,Stretch=Stretch.Fill};
         overlayStage=new Canvas();
@@ -146,6 +148,7 @@ namespace LaneCoach {
         }
     }
     void PaintOverlay(int seconds,bool aligned){
+        PaintLoot(overlayLoot,seconds,aligned);
         PaintSlots(overlaySlots,seconds,aligned);
         bool risk=aligned&&showingRisk;
         bool confirmed=!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4;
@@ -174,6 +177,7 @@ namespace LaneCoach {
         bool defend=show&&MapLive&&RoamWindow(seconds)&&movement.VisibleHere>=2&&
             (!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4);
         string now=Txt("MainTip").Text;
+        if(MapSuspended&&seconds>=105)now="지도 안내 중지 · 시간표 확인";
         if(show&&seconds>=105&&!(seconds>=270&&seconds<300))now=previousStage;
         if(ShopWindow(seconds))now="목표 금액 도달 · 안전하면 상점 확인";
         if(defend)now="적 여럿 · 파트너와 라인 수비";
@@ -191,17 +195,30 @@ namespace LaneCoach {
         ((TextBlock)card.FindName("Goal")).Text=announce?rift.Caption(seconds):next.Label;
         if(ClockReady&&rift.Near(seconds)&&!risk&&!pinned&&!stopped)action.Text="균열이 표시된 다리와 아군 확인";
         if(aligned&&!risk&&returning>=0){
-            action.Text=ReturnText(returning);action.Foreground=mark;
-        }else if(!risk&&SlotsEnabled&&slotNotice!=""&&!defend&&!rift.Near(seconds)){
+            action.Text=ReturnGuide(returning,seconds);action.Foreground=mark;
+        }else if(!risk&&!LowHealth&&!MapSuspended&&SlotsEnabled&&slotNotice!=""&&!defend&&!rift.Near(seconds)){
             action.Text=slotNotice;action.Foreground=slotColor;
-        }else if(!risk&&SlotsEnabled&&!announce&&remaining>30&&nextSlot>=0&&slotDue[nextSlot]-seconds<remaining){
+        }else if(!risk&&!LowHealth&&!MapSuspended&&SlotsEnabled&&!announce&&remaining>30&&nextSlot>=0&&slotDue[nextSlot]-seconds<remaining){
             left.Text=Stamp(slotDue[nextSlot]-seconds)+" 후";left.Foreground=slotColor;
             ((TextBlock)card.FindName("Goal")).Text="슬롯 · "+slotSites[nextSlot].Name;
         }
+        if(!risk&&!(aligned&&returning>=0)&&(!pinned||LowHealth)&&(!defend||LowHealth)&&!stopped){
+            var advice=PersonalAction(seconds,aligned);
+            if(advice!=""){action.Text=advice;action.Foreground=LowHealth||Shortfall>0?danger:green;}
+        }
+        int until;
+        string objective=objectives.Nearest(seconds,out until);
+        if(ClockReady&&!announce&&!risk&&returning<0&&objective!=""&&until<=30&&until<=remaining){
+            left.Text=until<=0?"지금":Stamp(until)+" 후";left.Foreground=gold;
+            ((TextBlock)card.FindName("Goal")).Text=objective;
+        }
         var cash=(TextBlock)card.FindName("Cash");
-        ((Border)card.FindName("CashBox")).Visibility=HasCash?Visibility.Visible:Visibility.Collapsed;
+        ((Border)card.FindName("CashBox")).Visibility=HasCash||teamNote!=""?Visibility.Visible:Visibility.Collapsed;
         cash.Text=HasCash?(manualCash?"수동 ":GoalName!=""?GoalName+" ":"영혼 ")+balance.ToString("N0")+(Waiting?"":" / "+goalCost.ToString("N0")):"";
-        cash.Foreground=!Waiting&&balance>=goalCost?green:grey;
+        if(!HasCash)cash.Text=teamNote;
+        else if(PlanHint!=""&&Shortfall==0&&seconds%8>=5)cash.Text=PlanHint;
+        else if(teamNote!=""&&Shortfall==0&&seconds%12>=9)cash.Text=teamNote;
+        cash.Foreground=HasCash&&Shortfall>0?gold:!Waiting&&goalCost>0&&balance>=goalCost?green:grey;
     }
     bool OverlayEnabled {
         get{return single&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
@@ -213,7 +230,7 @@ namespace LaneCoach {
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
         PositionOverlay(new OverlayLayout(client,map),src.CompositionTarget.TransformToDevice.M11);
-        PaintOverlay(last,MapLive&&lastClient==client);
+        PaintOverlay(last,MapAligned&&lastClient==client);
         if(!overlay.IsVisible)overlay.Show();
     }
  }

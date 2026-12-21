@@ -126,7 +126,7 @@ namespace LaneCoach {
                 previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
                 Rect rc;Point origin=new Point();
                 if(!GetClientRect(win,out rc) || !ClientToScreen(win,ref origin) || rc.R<600 || rc.B<400)return -1;
-                var box=Roi(rc.R,rc.B);
+                var box=AdjustedClock(rc.R,rc.B);
                 if(GetForegroundWindow()!=win)return -1;
                 using(Bitmap img=new Bitmap(box.Width,box.Height)){
                     using(var g=Graphics.FromImage(img))g.CopyFromScreen(origin.X+box.X,origin.Y+box.Y,0,0,box.Size);

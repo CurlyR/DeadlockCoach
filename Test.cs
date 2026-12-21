@@ -203,7 +203,7 @@ namespace LaneCoach{
      OverlayShot("rift-countdown",diagram);Shot("rift-dashboard");
      ChooseShop(ShopMode.Manual,ShopBook.ById["84321454"]);AcceptShop(target,old,Now);
      Assert(goalCost==1600,"late queue result ignored");
-     Modal("ShopPane","구매 목표");ShopLabels();Get<TextBox>("ShopQuery").Text="탱크버스터";Choices();
+     Modal("ShopPane","구매 목표");ShopLabels();PaintPlan();Get<TextBox>("ShopQuery").Text="탱크버스터";Choices();
      Assert(Get<StackPanel>("Choices").Children.Count==1,"search item");Shot("shop-search");ClosePanel();
      Get<TextBox>("ShopQuery").Text="";ChooseMode(false);ChooseShop(ShopMode.Manual);savedAuto=null;
      Reset();Assert(rift.Open<0,"clear rift on reset");
@@ -243,6 +243,7 @@ namespace LaneCoach{
         CheckFocusClock();
         Assert(ShopBook.All.Length>=150&&ShopBook.All.All(i=>i.Features!=null),"catalog and features paired");
         CheckObjectives();
+        CheckNewFeatures();
         Assert(Txt("CashMode").Text=="자동 인식 대기","default auto wallet");
         var first=new WalletSample{Amount=619,Height=1080};
         AcceptWallet(first,walletVersion,Now-4);

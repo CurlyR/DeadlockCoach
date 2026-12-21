@@ -14,11 +14,14 @@ namespace LaneCoach {
     public string Id,Name,Category,English;
     public string[] Parts;
     public double[] Features;
-    public int Credit(HashSet<string> owned){
+    public int Credit(HashSet<string> owned){return ConsumeParts(new HashSet<string>(owned));}
+    // Use a disposable copy when quoting several purchases. Once spent on one
+    // upgrade, the same component cannot reduce the price of a later one.
+    public int ConsumeParts(HashSet<string> available){
         int credit=0;
         foreach(string id in Parts){
             var child=ShopBook.ById[id];
-            credit+=owned.Contains(id)?child.Price:child.Credit(owned);
+            credit+=available.Remove(id)?child.Price:child.ConsumeParts(available);
         }
         return credit;
     }
@@ -49,7 +52,9 @@ namespace LaneCoach {
  sealed class PurchaseGoal {
     public ShopItem Item;
     public int Price;
+    public readonly HashSet<string> Owned;
     public PurchaseGoal(ShopItem item,HashSet<string> owned){
+        Owned=new HashSet<string>(owned);
         Item=item;Price=item.Price-item.Credit(owned);
     }
     public bool Same(PurchaseGoal other){return other!=null&&Item==other.Item&&Price==other.Price;}
@@ -131,9 +136,8 @@ namespace LaneCoach {
         }
         return high>=(badge?.77:.855)&&high-second>.055?best:null;
     }
-    HashSet<string> Inventory(ShopItem target){
+    HashSet<string> Inventory(){
         var owned=new HashSet<string>();
-        if(target.Parts.Length==0)return owned;
         // Standard and investment-bar HUD layouts.
         for(int layout=0;layout<2;layout++)for(int row=0;row<2;row++)for(int col=0;col<6;col++){
             double x=layout==0?.049+col*.0574:.1256+col*.0516;
@@ -149,14 +153,14 @@ namespace LaneCoach {
         }
         return owned;
     }
-    public PurchaseGoal Read(ShopItem requested=null){
+    public PurchaseGoal Read(ShopItem requested=null,bool plan=false){
         var item=requested??Queued();
         if(item==null)return null;
-        return new PurchaseGoal(item,Inventory(item));
+        return new PurchaseGoal(item,plan||item.Parts.Length>0?Inventory():new HashSet<string>());
     }
  }
  static partial class GameClock {
-    public static PurchaseGoal Purchase(ShopItem requested){
+    public static PurchaseGoal Purchase(ShopItem requested,bool plan=false){
         IntPtr old=IntPtr.Zero;
         try{
             var game=ForegroundGame();
@@ -164,9 +168,8 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point pos=new Point();
             if(!GetClientRect(game,out rc)||!ClientToScreen(game,ref pos)||rc.B<540||rc.R<rc.B*.51)return null;
-            int rows=(int)Math.Ceiling(rc.B*.135);
-            using(var strip=ReadPart(game,pos.X,pos.Y+rc.B-rows,(int)Math.Ceiling(rc.B*.51),rows)){
-                var goal=new QuickBuy(strip,rc.B).Read(requested);
+            using(var strip=ReadQuickArea(game,pos.X,pos.Y,rc.R,rc.B)){
+                var goal=new QuickBuy(strip,rc.B).Read(requested,plan);
                 return GetForegroundWindow()==game?goal:null;
             }
         }catch(Exception){return null;}

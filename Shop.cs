@@ -12,7 +12,7 @@ namespace LaneCoach {
     bool? savedAuto;
     bool readingShop,readingSetting;
     int shopEpoch,manualPrice=800;
-    double nextShop,nextSetting,seenItem=-100;
+    double nextShop,nextSetting,seenItem=-100,confirmedItem=-100;
     PurchaseGoal pending,goal;
     ShopItem chosen;
     bool FollowQueue {get{return shopMode==ShopMode.Queue||shopMode==ShopMode.Game&&savedAuto!=false;}}
@@ -31,7 +31,7 @@ namespace LaneCoach {
         Btn("Cheaper").IsEnabled=!Waiting&&goalCost>800;
         Btn("Dearer").IsEnabled=Waiting||goalCost<6400;
         string detail=Waiting?(!hudOn?"화면 인식 꺼짐":clock.Game?"첫 아이템 확인 중":"빠른 구매 대기"):
-          GoalName==""?"금액 고정":GoalName+(goalCost<goal.Item.Price?" · 부품 반영":"");
+          GoalName==""?"금액 고정":GoalName+(goalCost==0?" · 이미 보유":goalCost<goal.Item.Price?" · 부품 반영":"");
         Txt("ItemIdea").Text=ShopStatus+"  /  "+detail;
         if(Get<StackPanel>("ShopPane").Visibility==Visibility.Visible){
             Txt("ShopState").Text=ShopStatus+"  ·  "+detail+(Waiting?"":"  ·  "+goalCost.ToString("N0")+" 영혼");
@@ -41,29 +41,45 @@ namespace LaneCoach {
         }
     }
     void ClearShop(){
-        shopEpoch++;nextShop=0;seenItem=-100;pending=null;
+        shopEpoch++;nextShop=0;seenItem=confirmedItem=-100;pending=null;
         goal=chosen==null?null:new PurchaseGoal(chosen,new HashSet<string>());
         goalCost=goal!=null?goal.Price:manualPrice;
+        if(Blocking)RefreshPlanButtons();
     }
     void ChooseShop(ShopMode mode,ShopItem selected=null){
         shopMode=mode;chosen=selected;
+        if(selected!=null)planNext.Remove(selected);
         ClearShop();PaintHud(clock.Time(Now));
     }
     void AcceptShop(PurchaseGoal data,int epoch,double stamp){
         if(epoch!=shopEpoch||!hudOn)return;
         if(FollowQueue&&goal!=null&&data!=null&&!data.Same(goal)){
             goal=null;goalCost=manualPrice;
+            if(Blocking)RefreshPlanButtons();
+            PaintHud(clock.Time(Now));
         }
         if(data==null||stamp-seenItem>1.6||!data.Same(pending)){
             pending=data;
             if(data!=null)seenItem=stamp;
             return;
         }
-        seenItem=stamp;
-        if(!data.Same(goal)){
-            goal=data;goalCost=data.Price;
+        // Follow the confirmed head only. A single flickering component icon
+        // must not discount subsequent purchases in the local plan.
+        var owned=new HashSet<string>(data.Owned);
+        owned.IntersectWith(pending.Owned);
+        pending=data;
+        var stable=new PurchaseGoal(data.Item,owned);
+        if(stable.Price!=data.Price)return;
+        seenItem=confirmedItem=stamp;
+        if(!stable.Same(goal)||!owned.SetEquals(goal.Owned)){
+            goal=stable;planNext.Remove(goal.Item);
+            goalCost=PlanHeadCost;
+            if(Blocking)RefreshPlanButtons();
             PaintHud(clock.Time(Now));
         }
+    }
+    void ExpireShop(double now){
+        if(goal!=null&&now-confirmedItem>2.1&&(chosen==null||goal.Owned.Count>0))ClearShop();
     }
     void PollShop(double now){
         if(shopMode==ShopMode.Game&&!readingSetting&&now>=nextSetting){
@@ -79,12 +95,12 @@ namespace LaneCoach {
             });
         }
         if(!hudOn||(!FollowQueue&&chosen==null))return;
-        if(goal!=null&&now-seenItem>2.1&&(chosen==null||goal.Price!=chosen.Price))ClearShop();
+        ExpireShop(now);
         if(readingShop||now<nextShop)return;
-        int gen=shopEpoch;var selected=chosen;
+        int gen=shopEpoch;var selected=chosen;bool planning=planNext.Count>0;
         nextShop=now+.49;readingShop=true;
         ThreadPool.QueueUserWorkItem(delegate{
-            var result=GameClock.Purchase(selected);
+            var result=GameClock.Purchase(selected,planning);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 readingShop=false;
                 if(Now-now<1.3)AcceptShop(result,gen,now);
@@ -93,17 +109,20 @@ namespace LaneCoach {
     }
     void Choices(){
         var list=Get<StackPanel>("Choices");list.Children.Clear();
+        planAdd.Clear();
         string q=Get<TextBox>("ShopQuery").Text.Trim().Replace(" ","").ToLowerInvariant();
         foreach(var entry in ShopBook.All.Where(x=>(x.Name+x.English+x.Category+x.Price).Replace(" ","").ToLowerInvariant().Contains(q))){
             var item=entry;
-            var row=Row(278,140,125);
+            var row=Row(250,128,133);
             Add(row,Text(item.Name,16,white,true),0);
             Add(row,Text(item.Category,15,grey),1);
             var price=Text(item.Price.ToString("N0")+" 영혼",15,gold);
             price.HorizontalAlignment=HorizontalAlignment.Right;Add(row,price,2);
-            var b=new Button{Content=row,Height=43,ToolTip=item.English};
+            var b=new Button{Content=row,Height=43,ToolTip=item.English+" · 첫 목표로 선택"};
             b.Click+=delegate{ChooseShop(ShopMode.Manual,item);ClosePanel();};
-            list.Children.Add(b);
+            var choice=Row(-1,100);
+            Add(choice,b,0);Add(choice,PlanAddButton(item),1);
+            list.Children.Add(choice);
         }
         if(list.Children.Count==0)list.Children.Add(Text("이름이나 가격을 다시 확인하세요.",15,grey));
         Get<ScrollViewer>("ShopScroll").ScrollToHome();
@@ -111,7 +130,7 @@ namespace LaneCoach {
     void InitShop(){
         Bind("ShopGoal",()=>{
             Modal("ShopPane","구매 목표");
-            ShopLabels();Choices();Get<TextBox>("ShopQuery").Focus();
+            ShopLabels();PaintPlan();Choices();Get<TextBox>("ShopQuery").Focus();
         });
         Bind("FollowGame",()=>{ChooseShop(ShopMode.Game);nextSetting=0;ClosePanel();});
         Bind("FollowQueue",()=>{ChooseShop(ShopMode.Queue);ClosePanel();});

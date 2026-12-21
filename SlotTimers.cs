@@ -57,7 +57,7 @@ namespace LaneCoach {
     }
     void ToggleSlot(int index){
         int s=clock.Time(Now);
-        if(!SlotsEnabled||showingRisk||returning>=0)return;
+        if(!SlotsEnabled||LowHealth||MapSuspended||showingRisk||returning>=0)return;
         bool undo=(clock.Manual||clock.Synced)&&slotDue[index]>s;
         bool frozen=!ClockReady&&!foreground&&Now-awayAt<=5&&clock.FreshAt(awayAt);
         if(!undo&&!ClockReady&&!frozen){
@@ -83,7 +83,7 @@ namespace LaneCoach {
         slotNotice=Now<feedbackUntil?slotFeedback:ready;
         var status=Txt("SlotStatus");
         string countdown=nextSlot<0?"":slotSites[nextSlot].Name+" · "+Stamp(slotDue[nextSlot]-s)+" 후";
-        status.Text=!SlotsEnabled||showingRisk||returning>=0?"":slotNotice!=""?slotNotice:countdown;
+        status.Text=LowHealth||MapSuspended||!SlotsEnabled||showingRisk||returning>=0?"":slotNotice!=""?slotNotice:countdown;
         if(mini&&status.Text!=""&&!showingRisk&&returning<0){
             if(slotNotice!="")Txt("SmTip").Text=slotNotice;
             else if(!rift.Near(s)&&currentGoal>=0&&slotDue[nextSlot]<Playbook.Goals[currentGoal].Time)

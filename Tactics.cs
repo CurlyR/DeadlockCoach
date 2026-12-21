@@ -69,7 +69,7 @@ namespace LaneCoach {
     Point[] mapTargets=new Point[0];
     void DrawTarget(int t) {
         int beat=t%300;
-        bool shop=!Waiting&&HasCash&&balance>=goalCost;
+        bool shop=!Waiting&&goalCost>0&&HasCash&&balance>=goalCost;
         int side=lane==2?1:0;
         Point[] targets;
         string label;
@@ -100,9 +100,15 @@ namespace LaneCoach {
         if(MapLive&&RoamWindow(t)&&movement.VisibleHere>=2&&(!tracking||Now-movement.LastPlayer<4)) {
             targets=new[]{HomeGuards[lane]};label="파트너와 함께 라인 수비";
         }
+        if(objectives.Respawn>t&&label.Contains("중앙 보스")){
+            targets=emptyPins;label=Stamp(objectives.Respawn)+" 보스 재등장 예상 · 라인 정리";
+        }
         if(ClockReady&&rift.Near(t)){
             targets=new Point[0];label="게임에 균열이 표시된 다리와 아군 확인";
         }
+        if(ClockReady&&objectives.Landing(t)!=""){targets=emptyPins;label=objectives.Landing(t);}
+        if(LowHealth){targets=emptyPins;label="아군 쪽으로 후퇴하고 회복하기";}
+        if(MapSuspended){targets=emptyPins;label="지도 안내 일시 중지";}
         if(previousStage!=label){manualPin=null;previousStage=label;}
         string key=label+"-"+lane+"-"+flipped+"-"+hidePins;
         if(currentDest==key)return;
@@ -115,7 +121,7 @@ namespace LaneCoach {
         Btn("Pins").Content=hidePins?"표시 켜기":"표시 끄기";
         Btn("Slots").IsEnabled=!hidePins;
         Txt("Destination").Text=manualPin.HasValue?"내 핀 · 우클릭으로 해제":label;
-        mapTargets=hidePins?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
+        mapTargets=hidePins||MapSuspended?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;
         if(hidePins)return;
         foreach(var pos in mapTargets){
            var c=manualPin.HasValue?green:gold;
@@ -126,7 +132,7 @@ namespace LaneCoach {
         }
     }
     bool ShopWindow(int t){
-        return !Waiting&&HasCash&&balance>=goalCost&&t>=30&&t<480&&(t<260||t>340);
+        return !Waiting&&goalCost>0&&HasCash&&balance>=goalCost&&t>=30&&t<480&&(t<260||t>340);
     }
     void Ring(Canvas cv,double x,double y,double rad,Brush color,double width) {
         var e=new Ellipse{Width=rad*2,Height=rad*2,Stroke=color,StrokeThickness=width};

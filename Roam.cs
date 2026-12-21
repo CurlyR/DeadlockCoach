@@ -127,6 +127,7 @@ namespace LaneCoach {
           if(directionVotes==(flipped?-4:4)){flipped=!flipped;MakeMap();currentDest="";}
        }
        ObserveSlotPosition(f.Me,stamp);
+       ObserveLoot(f,stamp);
     }
     void Explain(int s){
        bool found=MapLive&&movement.Lane>=0&&Now-movement.LastPlayer<4;
@@ -162,7 +163,7 @@ namespace LaneCoach {
        }else if(back>=0){
            string message=ReturnText(back);
            banner.Text=Txt("WarningTitle").Text=message;
-           Txt("WarningDetail").Text="우리 쪽으로 병사가 밀려와요. 아군이 없다면 파밍을 멈추고 복귀하세요.";
+           Txt("WarningDetail").Text="우리 쪽으로 병사가 밀려와요. 아군이 없다면 복귀하세요. "+objectives.Boost(s);
            Txt("Destination").Text="미니맵에서 아군과 병사 위치 확인";
            Get<Canvas>("Markers").Opacity=0;
            Get<Border>("Signal").Background=B("483723");
@@ -179,11 +180,11 @@ namespace LaneCoach {
            banner.Foreground=RoamWindow(s)?green:grey;
        }
        if(risk)Txt("SmTip").Text="로밍 주의 · 뒤로 빠지고 핑";
-       else if(mini)Txt("SmTip").Text=back>=0?ReturnText(back):Txt("MainTip").Text;
+       else if(mini)Txt("SmTip").Text=back>=0?ReturnGuide(back,s):Txt("MainTip").Text;
        Btn("Track").Foreground=tracking?green:grey;
        Btn("Track").Background=tracking?B("233C36"):Brushes.Transparent;
        if(risk||back>=0)return;
-       if(tracking&&!found&&MapLive&&manualPin==null&&s<475&&!hidePins){
+       if(!LowHealth&&tracking&&!found&&MapLive&&manualPin==null&&s<475&&!hidePins){
            Get<Canvas>("Markers").Opacity=MapLive?.18:1;
            if(MapLive)Txt("Destination").Text="위치 확인 중 · 아래에서 라인 직접 선택 가능";
            currentDest="";

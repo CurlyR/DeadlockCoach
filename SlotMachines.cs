@@ -67,15 +67,18 @@ namespace LaneCoach {
         Bind("Slots",()=>{
             slotDisplay=slotDisplay==SlotDisplay.Auto?SlotDisplay.Always:
                 slotDisplay==SlotDisplay.Always?SlotDisplay.Off:SlotDisplay.Auto;
-            Txt("SlotMode").Text=slotDisplay==SlotDisplay.Always?"슬롯머신 항상":
-                slotDisplay==SlotDisplay.Off?"슬롯머신 끔":"슬롯머신 자동";
-            Btn("Slots").Foreground=slotDisplay==SlotDisplay.Off?grey:slotColor;
-            key.Stroke=Btn("Slots").Foreground;
+            UpdateSlotLabel();
             PaintHud(clock.Time(Now));
         });
     }
+    void UpdateSlotLabel(){
+        Txt("SlotMode").Text=slotDisplay==SlotDisplay.Always?"슬롯머신 항상":
+            slotDisplay==SlotDisplay.Off?"슬롯머신 끔":"슬롯머신 자동";
+        Btn("Slots").Foreground=slotDisplay==SlotDisplay.Off?grey:slotColor;
+        Get<Path>("SlotKey").Stroke=Btn("Slots").Foreground;
+    }
     void PaintSlots(Canvas layer,int seconds,bool aligned){
-        bool visible=aligned&&SlotsEnabled&&!showingRisk&&returning<0&&
+        bool visible=aligned&&objectives.Landing(seconds)==""&&!LowHealth&&!MapSuspended&&SlotsEnabled&&!showingRisk&&returning<0&&
             (slotDisplay==SlotDisplay.Always||seconds>=SlotPreview);
         layer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         layer.RenderTransform=flipped?slotTurn:Transform.Identity;
