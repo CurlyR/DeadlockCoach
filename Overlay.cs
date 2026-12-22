@@ -51,6 +51,8 @@ namespace LaneCoach {
     Window overlay;
     Canvas overlayStage,overlayPins,overlaySlots,overlayLoot,overlayIntel;
     Viewbox liveCard,previewCard,overlayMap;
+    Border buildStrip;
+    TextBlock buildStripText;
     D.Rectangle lastClient;
     Point[] drawnTargets;
     bool drewRisk,drewPin;
@@ -109,6 +111,11 @@ namespace LaneCoach {
         overlayMap=new Viewbox{Child=layers,Stretch=Stretch.Fill};
         overlayStage=new Canvas();
         overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
+        buildStripText=Text("",18,green,true);
+        buildStrip=new Border{Background=B("F0112524"),CornerRadius=new CornerRadius(9),
+            BorderBrush=B("7393CCB7"),BorderThickness=new Thickness(1),Padding=new Thickness(10,4,10,4),
+            Visibility=Visibility.Collapsed,Child=new Viewbox{Stretch=Stretch.Uniform,Child=buildStripText}};
+        overlayStage.Children.Add(buildStrip);
         overlay=new Window{
             Title="데드락 코치 · 중수용",WindowStartupLocation=WindowStartupLocation.Manual,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
@@ -125,8 +132,17 @@ namespace LaneCoach {
         SetWindowFlags(handle,ExStyle,flags|TransparentToolWindow);
         return (WindowFlags(handle,ExStyle)&TransparentToolWindow)==TransparentToolWindow;
     }
-    void PositionOverlay(OverlayLayout layout,double scale){
+    void PositionOverlay(OverlayLayout layout,double scale,bool notice=false,bool regular=true){
         var bounds=layout.Bounds;
+        liveCard.Visibility=overlayMap.Visibility=regular?Visibility.Visible:Visibility.Collapsed;
+        buildStrip.Visibility=notice?Visibility.Visible:Visibility.Collapsed;
+        if(notice){
+            int height=(int)Math.Round(layout.Card.Width*40.0/392);
+            var box=new D.Rectangle(layout.Card.Left,regular?layout.Card.Top-height-4:layout.Card.Bottom-height,layout.Card.Width,height);
+            bounds=D.Rectangle.Union(bounds,box);
+            PositionPart(buildStrip,box,bounds);
+            buildStripText.Text=NoticeText();
+        }
         var stage=overlayStage;
         stage.Width=bounds.Width;stage.Height=bounds.Height;
         PositionPart(liveCard,layout.Card,bounds);
@@ -238,13 +254,14 @@ namespace LaneCoach {
         get{return single&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
     }
     void UpdateOverlay(bool active,D.Rectangle client){
-        if(!OverlayEnabled||!active){HideOverlay();return;}
+        bool regular=OverlayEnabled,notice=ShowBuildNotice;
+        if(!active||(!regular&&!notice)){HideOverlay();return;}
         if(overlay==null)CreateOverlay();
         if(!overlay.IsVisible&&!PrepareOverlay()){HideOverlay();return;}
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
-        PositionOverlay(new OverlayLayout(client,map),src.CompositionTarget.TransformToDevice.M11);
-        PaintOverlay(last,MapAligned&&lastClient==client);
+        PositionOverlay(new OverlayLayout(client,map),src.CompositionTarget.TransformToDevice.M11,notice,regular);
+        if(regular)PaintOverlay(last,MapAligned&&lastClient==client);
         if(!overlay.IsVisible)overlay.Show();
     }
  }

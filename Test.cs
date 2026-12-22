@@ -75,6 +75,7 @@ namespace LaneCoach{
      Assert(!OverlayEnabled,"no recommendations before lock");
      var client=new System.Drawing.Rectangle(0,0,1920,1080);
      var pos=new OverlayLayout(client,initialMap);
+     CheckHeroCoach(pos);
      Assert(pos.Map==new System.Drawing.Rectangle(1488,642,421,421),"minimap crop at 1080");
      foreach(int h in new[]{720,900,1080,1440,2160}){
         var area=new System.Drawing.Rectangle(-2560,-220,h*16/9,h);

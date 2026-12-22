@@ -16,16 +16,18 @@ namespace LaneCoach {
     bool reminding;
     string PreferencesPath{get{return Path.Combine(profileFolder,"guide-1.txt");}}
     static readonly string[] preferenceNames={"AutoEvents","AutoSlots","BridgeTime","Tunnels","Missing","Reminder",
-        "WatchCombat","Reload","Effects","Timers","ItemGrid","AutoPlan","Purchases","AutoProfile","DeathPlan"};
+        "WatchCombat","Reload","Effects","Timers","ItemGrid","AutoPlan","Purchases","AutoProfile","DeathPlan","Hero"};
     int[] PreferenceValues(){
         return new[]{autoEvents?1:0,autoSlots?1:0,showBridgeTime?1:0,showTunnels?1:0,showMissing?1:0,reminder,
             showCombat?1:0,showReload?1:0,showEffects?1:0,showTimers?1:0,investmentGrid?1:0,autoPlan?1:0,
-            purchaseFilter,autoProfile?1:0,deathPlan?1:0};
+            purchaseFilter,autoProfile?1:0,deathPlan?1:0,autoHero?1:0};
     }
     static int Options(int index){return index==5?intervals.Length:index==12?filters.Length:2;}
     bool ReadPreferences(string text){
         string[] tokens=text.Trim().Split(' ');
         var state=new int[preferenceNames.Length];
+        // Upgrade saved v1.5 / v1.6 preferences without losing existing switches.
+        if(tokens.Length==15)tokens=tokens.Concat(new[]{"1"}).ToArray();
         if(tokens.Length!=state.Length)return false;
         for(int i=0;i<state.Length;i++)
             if(!int.TryParse(tokens[i],out state[i])||state[i]<0||state[i]>=Options(i))return false;
@@ -34,7 +36,7 @@ namespace LaneCoach {
     void ApplyPreferences(int[] v){
         autoEvents=v[0]>0;autoSlots=v[1]>0;showBridgeTime=v[2]>0;showTunnels=v[3]>0;showMissing=v[4]>0;reminder=v[5];
         showCombat=v[6]>0;showReload=v[7]>0;showEffects=v[8]>0;showTimers=v[9]>0;investmentGrid=v[10]>0;autoPlan=v[11]>0;
-        purchaseFilter=v[12];autoProfile=v[13]>0;deathPlan=v[14]>0;
+        purchaseFilter=v[12];autoProfile=v[13]>0;deathPlan=v[14]>0;autoHero=v[15]>0;
     }
     void SyncPreferenceLabels(){
         var v=PreferenceValues();
@@ -56,6 +58,10 @@ namespace LaneCoach {
         if(index==11||index==12)ClearShopIntel();
         if(index==11)ClearShop();
         if(index==13){profilePinned=false;profileVotes=0;}
+        if(index==15){
+            ForgetHero();
+            ShowHeroes(null);
+        }
         SyncPreferenceLabels();
         Txt("GuideResult").Text="설정을 적용했어요. 복사한 문구는 게임에서 직접 붙여 넣으세요.";
 #if !TEST

@@ -2,9 +2,17 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 내 영웅 자동 인식 · v1.7.0
+
+- `HeroReader.cs`는 데드락 활성 창에서 기본 1080p 기준 하단 중앙 가로 ±265, 세로 912~1060의 스킬 영역을 화면 높이에 맞춰 읽습니다. 각 스킬의 밝기 분포와 작은 특징값을 비교합니다. 슬롯별 부호 반전과 작은 위치·크기 차이를 허용합니다. 기본 배율이 실패하면 상점 화면에 맞춰 1.5배도 검사합니다. 첫 후보의 점수가 충분히 높고 차순위와 구분되는 슬롯이 2개 이상이어야 합니다.
+- `HeroCoach.cs`에서 0.2~1.7초 간격의 연속 두 표본이 같은 영웅일 때만 확정합니다. Alt+Tab이나 시계 세대 변경 전의 비동기 결과를 폐기합니다. 확인된 번호는 일시적인 메뉴 전환에 대비해 최대 22초간 유지하며 다른 영웅 후보가 나오면 즉시 해제합니다. 경기 초기화, 인식 끄기, HUD 초기화도 결과를 지웁니다. 화면이나 영웅 이력은 저장하지 않습니다.
+- `Overlay.cs`는 일반 HUD 표시와 빌드 알림을 독립적으로 제어합니다. 경기 시계가 연결되기 전에는 빌드 한 줄만 나타납니다. `HeroBuilds.cs`는 검색창 입력과 직접 선택을 보호합니다. Ctrl + F11은 데드락에서 인식된 영웅이 있을 때만 등록하며 실제 입력 시 활성 게임을 재확인합니다. 첫 번호만 클립보드로 복사합니다.
+- PowerShell 7에서 `./maintenance/refresh-hero-signatures.ps1`을 실행하면 [영웅별 스킬 슬롯](https://api.deadlock-api.com/v1/assets/heroes?language=english)과 [능력 정보](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=english)를 읽어 `hero-signatures.tsv`를 갱신합니다. 영웅 ID별 4칸의 16×14 밝기 마스크를 4비트로 압축합니다. 원본 이미지와 경기 화면은 배포 파일에 포함하지 않습니다. 공개 목록이나 아이콘이 바뀌면 `builds.tsv`와 ID가 일치하는지 검토한 뒤 함께 배포하세요.
+- `./build.ps1 -Test`에서 `HeroTests.cs`가 전체 44명에 대한 합성 표본, 단일 스킬 거부, 전환·만료, 이전 설정 호환, 두 모드와 알림 위치를 검사합니다. `hero-overlay.png`, `hero-dashboard.png`, `hero-auto.png`를 확인하세요. 별도 로컬 화면 표본은 영웅 16종이 담긴 21장과 스킬 바가 없는 14장이었고 모두 예상과 일치했습니다. 실제 경기나 모든 사용자 HUD에서의 정확도를 보증하는 수치는 아닙니다.
+
 ## 영웅 빌드와 첫 판 길잡이 · v1.6.0
 
-- `HeroBuilds.cs`와 `Main.xaml`이 영웅 선택, 초성·별칭·영문·번호 검색과 복사를 담당합니다. 큰 창에 포커스가 있을 때만 Ctrl + F를 처리합니다. 클립보드에는 사용자가 복사 버튼을 누른 번호만 씁니다. 실패하면 목록을 유지합니다. 게임 입력, 빠른 구매, 구매 목표를 변경하지 않습니다.
+- `HeroBuilds.cs`와 `Main.xaml`이 영웅 선택, 초성·별칭·영문·번호 검색과 복사를 담당합니다. 큰 창에 포커스가 있을 때만 Ctrl + F를 처리합니다. 클립보드에는 사용자가 버튼이나 단축키로 복사한 번호만 씁니다. 실패하면 목록을 유지합니다. 게임 입력, 빠른 구매, 구매 목표를 변경하지 않습니다.
 - `builds.tsv`는 EXE에 포함합니다. 첫 줄은 `# YYYY-MM-DD` 형식의 [원문 갱신일](https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435)입니다. 그 뒤에는 영웅 ID, 한국어 이름, 영어 이름, 공백으로 나눈 별칭, 빌드 1~3개를 탭으로 구분해 한 영웅씩 기록합니다. 빌드는 `번호|플레이어|지역|유형` 형식입니다. 비어 있는 항목의 구분자도 유지하세요. 첫 번호는 원문 순서이며 유형은 원문에 명시된 것만 씁니다.
 - 갱신할 때는 [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=koreana)과 대조한 뒤 PowerShell 7에서 `./maintenance/check-builds.ps1`을 실행합니다. 한 번호가 여러 영웅에 존재할 수 있어 [Deadlock API](https://api.deadlock-api.com/docs)의 `hero_id`와 `build_id`가 모두 일치하는지 검사합니다. 2026년 12월 19일 목록의 44명과 96개 조합을 확인했습니다. 게임 내 실제 적용이나 추천 순위를 검증하는 절차는 아닙니다.
 - 목록 변경 시 `Test.cs`의 개수·검색·복사 사례와 README의 기준일을 함께 바꾸세요. `./build.ps1 -Test`는 오프라인으로 동작하며 복사 테스트에는 가짜 클립보드를 씁니다. `builds.png`, `build-search.png`, `first-match.png`에서 한글 표시, 검색 위치와 높이를 확인하세요. 외부 게시물은 실행 중 자동으로 가져오지 않습니다. 검토한 목록을 새 버전에 포함해 배포합니다.
@@ -12,7 +20,7 @@
 
 ## 자동 안내 · v1.5.0
 
-`Guide.cs`에서 설정 15개와 안내 우선순위, 팀 문구를 관리합니다. `%LOCALAPPDATA%/DeadlockCoach/HUD/guide-1.txt`에 설정값만 임시 파일을 거쳐 저장합니다. 항목 추가 시 배열 순서와 범위 검사, 기존 설정 호환 여부를 함께 확인하세요. `GuidePane`에서 사용자가 복사를 누를 때만 클립보드를 변경합니다.
+`Guide.cs`에서 설정 16개와 안내 우선순위, 팀 문구를 관리합니다. 기존 15개 설정을 읽으면 영웅 자동 인식을 켠 상태로 마지막에 추가합니다. `%LOCALAPPDATA%/DeadlockCoach/HUD/guide-1.txt`에 설정값만 임시 파일을 거쳐 저장합니다. 항목 추가 시 배열 순서와 범위 검사, 기존 설정 호환 여부를 함께 확인하세요. `GuidePane`에서 사용자가 복사를 누를 때만 클립보드를 변경합니다.
 
 | 영역 | 코드와 확인할 동작 |
 |---|---|
@@ -146,16 +154,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.6.0` 다음 수정 버전을 `v1.6.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.6.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.7.0` 다음 수정 버전을 `v1.7.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.7.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.6.1"
+git commit -m "Release v1.7.1"
 git push origin main
-git tag -a v1.6.1 -m "Deadlock Coach v1.6.1"
-git push origin v1.6.1
+git tag -a v1.7.1 -m "Deadlock Coach v1.7.1"
+git push origin v1.7.1
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

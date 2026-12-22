@@ -91,7 +91,7 @@
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,24,0">
      <Button x:Name="FirstMatch" Content="첫 판 길잡이" Width="129" Height="37" Padding="8,3" Background="#EE16282D" BorderBrush="#52736C" ToolTip="라인에 내리는 법부터 마지막 공격까지"/>
      <Button x:Name="Builds" Margin="9,0,0,0" Width="192" Height="37" Padding="9,3" Foreground="#A3F0CE" Background="#F122483E" BorderBrush="#699985" ToolTip="영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F">
-      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,4,8,0"/><TextBlock x:Name="BuildBadge" Text="영웅 빌드 번호"/></StackPanel>
+      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,4,8,0"/><Viewbox MaxWidth="148" Height="24" StretchDirection="DownOnly"><TextBlock x:Name="BuildBadge" Text="영웅 빌드 번호"/></Viewbox></StackPanel>
      </Button>
     </StackPanel>
     <StackPanel Margin="36,22,0,0" HorizontalAlignment="Left">
@@ -236,6 +236,7 @@
      <StackPanel>
       <Grid Height="44">
        <TextBlock Style="{StaticResource Heading}" FontSize="24" x:Name="ModalTitle"/>
+       <Button x:Name="PrefHero" Tag="영웅 자동 인식" HorizontalAlignment="Right" Margin="0,0,53,0" Visibility="Collapsed" ToolTip="기본 HUD에서 내 스킬 아이콘을 확인해요. 경기 시작 전 후보 선택은 제외해요."/>
        <Button x:Name="Dismiss" Style="{StaticResource Icon}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="닫기 · Esc"/>
       </Grid>
       <StackPanel x:Name="BuildPane" Margin="0,10,0,0">

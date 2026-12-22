@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -101,7 +101,7 @@ namespace LaneCoach {
     void Render(bool force=false){
         double now=Now;
         var s=clock.Time(now);
-        if(copiedUntil>0&&now>=copiedUntil){Txt("BuildBadge").Text="영웅 빌드 번호";copiedUntil=0;}
+        RefreshHeroBadge(now);
         string state,hint;
         bool lost=clock.Lost(now);
         bool paused=clock.Manual?!clock.Running:(clock.Synced&&(clock.Paused||lost));
@@ -195,6 +195,7 @@ namespace LaneCoach {
         double then=Now;
         if(clock.SetFocused(active,then))nextSample=0;
         if(foreground!=active){
+            heroSignal.BreakSequence();nextHeroScan=0;
             if(!active)awayAt=then;
             foreground=active;nextSample=nextFrame=0;
             framesVersion++;goodTime=-100;movement=new Movement();directionVotes=0;
@@ -202,6 +203,7 @@ namespace LaneCoach {
         }
         if(active)SelectResolution(client.Size);
         CheckMapMode(active);
+        UpdateHero(active,then);
         Render();
         EventKeys(active&&!Blocking);
         SlotHotkey(active&&ClockReady&&last>=480&&!Blocking&&SlotsEnabled&&
@@ -222,7 +224,9 @@ namespace LaneCoach {
                 busy=false;
                 if(gen!=clock.Generation||areaVersion!=profileVersion)return;
                 int before=clock.Time(Now);
+                bool firstLock=!clock.Synced;
                 clock.Observe(result,then,game,Now);
+                if(firstLock&&clock.Synced&&clock.Time(Now)<20&&CurrentHero!=null)heroNoticeUntil=Now+18;
                 if(before>clock.Time(Now)+60){ResetHud();ResetSlots();ResetTools();lastRing=-1;rift.Reset();}
                 Render();
             }));
@@ -236,6 +240,7 @@ namespace LaneCoach {
         card.Margin=name=="BuildPane"?new Thickness(0,22,0,0):new Thickness(0);
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
+        Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
         foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","FirstPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
@@ -321,6 +326,7 @@ namespace LaneCoach {
             if(wp.ToInt32()==83&&!Blocking)ChangeMode(!single);
             if(wp.ToInt32()==84&&!Blocking)MarkRift(true);
             if(wp.ToInt32()==85&&hotSlot&&!Blocking)MarkNearbySlot();
+            if(wp.ToInt32()==86&&hotBuild&&!Blocking)CopyCurrentBuild();
             if(wp.ToInt32()>=91&&wp.ToInt32()<=95)GameEvent(wp.ToInt32()-90);
             handled=true;
         }
@@ -380,7 +386,7 @@ namespace LaneCoach {
             if(hotMini)GameClock.UnregisterHotKey(hwnd,82);
             if(hotMode)GameClock.UnregisterHotKey(hwnd,83);
             if(hotRift)GameClock.UnregisterHotKey(hwnd,84);
-            SlotHotkey(false);EventKeys(false);
+            SlotHotkey(false);EventKeys(false);BuildHotkey(false);
             if(overlay!=null)overlay.Close();
         };
         Render(true);

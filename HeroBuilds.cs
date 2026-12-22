@@ -20,6 +20,7 @@ namespace LaneCoach {
  }
 
  sealed class BuildHero {
+    public readonly int Id;
     public readonly string Korean,English;
     public readonly BuildChoice[] Choices;
     readonly string[] terms;
@@ -30,7 +31,7 @@ namespace LaneCoach {
     static char Initial(char c) {return c>='가'&&c<='힣'?Initials[(c-'가')/588]:c;}
     public BuildHero(string line) {
         var fields=line.Split('\t');
-        Korean=fields[1];English=fields[2];
+        Id=int.Parse(fields[0]);Korean=fields[1];English=fields[2];
         Choices=fields.Skip(4).Select(s=>new BuildChoice(s)).ToArray();
         var names=new[]{Korean,English}.Concat(fields[3].Split(' ')).Where(x=>x!="").Select(Normalize).ToArray();
         terms=names.Concat(names.Select(s=>new string(s.Select(Initial).ToArray()))).ToArray();
@@ -47,6 +48,9 @@ namespace LaneCoach {
     const string BuildPost="https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435";
     readonly List<BuildHero> builds=new List<BuildHero>();
     BuildHero pickedHero;
+    bool followHero;
+    int panelHeroId;
+    bool BrowsingBuilds{get{return Blocking&&Get<StackPanel>("BuildPane").Visibility==Visibility.Visible;}}
     double copiedUntil;
     void InitBuilds() {
         using(var input=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("builds.tsv"))){
@@ -63,13 +67,14 @@ namespace LaneCoach {
             try{Process.Start(new ProcessStartInfo(BuildPost){UseShellExecute=true});}
             catch(System.ComponentModel.Win32Exception){Txt("BuildResult").Text="브라우저를 열 수 없어요. 데드락 갤러리 150435번 글을 확인하세요.";}
         });
-        Get<TextBox>("BuildQuery").TextChanged+=delegate{ShowHeroes(null);};
+        Get<TextBox>("BuildQuery").TextChanged+=delegate{followHero=false;ShowHeroes(null);};
     }
     void OpenBuilds() {
         Modal("BuildPane","영웅별 추천 빌드");
         var box=Get<TextBox>("BuildQuery");
         if(box.Text.Length!=0)box.Clear();
-        ShowHeroes(pickedHero);
+        followHero=true;panelHeroId=heroSignal.Id;
+        ShowHeroes(CurrentHero??pickedHero);
         box.Focus();
     }
     void ShowHeroes(BuildHero picked) {
@@ -78,7 +83,7 @@ namespace LaneCoach {
         string key=BuildHero.Normalize(query);
         var list=builds.Where(x=>x.Matches(key)).ToList();
         var active=list.Count==1?list[0]:list.Contains(picked)?picked:null;
-        if(active!=null)pickedHero=active;
+        if(active!=null&&active!=CurrentHero)pickedHero=active;
         var grid=Get<WrapPanel>("BuildHeroes");grid.Children.Clear();
         Txt("BuildCount").Text=key==""?"영웅 "+builds.Count+"명   ·   빌드 "+builds.Sum(h=>h.Choices.Length)+"개":"검색 결과  "+list.Count+"명";
         foreach(var h in list) {
@@ -91,16 +96,18 @@ namespace LaneCoach {
             var b=new Button{Content=tile,Width=106,Height=48,Padding=new Thickness(1),Margin=new Thickness(3),
                 Background=B(on?"244E43":"203438"),BorderBrush=B(on?"7BD6B0":"2D4446"),
                 ToolTip=h.English+"  ·  빌드 "+h.Choices.Length+"개 보기"};
-            b.Click+=delegate{ShowHeroes(h);};
+            b.Click+=delegate{followHero=false;ShowHeroes(h);};
             grid.Children.Add(b);
         }
         var options=Get<WrapPanel>("BuildOptions");options.Children.Clear();
         if(active==null) {
             Txt("BuildName").Text=list.Count==0?"일치하는 영웅이 없어요":"플레이할 영웅을 골라주세요";
-            Txt("BuildResult").Text=list.Count==0?"이름 일부나 초성으로 다시 찾거나 ‘전체’를 누르세요.":"영웅 아래 숫자는 원문에 처음 나온 번호예요. 영웅을 누르면 복사할 번호를 고를 수 있어요.";
+            Txt("BuildResult").Text=list.Count==0?"이름 일부나 초성으로 다시 찾거나 ‘전체’를 누르세요.":
+                autoHero&&hudOn?"게임 하단에 스킬이 보이면 자동으로 찾아요. 영웅을 직접 선택해도 돼요.":
+                "영웅을 누르면 원문 순서대로 빌드 번호가 나와요.";
             return;
         }
-        Txt("BuildName").Text=active.Korean+"   ·   "+active.English;
+        Txt("BuildName").Text=active.Korean+"   ·   "+active.English+(active==CurrentHero?"     자동 인식":"");
         Txt("BuildResult").Text="번호를 누르면 숫자만 복사하고 이 창을 닫아요. 구매 예약은 그대로 유지돼요.";
         var featured=active.Featured(key);
         foreach(var item in active.Choices.OrderByDescending(x=>x==featured)){

@@ -122,6 +122,7 @@ namespace LaneCoach {
         });
     }
     void ResetHud(){
+        ForgetHero();
         ClearShop();ClearVitals();ClearLoot();ClearGuidance();
         framesVersion++;manualCash=false;InvalidateWallet();
         latestMap=latestWallet=clockPreview=queuePreview=null;nextPreview=0;
