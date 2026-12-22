@@ -88,6 +88,12 @@
    </Grid>
    <Grid Height="250" Margin="32,82,780,0" VerticalAlignment="Top">
     <Border x:Name="Sky" CornerRadius="16" Background="#182D2D" BorderThickness="1" BorderBrush="#354D4B"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,24,0">
+     <Button x:Name="FirstMatch" Content="첫 판 길잡이" Width="129" Height="37" Padding="8,3" Background="#EE16282D" BorderBrush="#52736C" ToolTip="라인에 내리는 법부터 마지막 공격까지"/>
+     <Button x:Name="Builds" Margin="9,0,0,0" Width="192" Height="37" Padding="9,3" Foreground="#A3F0CE" Background="#F122483E" BorderBrush="#699985" ToolTip="영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F">
+      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,4,8,0"/><TextBlock x:Name="BuildBadge" Text="영웅 빌드 번호"/></StackPanel>
+     </Button>
+    </StackPanel>
     <StackPanel Margin="36,22,0,0" HorizontalAlignment="Left">
      <StackPanel Orientation="Horizontal" Height="85">
       <TextBlock x:Name="Clock" FontSize="76" FontFamily="Bahnschrift" FontWeight="SemiBold" Foreground="#FAF6E9" VerticalAlignment="Center" Text="00:00"/>
@@ -101,10 +107,10 @@
      </Viewbox>
      <TextBlock x:Name="Detail" Foreground="#D2DFD9" FontSize="19" Margin="0,7,0,0" HorizontalAlignment="Left" Width="592" LineHeight="29" TextWrapping="Wrap"/>
     </StackPanel>
-    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#DB0E1D20" CornerRadius="11" BorderThickness="1" BorderBrush="#7758756C" Padding="17,10" Margin="0,0,24,19" Width="330" ToolTip="화면에서 확인하거나 직접 기록한 시각을 기준으로 계산해요.">
+    <Border x:Name="LiveCard" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#DB0E1D20" CornerRadius="11" BorderThickness="1" BorderBrush="#7758756C" Padding="17,7" Margin="0,0,24,14" Width="330" ToolTip="화면에서 확인하거나 직접 기록한 시각을 기준으로 계산해요.">
      <StackPanel>
       <Viewbox StretchDirection="DownOnly" Height="28" HorizontalAlignment="Left"><TextBlock x:Name="VitalsLine" FontSize="17" FontWeight="Bold"/></Viewbox>
-      <Border Height="1" Background="#455E5C" Margin="0,4,0,8"/>
+      <Border Height="1" Background="#455E5C" Margin="0,3,0,5"/>
       <TextBlock x:Name="BoostLine" FontSize="16" FontWeight="SemiBold" Foreground="#ADE2D0" Height="26"/>
       <TextBlock x:Name="BossLine" FontSize="16" FontWeight="SemiBold" Foreground="#F5CD91" Height="26"/>
       <TextBlock x:Name="CrystalLine" FontSize="16" FontWeight="SemiBold" Height="26"/>
@@ -226,12 +232,37 @@
     </StackPanel>
    </Grid>
    <Grid x:Name="Modal" Visibility="Collapsed" Background="#BE040A0B">
-    <Border Background="#172629" BorderThickness="1" BorderBrush="#405154" CornerRadius="16" Width="740" VerticalAlignment="Center" Padding="33,25,33,30">
+    <Border x:Name="ModalCard" Background="#172629" BorderThickness="1" BorderBrush="#405154" CornerRadius="16" Width="740" VerticalAlignment="Center" Padding="33,25,33,30">
      <StackPanel>
       <Grid Height="44">
        <TextBlock Style="{StaticResource Heading}" FontSize="24" x:Name="ModalTitle"/>
        <Button x:Name="Dismiss" Style="{StaticResource Icon}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="닫기 · Esc"/>
       </Grid>
+      <StackPanel x:Name="BuildPane" Margin="0,10,0,0">
+       <Grid Height="46">
+        <TextBox x:Name="BuildQuery" Style="{StaticResource Field}" Margin="0,0,80,0" MaxLength="48" AutomationProperties.Name="영웅 이름, 초성 또는 빌드 번호"/>
+        <TextBlock x:Name="BuildHint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="#92A9A8" Margin="13,0,84,0" Text="영웅 이름, 초성 또는 번호 검색     예)  헤이즈  ·  ㅎㅇㅈ  ·  Haze"/>
+        <Button x:Name="ClearBuild" Width="70" Padding="4,3" HorizontalAlignment="Right" Content="전체" ToolTip="검색어 지우기" Background="#263C3F"/>
+       </Grid>
+       <Grid Height="42">
+        <TextBlock x:Name="BuildCount" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Green}"/>
+        <TextBlock Text="영웅을 선택하면 다른 번호와 유형도 볼 수 있어요" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontSize="14"/>
+       </Grid>
+       <WrapPanel x:Name="BuildHeroes" Margin="-3,0,-3,0"/>
+       <Border Background="#101E21" CornerRadius="10" Padding="15,12" Margin="0,13,0,0">
+        <StackPanel>
+         <TextBlock x:Name="BuildName" FontWeight="Bold" FontSize="18" Foreground="#F8EFE0"/>
+         <WrapPanel x:Name="BuildOptions" Margin="-3,7,-3,0"/>
+         <TextBlock x:Name="BuildResult" TextWrapping="Wrap" LineHeight="24" Foreground="{StaticResource Green}" FontSize="15" Margin="0,6,0,0"/>
+        </StackPanel>
+       </Border>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,2" Text="게임에서 같은 영웅을 선택하고 빌드 탐색 → 공개 → 검색창에 번호를 붙여넣으세요."/>
+       <Grid>
+        <TextBlock x:Name="BuildDate" Foreground="{StaticResource Mist}" VerticalAlignment="Center" FontSize="14"/>
+        <Button x:Name="BuildSource" Content="원문 열기 ↗" HorizontalAlignment="Right" Foreground="{StaticResource Gold}" FontSize="14" Padding="6,6"/>
+       </Grid>
+      </StackPanel>
+      <StackPanel x:Name="FirstPane" Margin="0,10,0,0"/>
       <StackPanel x:Name="SetPane" Margin="0,22,0,0">
        <TextBlock Text="경기 시계와 같은 시간을 입력하세요. 적용하면 수동 타이머로 전환해요." Style="{StaticResource Sub}"/>
        <StackPanel Orientation="Horizontal" Margin="0,22,0,16">

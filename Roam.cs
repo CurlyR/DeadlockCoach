@@ -112,7 +112,7 @@ namespace LaneCoach {
     int directionVotes;
     double lastDanger=-100,lastReturn=-100;
     static bool RoamWindow(int s){
-       return (s>=165&&s<215)||(s>=260&&s<310)||(s>=480&&s<570)||(s>=780&&s<1080&&s%300>180&&s%300<270);
+       return (s>=165&&s<215)||(s>=240&&s<310)||(s>=480&&s<570)||(s>=780&&s<1080&&s%300>180&&s%300<270);
     }
     void See(ViewFrame f,double stamp){
        movement.Step(f.Me,f.Others,stamp,tracking?-1:lane);
@@ -132,7 +132,7 @@ namespace LaneCoach {
     void Explain(int s){
        bool found=MapLive&&movement.Lane>=0&&Now-movement.LastPlayer<4;
        bool risk=!Respawning&&MapLive&&Now<movement.AlertUntil&&(!tracking||found);
-       int back=!Respawning&&!risk&&MapLive&&returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused)?
+       int back=!Respawning&&!risk&&!LowHealth&&MapLive&&returnOn&&ClockReady&&(clock.Manual?clock.Running:!clock.Paused)?
            movement.Return.Alert(Now):-1;
        if(back!=returning){
            returning=back;currentDest="";DrawTarget(s);
@@ -160,6 +160,10 @@ namespace LaneCoach {
            banner.Foreground=gold;
            Get<Border>("Signal").Background=B("532D25");
            if(sound&&Now-lastDanger>10){Chime();lastDanger=Now;}
+       }else if(LowHealth){
+           banner.Text="아군 쪽으로 후퇴 · 엄폐하고 회복";
+           banner.Foreground=gold;
+           Get<Border>("Signal").Background=B("483723");
        }else if(back>=0){
            string message=ReturnText(back);
            banner.Text=Txt("WarningTitle").Text=message;
@@ -170,14 +174,17 @@ namespace LaneCoach {
            banner.Foreground=gold;
        }else{
            string prefix=tracking?(found?side+" 추정":(MapLive?"라인 탐색 중":"라인 자동 인식")):side+" 선택";
-           string message=s<165?"첫 교전은 파트너와 함께":s<220?"3분 상자 쪽 지원 검토":s<260?"옆 라인 인원 확인":s<310?"다리로 이동할 때 옆 라인 지원 검토":s<480?"우리 가디언과 파트너 확인":s<570?"옆 라인에 수적 우위를 만들 기회":s<720?"단지와 균열 쪽 아군 확인":"병사를 밀고 아군에게 합류";
-           if(RoamWindow(s)){
-              message="로밍 검토 · 병사를 밀고 파트너가 안전하면 핑";
-              if(MapLive&&(found||!tracking)&&movement.VisibleHere>=2)message="내 라인에 적 여럿 · 파트너 수비 먼저";
-           }
+           bool defend=RoamWindow(s)&&MapLive&&(found||!tracking)&&movement.VisibleHere>=2;
+           bool support=!defend&&((s>=240&&s<270)||(s>=480&&s<570));
+           string message=defend?"내 라인에 적 여럿 · 파트너 수비 먼저":
+               support?"파트너가 안전하면 핑을 찍고 옆 라인 지원":
+               s<180?"첫 교전은 파트너와 함께":s<240?"병사를 밀고 안전할 때만 상자 확인":
+               s<360?"다리 쪽 아군 확인":s<480?"우리 가디언과 파트너 확인":
+               s<720?"단지와 균열 쪽 아군 확인":RoamWindow(s)?"아군 병사가 닿은 라인에 가디언 확인":
+               "병사를 밀고 아군에게 합류";
            banner.Text=prefix+"    /    "+message;
-           Get<Border>("Signal").Background=RoamWindow(s)?B("263D37"):B("19272A");
-           banner.Foreground=RoamWindow(s)?green:grey;
+           Get<Border>("Signal").Background=support?B("263D37"):B("19272A");
+           banner.Foreground=support?green:grey;
        }
        if(risk)Txt("SmTip").Text="로밍 주의 · 뒤로 빠지고 핑";
        else if(mini)Txt("SmTip").Text=back>=0?ReturnGuide(back,s):Txt("MainTip").Text;

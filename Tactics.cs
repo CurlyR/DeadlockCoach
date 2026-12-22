@@ -7,9 +7,10 @@ using System.Globalization;
 namespace LaneCoach {
  partial class Coach {
     static readonly Point[] Crossings={new Point(76,214),new Point(212,214),new Point(350,214)};
-    static readonly Point[] Guardians={new Point(89,178),new Point(235,150),new Point(355,180)};
+    // Match the blue lane's guardian in MapIntel.Read, closer to the river than the walker.
+    static readonly Point[] Guardians={new Point(89,178),new Point(210,180),new Point(355,180)};
     static readonly Point[] Walkers={new Point(118,125),new Point(235,117),new Point(326,127)};
-    static readonly Point[] HomeGuards={new Point(69,247),new Point(191,274),new Point(335,248)};
+    static readonly Point[] HomeGuards={new Point(69,247),new Point(214,244),new Point(335,248)};
     static readonly Point[] Camps={new Point(109,236),new Point(178,229),new Point(304,244)};
     static readonly Point[] Shops={new Point(48,247),new Point(230,237),new Point(312,247)};
     static readonly Point[] Bridges={new Point(132,212),new Point(292,212)};
@@ -69,31 +70,31 @@ namespace LaneCoach {
     Point[] mapTargets=new Point[0];
     void DrawTarget(int t) {
         int beat=t%300;
-        bool shop=!Waiting&&goalCost>0&&HasCash&&balance>=goalCost;
         int side=lane==2?1:0;
         Point[] targets;
         string label;
-        bool roamWindow=RoamWindow(t);
-        if(t<105){targets=new[]{Crossings[lane]};label="내 라인에서 첫 병사 맞이하기";}
-        else if(t<150){targets=new[]{Camps[lane]};label="아군 쪽 가까운 소형 캠프 확인";}
-        else if(t<240){targets=new[]{HomeGuards[lane]};label="우리 가디언 근처 회복과 상자 확인";}
-        else if(t<340 || (t>=600 && beat>=270)){
+        if(t<120){targets=new[]{Crossings[lane]};label=t<45?"내 라인 모퉁이에서 첫 병사 맞이하기":"내 라인에서 병사와 영혼 확보";}
+        else if(t<150){targets=new[]{Camps[lane]};label="병사를 밀었다면 아군 쪽 소형 캠프";}
+        else if(t<180){targets=new[]{HomeGuards[lane]};label="체력이 부족하면 가까운 회복 간식 확인";}
+        else if(t<240){targets=new[]{HomeGuards[lane]};label="안전할 때만 우리 가디언 근처 상자";}
+        else if(t<270){
+            targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};
+            label="옆 라인 확인 · 밀었을 때만 이동";
+        }
+        else if(t<360 || (t>=600 && beat>=270)){
             targets=lane==1?Bridges:new[]{Bridges[side]};label=lane==1?"아군이 있는 쪽 다리 선택":"가까운 다리 버프 자리";
         }
-        else if(t<475){targets=new[]{Guardians[lane]};label="병사와 상대 가디언 압박";}
+        else if(t<450){targets=new[]{Guardians[lane]};label="적 가디언이 남았다면 병사 뒤에서 공격";}
+        else if(t<480){targets=new[]{Crossings[lane]};label="8분 전 내 라인 병사와 체력 확인";}
         else if(t<570){targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};label="파트너가 안전하면 옆 라인 지원";}
         else if(t<660){targets=new[]{Pads[flipped?1:0]};label="노란 라인 단지 근처에서 엄호";}
         else if(t<720){targets=Bridges;label="균열 예고가 뜨면 해당 다리 확인";}
         else if(beat<45&&t>=900){targets=Bridges;label="단지 위치와 다리 버프 확인";}
-        else if(t<1080){targets=Guardians;label="남아 있는 가디언 중 가까운 곳";}
-        else if(t<1200){targets=Walkers;label="아군 병사가 닿은 워커 확인";}
+        // Enemy structures are not tracked. Do not mark three unverified targets.
+        else if(t<1080){targets=emptyPins;label="아군 병사가 닿은 라인에 적 가디언 확인";}
+        else if(t<1200){targets=emptyPins;label="아군 병사가 닿은 라인에 적 워커 확인";}
         else if(beat<155){targets=HomeGuards;label="우리 진영으로 밀린 라인 먼저 확인";}
         else {targets=new[]{new Point(212,212)};label="수적 우위라면 중앙 보스 확인";}
-        if(t>=45&&t<105)label="내 라인에서 병사와 영혼 확보";
-        if(roamWindow && t>=180 && t<270 && !shop){
-            targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};
-            label="옆 라인 확인 · 밀었을 때만 이동";
-        }
         if(ShopWindow(t)){
             targets=new[]{Shops[lane]};label="목표 금액 도달 · 열린 상점 확인";
         }
@@ -107,8 +108,8 @@ namespace LaneCoach {
             targets=new Point[0];label="게임에 균열이 표시된 다리와 아군 확인";
         }
         if(ClockReady&&objectives.Landing(t)!=""){targets=emptyPins;label=objectives.Landing(t);}
-        if(LowHealth){targets=emptyPins;label="아군 쪽으로 후퇴하고 회복하기";}
         if(InCombat){targets=emptyPins;label="엄폐하며 교전 상황 확인";}
+        if(LowHealth){targets=emptyPins;label="아군 쪽으로 후퇴하고 회복하기";}
         if(Respawning){targets=emptyPins;label="복귀할 라인 확인";}
         if(MapSuspended){targets=emptyPins;label="지도 안내 일시 중지";}
         if(previousStage!=label){manualPin=null;previousStage=label;}

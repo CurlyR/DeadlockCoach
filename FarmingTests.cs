@@ -36,6 +36,21 @@ namespace LaneCoach {
 
         Reset();ChooseMode(true);
         Action<int> at=s=>{clock.Set(s,false,Now);Render(true);PaintOverlay(s,true);};
+        tracking=false;lane=1;
+        at(119);
+        Assert(mapTargets.Single()==Crossings[1]&&Txt("MainTip").Text.Contains("스킬"),"stay for the wave before 02:00");
+        at(120);
+        Assert(mapTargets.Single()==Camps[1]&&Txt("MainTip").Text.Contains("캠프"),"camp only after spawn");
+        at(180);
+        Assert(mapTargets.Single()==new Point(214,244)&&Txt("Situation").Text.Contains("상자")&&
+            Txt("MainTip").Text.Contains("상자")&&Txt("Destination").Text.Contains("상자"),"same 03:00 task and friendly guardian");
+        at(240);
+        Assert(mapTargets.Length==2&&Txt("Destination").Text.Contains("옆 라인"),"lane support follows local farm");
+        foreach(int t in new[]{800,1080}){
+            at(t);
+            Assert(mapTargets.Length==0&&overlayPins.Children.Count==0,"no invented enemy structures");
+        }
+        tracking=true;Reset();
         at(479);ToggleSlot(0);Assert(slotDue.All(v=>v==0),"no clears before spawn");
         at(527);manualPin=new Point(120,240);currentDest="";ToggleSlot(0);
         Assert(slotDue[0]==827&&manualPin.HasValue,"08:47 to 13:47, keep custom pin");
@@ -77,6 +92,13 @@ namespace LaneCoach {
         var action=(TextBlock)liveCard.FindName("Action");
         Assert(returning==2&&action.Text.Contains("오른쪽 복귀")&&overlayPins.Children.Count==0&&
             overlaySlots.Visibility==Visibility.Collapsed&&Txt("SlotStatus").Text=="","return over farming");
+        entered.Health=35;PaintHud(532);PaintOverlay(532,true);
+        Assert(returning<0&&action.Text.Contains("회복")&&Txt("MainTip").Text.Contains("회복")&&
+            Txt("WarningTitle").Text.Contains("체력")&&mapTargets.Length==0,"low health overrides return");
+        entered.Health=36;PaintHud(532);PaintOverlay(532,true);
+        Assert(returning==2&&action.Text.Contains("오른쪽 복귀")&&Txt("MainTip").Text==Playbook.Now(532).Title&&
+            Txt("Detail").Text==Playbook.Now(532).Detail,"restore live return and card in same second");
+        entered.Health=-1;
         OverlayShot("return-warning",diagram);
         PaintOverlay(532,false);Assert(!action.Text.Contains("복귀 확인"),"no stale overlay warning");
         ToggleSlot(1);Assert(slotDue[1]==0,"do not record unseen during warning");

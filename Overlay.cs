@@ -179,8 +179,8 @@ namespace LaneCoach {
         bool defend=show&&MapLive&&RoamWindow(seconds)&&movement.VisibleHere>=2&&
             (!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4);
         string now=Txt("MainTip").Text;
-        if(MapSuspended&&seconds>=105)now="지도 안내 중지 · 시간표 확인";
-        if(show&&seconds>=105&&!(seconds>=270&&seconds<300))now=previousStage;
+        if(MapSuspended&&seconds>=120)now="지도 안내 중지 · 시간표 확인";
+        if(show&&seconds>=120&&!(seconds>=270&&seconds<300))now=previousStage;
         if(ShopWindow(seconds))now="목표 금액 도달 · 안전하면 상점 확인";
         if(defend)now="적 여럿 · 파트너와 라인 수비";
         if(pinned)now="직접 표시한 위치 확인";

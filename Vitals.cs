@@ -81,6 +81,7 @@ namespace LaneCoach {
         entered=next;Feedback("적용했어요. 빈 항목은 자동으로 확인해요.");
     }
     string teamNote="";
+    const string RecoveryTitle="아군 쪽으로 물러나 회복해요";
     void DisplayVitals(int s){
         var teams=entered.Allies>0?entered:FreshVitals?vitals.Reading:null;
         bool valid=teams!=null&&teams.Allies>0&&teams.Enemies>0;
@@ -104,6 +105,16 @@ namespace LaneCoach {
             Txt("Buy").Foreground=danger;
         }
         if(PlanHint!="")Txt("ItemIdea").Text=PlanHint;
+        if(LowHealth){
+            Txt("MainTip").Text=RecoveryTitle;
+            Txt("Detail").Text="벽 뒤로 숨고 적이 따라오면 아군에게 도움을 요청해요.\n체력을 회복하고 적이 물러난 뒤 라인에 복귀해요.";
+        }else if(Txt("MainTip").Text==RecoveryTitle){
+            // Health can recover between clock ticks. Restore the regular card immediately.
+            var tip=Playbook.Now(s);
+            Txt("MainTip").Text=tip.Title;
+            Txt("Detail").Text=tip.Detail;
+            if(mini&&!showingRisk&&returning<0)Txt("SmTip").Text=tip.Title;
+        }
         if(!Respawning&&LowHealth&&!showingRisk&&returning<0){
             Txt("WarningTitle").Text="체력 "+Health+"% · 우선 안전하게 회복";
             Txt("WarningDetail").Text=MapAligned&&LootTip!=""?LootTip+" · 안전한 길인지 먼저 확인하세요.":"교전을 멈추고 아군 쪽으로 물러나요. 엄폐 후 회복하세요.";

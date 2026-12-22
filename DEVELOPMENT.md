@@ -2,6 +2,14 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 영웅 빌드와 첫 판 길잡이 · v1.6.0
+
+- `HeroBuilds.cs`와 `Main.xaml`이 영웅 선택, 초성·별칭·영문·번호 검색과 복사를 담당합니다. 큰 창에 포커스가 있을 때만 Ctrl + F를 처리합니다. 클립보드에는 사용자가 복사 버튼을 누른 번호만 씁니다. 실패하면 목록을 유지합니다. 게임 입력, 빠른 구매, 구매 목표를 변경하지 않습니다.
+- `builds.tsv`는 EXE에 포함합니다. 첫 줄은 `# YYYY-MM-DD` 형식의 [원문 갱신일](https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435)입니다. 그 뒤에는 영웅 ID, 한국어 이름, 영어 이름, 공백으로 나눈 별칭, 빌드 1~3개를 탭으로 구분해 한 영웅씩 기록합니다. 빌드는 `번호|플레이어|지역|유형` 형식입니다. 비어 있는 항목의 구분자도 유지하세요. 첫 번호는 원문 순서이며 유형은 원문에 명시된 것만 씁니다.
+- 갱신할 때는 [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=koreana)과 대조한 뒤 PowerShell 7에서 `./maintenance/check-builds.ps1`을 실행합니다. 한 번호가 여러 영웅에 존재할 수 있어 [Deadlock API](https://api.deadlock-api.com/docs)의 `hero_id`와 `build_id`가 모두 일치하는지 검사합니다. 2026년 12월 19일 목록의 44명과 96개 조합을 확인했습니다. 게임 내 실제 적용이나 추천 순위를 검증하는 절차는 아닙니다.
+- 목록 변경 시 `Test.cs`의 개수·검색·복사 사례와 README의 기준일을 함께 바꾸세요. `./build.ps1 -Test`는 오프라인으로 동작하며 복사 테스트에는 가짜 클립보드를 씁니다. `builds.png`, `build-search.png`, `first-match.png`에서 한글 표시, 검색 위치와 높이를 확인하세요. 외부 게시물은 실행 중 자동으로 가져오지 않습니다. 검토한 목록을 새 버전에 포함해 배포합니다.
+- `FirstMatch.cs`는 8가지 상황을 설명합니다. [첫 일반전 가이드](FIRST_MATCH.md)에 근거와 상세 조건이 있습니다. `Playbook.cs`, `Tactics.cs`, `Roam.cs`, `Overlay.cs`, `Vitals.cs`의 행동과 핀 우선순위를 함께 확인하세요. `FarmingTests.cs`가 체력 35%와 36%의 경계, 2분 직전·직후, 3분 상자와 4분 지원, 미확인 건물 표시를 검사합니다. 상자나 동상을 파괴한 시각과 개별 재생성은 추적하지 않습니다.
+
 ## 자동 안내 · v1.5.0
 
 `Guide.cs`에서 설정 15개와 안내 우선순위, 팀 문구를 관리합니다. `%LOCALAPPDATA%/DeadlockCoach/HUD/guide-1.txt`에 설정값만 임시 파일을 거쳐 저장합니다. 항목 추가 시 배열 순서와 범위 검사, 기존 설정 호환 여부를 함께 확인하세요. `GuidePane`에서 사용자가 복사를 누를 때만 클립보드를 변경합니다.
@@ -138,16 +146,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.5.0` 다음 수정 버전을 `v1.5.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.5.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.6.0` 다음 수정 버전을 `v1.6.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.6.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.5.1"
+git commit -m "Release v1.6.1"
 git push origin main
-git tag -a v1.5.1 -m "Deadlock Coach v1.5.1"
-git push origin v1.5.1
+git tag -a v1.6.1 -m "Deadlock Coach v1.6.1"
+git push origin v1.6.1
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

@@ -8,6 +8,48 @@ using System.Linq;
 namespace LaneCoach{
  partial class Coach{
    void Assert(bool ok,string msg){if(!ok)throw new Exception(msg);}
+   void CheckBuildGuide(){
+     Txt("StructureLine").Visibility=Txt("LiveInfo").Visibility=Visibility.Visible;
+     Shot("full-card");
+     var header=Btn("Builds");
+     Assert(header.TranslatePoint(new Point(0,header.ActualHeight),Get<Border>("LiveCard")).Y<=-4,"actions clear all five status lines");
+     Render(true);
+     Assert(builds.Count==44&&builds.Sum(h=>h.Choices.Length)==96,"hero/build snapshot count");
+     Assert(builds.Select(h=>h.Korean).Distinct().Count()==builds.Count,"one row per hero");
+     foreach(var h in builds){
+        Assert(h.Choices.Length>=1&&h.Choices.Length<=3&&h.Choices.Select(c=>c.Id).Distinct().Count()==h.Choices.Length,"unique builds within hero");
+        Assert(h.Matches(BuildHero.Normalize(h.English))&&h.Matches(BuildHero.Normalize(h.Korean)),"hero lookup");
+     }
+     var haze=builds.Single(h=>h.Matches("ㅎㅇㅈ"));
+     Assert(haze.Korean=="헤이즈"&&haze.Matches(BuildHero.Normalize(" HaZe "))&&haze.Featured("514170").Id=="514170","initials, case and secondary build");
+     Assert(builds.Single(h=>h.Matches("에이브람스")).Korean=="에이브럼스"&&builds.Single(h=>h.Matches("모크릴")).Matches(BuildHero.Normalize("Mo & Krill")),"hero aliases");
+     OpenBuilds();
+     var tiles=Get<WrapPanel>("BuildHeroes");
+     var choices=Get<WrapPanel>("BuildOptions");
+     var query=Get<TextBox>("BuildQuery");
+     Assert(tiles.Children.Count==44&&choices.Children.Count==0,"wait for selection");
+     ShowHeroes(haze);Shot("builds");
+     Assert(choices.Children.Count==3&&tiles.ActualHeight<=440&&Get<StackPanel>("BuildPane").ActualHeight<840,"builds fit dashboard");
+     var y=query.TranslatePoint(new Point(),Get<Grid>("Modal")).Y;
+     query.Text="743470";Shot("build-search");
+     Assert(Math.Abs(y-query.TranslatePoint(new Point(),Get<Grid>("Modal")).Y)<1,"fixed query position");
+     Assert(tiles.Children.Count==1&&choices.Children.Count==2&&Txt("BuildName").Text.Contains("비밥")&&((Button)choices.Children[0]).ToolTip.ToString().Contains("743470"),"exact number first");
+     string copied="";
+     CopyBuild(haze,haze.Choices[2],v=>copied=v);
+     Assert(copied=="211035"&&Txt("BuildBadge").Text.Contains(copied)&&!Blocking,"numeric copy closes panel");
+     copiedUntil=0.000001;Render(true);Assert(Txt("BuildBadge").Text=="영웅 빌드 번호","reset badge");
+     OpenBuilds();
+     CopyBuild(haze,haze.Choices[1],v=>{throw new System.Runtime.InteropServices.COMException();});
+     Assert(Blocking&&Txt("BuildResult").Text.Contains("514170"),"manual fallback");
+     query.Text="999999999";
+     Assert(tiles.Children.Count==0&&choices.Children.Count==0,"no stale results");
+     ClosePanel();OpenBuilds();
+     Assert(query.Text==""&&tiles.Children.Count==44&&Txt("BuildName").Text.Contains("헤이즈"),"reopen with full catalog");
+     ClosePanel();FirstMatch();Shot("first-match");
+     Assert(Get<StackPanel>("FirstPane").ActualHeight<820,"first match guide fits");
+     ClosePanel();
+     Console.WriteLine("Hero builds, search, copy, first match guide and layout passed");
+   }
    void Shot(string s){
      var root=(FrameworkElement)win.Content;
      RenderShot(root,win.Width,win.Height,s);
@@ -235,6 +277,7 @@ namespace LaneCoach{
         test.Set(500,true,102);test.Toggle(105);Assert(test.Time(107)==503,"hold");test.Toggle(107);Assert(test.Time(110)==506,"play");
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
+        CheckBuildGuide();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckSlots();

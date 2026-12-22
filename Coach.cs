@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -101,6 +101,7 @@ namespace LaneCoach {
     void Render(bool force=false){
         double now=Now;
         var s=clock.Time(now);
+        if(copiedUntil>0&&now>=copiedUntil){Txt("BuildBadge").Text="영웅 빌드 번호";copiedUntil=0;}
         string state,hint;
         bool lost=clock.Lost(now);
         bool paused=clock.Manual?!clock.Running:(clock.Synced&&(clock.Paused||lost));
@@ -229,9 +230,13 @@ namespace LaneCoach {
     }
     bool Blocking{get{return Get<Grid>("Modal").Visibility==Visibility.Visible;}}
     void Modal(string name,string title){
+        // Keep the search field in place while the number of matching heroes changes.
+        var card=Get<Border>("ModalCard");
+        card.VerticalAlignment=name=="BuildPane"?VerticalAlignment.Top:VerticalAlignment.Center;
+        card.Margin=name=="BuildPane"?new Thickness(0,22,0,0):new Thickness(0);
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane"})
+        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","FirstPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
     }
@@ -326,7 +331,7 @@ namespace LaneCoach {
         Get<Border>("Sky").Background=new Night().Create();
         Txt("UpdateLabel").Text=Updater.Label;
         InitHud();
-        InitShop();InitPlan();InitShopIntel();InitTools();InitGuide();
+        InitShop();InitPlan();InitShopIntel();InitTools();InitGuide();InitBuilds();
         Bind("Rift",MarkRift);
         Bind("Solo",()=>ChangeMode(true));Bind("Dual",()=>ChangeMode(false));
         ChooseMode(Forms.Screen.AllScreens.Length==1);
@@ -343,6 +348,7 @@ namespace LaneCoach {
         Bind("Help",()=>Modal("InfoPane","데드락 코치 사용법"));Bind("Dismiss",ClosePanel);
         win.PreviewKeyDown+=delegate(object o,KeyEventArgs e){
             if(Blocking && e.Key==Key.Escape){ClosePanel();e.Handled=true;}
+            else if(!Blocking&&!mini&&e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control){OpenBuilds();e.Handled=true;}
             else if(Blocking&&e.Key==Key.Enter&&Get<TextBox>("Entry").IsKeyboardFocusWithin){Commit(true);e.Handled=true;}
             else if(Blocking&&e.Key==Key.Enter&&Get<TextBox>("CashEntry").IsKeyboardFocusWithin){SetCash();e.Handled=true;}
             else if(mini&&e.Key==Key.Escape){Mini();e.Handled=true;}

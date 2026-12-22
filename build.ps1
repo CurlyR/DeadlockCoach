@@ -18,8 +18,10 @@ if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
 if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs','WaveTests.cs','FarmingTests.cs','VitalsTests.cs','LootTests.cs','PlanTests.cs','ToolsTests.cs','MapGuardTests.cs','GuideTests.cs','AutoEventTests.cs','MapIntelTests.cs','ShopIntelTests.cs')}
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
+$lib+="/resource:builds.tsv,builds.tsv"
 $lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
 $src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
+$src+=@('HeroBuilds.cs','FirstMatch.cs')
 $src+=@('QuickBuy.cs','QuickSetting.cs','RiftReader.cs','Shop.cs','Rift.cs','SlotMachines.cs')
 $src+=@('Waves.cs','LaneReturn.cs','SlotTimers.cs','VitalsReader.cs','Vitals.cs','Loot.cs','Plan.cs','ObjectiveClocks.cs','HudProfiles.cs','MapGuard.cs','CombatCoach.cs','CombatRead.cs','AutoProfile.cs','Guide.cs','AutoEvents.cs','MapIntel.cs','ShopIntel.cs')
 foreach($file in @("Hud.cs","SoulReader.cs","Tactics.cs","Roam.cs","Player.cs","Visitors.cs")){if(Test-Path $file){$src+=$file}}
