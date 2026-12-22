@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -47,7 +48,8 @@ namespace LaneCoach {
  }
 
  partial class Coach {
-    bool single,hotMode;
+    bool showOnGame,hotOverlay;
+    string overlaySettingFile;
     Window overlay;
     Canvas overlayStage,overlayPins,overlaySlots,overlayLoot,overlayIntel;
     Viewbox liveCard,previewCard,overlayMap;
@@ -67,28 +69,54 @@ namespace LaneCoach {
     [DllImport("user32.dll",EntryPoint="SetWindowLongW")]
     static extern int SetWindowFlags(IntPtr window,int index,int value);
 
-    void ChooseMode(bool useSingle) {
-        single=useSingle;
-        var preview=Get<Border>("CoachPreview");
-        if(single&&previewCard==null)preview.Child=previewCard=CreateCard();
-        preview.Visibility=single?Visibility.Visible:Visibility.Collapsed;
-        var zoom=Get<Viewbox>("MapZoom");
-        zoom.Width=zoom.Height=single?579:668;
-        zoom.Margin=new Thickness(0,single?136:45,0,0);
-        Btn("Solo").Background=single?clockBadge:Brushes.Transparent;
-        Btn("Solo").Foreground=single?green:grey;
-        Btn("Dual").Background=single?Brushes.Transparent:clockBadge;
-        Btn("Dual").Foreground=single?grey:green;
-        Btn("MoveBtn").Visibility=Forms.Screen.AllScreens.Length>1?Visibility.Visible:Visibility.Collapsed;
-        if(!single)HideOverlay();
+    static bool ReadOverlaySetting(string file,int screens){
+        try{
+            if(File.Exists(file)&&new FileInfo(file).Length<=16){
+                string value=File.ReadAllText(file).Trim();
+                if(value=="on"||value=="off")return value=="on";
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        return screens==1;
     }
-    void ChangeMode(bool useSingle) {
-        if(mini)Mini();
-        ChooseMode(useSingle);
-        if(!single&&Current.Primary){
-            var screen=Array.Find(Forms.Screen.AllScreens,x=>!x.Primary);
-            if(screen!=null)Place(screen,large);
+    void InitOverlaySetting(){
+#if !TEST
+        overlaySettingFile=Path.Combine(profileFolder,"overlay.txt");
+#endif
+        int screens=Forms.Screen.AllScreens.Length;
+        Btn("MoveBtn").Visibility=screens>1?Visibility.Visible:Visibility.Collapsed;
+        SetOverlay(ReadOverlaySetting(overlaySettingFile,screens));
+        var toggle=Get<ToggleButton>("OverlaySwitch");
+        toggle.Click+=delegate{ChangeOverlay(toggle.IsChecked==true);};
+        Bind("PreviewOverlay",PreviewOverlay);
+    }
+    void SetOverlay(bool enabled){
+        showOnGame=enabled;
+        Get<ToggleButton>("OverlaySwitch").IsChecked=enabled;
+        if(!enabled)HideOverlay();
+    }
+    void ChangeOverlay(bool enabled){
+        SetOverlay(enabled);
+        if(overlaySettingFile!=null){
+            bool saved=false;
+            string tmp=null;
+            try{
+                Directory.CreateDirectory(Path.GetDirectoryName(overlaySettingFile));
+                tmp=overlaySettingFile+"."+Guid.NewGuid().ToString("N")+".tmp";
+                File.WriteAllText(tmp,enabled?"on":"off");
+                if(File.Exists(overlaySettingFile))File.Replace(tmp,overlaySettingFile,null);
+                else File.Move(tmp,overlaySettingFile);
+                saved=true;
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+            finally{if(tmp!=null)try{File.Delete(tmp);}catch(Exception){}}
+            Txt("OverlaySaveError").Visibility=saved?Visibility.Collapsed:Visibility.Visible;
         }
+        Render(true);
+    }
+    void PreviewOverlay(){
+        if(previewCard==null)Get<Border>("CoachPreview").Child=previewCard=CreateCard();
+        Modal("OverlayPane","게임 위 안내 미리보기");
+        Txt("OverlayStatus").Text=showOnGame?"게임 위에 표시 켜짐":"게임 위에 표시 꺼짐";
+        Txt("OverlayStatus").Foreground=showOnGame?green:grey;
         Render(true);
     }
     void HideOverlay(){
@@ -117,7 +145,7 @@ namespace LaneCoach {
             Visibility=Visibility.Collapsed,Child=new Viewbox{Stretch=Stretch.Uniform,Child=buildStripText}};
         overlayStage.Children.Add(buildStrip);
         overlay=new Window{
-            Title="데드락 코치 · 중수용",WindowStartupLocation=WindowStartupLocation.Manual,
+            Title="데드락 코치 · 게임 위 안내",WindowStartupLocation=WindowStartupLocation.Manual,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
             Background=Brushes.Transparent,AllowsTransparency=true,
             ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,
@@ -251,7 +279,7 @@ namespace LaneCoach {
         }
     }
     bool OverlayEnabled {
-        get{return single&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
+        get{return showOnGame&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
     }
     void UpdateOverlay(bool active,D.Rectangle client){
         bool regular=OverlayEnabled,notice=ShowBuildNotice;

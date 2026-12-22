@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Linq;
@@ -69,9 +70,56 @@ namespace LaneCoach{
      RenderShot((FrameworkElement)overlay.Content,stage.Width,stage.Height,s);
      stage.Children.Remove(mapImage);
    }
+   void CheckUnifiedView(){
+     var folder=Path.Combine(Path.GetTempPath(),"CoachOverlay-"+Guid.NewGuid().ToString("N"));
+     string path=Path.Combine(folder,"overlay.txt");
+     bool initial=showOnGame;
+     var toggle=Get<ToggleButton>("OverlaySwitch");
+     try{
+       Assert(ReadOverlaySetting(path,1)&&!ReadOverlaySetting(path,2),"first-run defaults");
+       overlaySettingFile=path;
+       SetOverlay(false);
+       clock.Set(289,false,Now);Render(true);
+       var zoom=Get<Viewbox>("MapZoom");
+       var title=Txt("MapTitle").Text;
+       var pos=new Point(win.Left,win.Top);
+       var size=new Size(win.Width,win.Height);
+       var pins=mapTargets.ToArray();
+       var oldLane=lane;
+       Shot("dashboard-off");
+       Assert(!OverlayEnabled&&toggle.IsChecked==false&&zoom.Width==668,"overlay off retains large map");
+       toggle.IsChecked=true;
+       toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+       Shot("dashboard-on");
+       Assert(OverlayEnabled&&ReadOverlaySetting(path,2),"toggle on persists across screens");
+       Assert(zoom.Width==668&&zoom.Height==668&&zoom.Margin.Top==45&&Txt("MapTitle").Text==title&&
+           clock.Time(Now)==289&&oldLane==lane&&mapTargets.SequenceEqual(pins),"fixed map and match state");
+       Assert(pos.Equals(new Point(win.Left,win.Top))&&size==new Size(win.Width,win.Height),"no window move");
+       bool handled=false;
+       Handle(IntPtr.Zero,0x0312,new IntPtr(83),IntPtr.Zero,ref handled);
+       Assert(handled&&!OverlayEnabled&&toggle.IsChecked==false&&!ReadOverlaySetting(path,1),"F10 off persists");
+       Btn("PreviewOverlay").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+       Shot("overlay-preview");
+       Assert(Blocking&&Get<StackPanel>("OverlayPane").Visibility==Visibility.Visible&&
+           ((TextBlock)previewCard.FindName("Time")).Text=="04:49"&&!showOnGame,"preview without enabling");
+       ClosePanel();
+       mini=true;
+       Handle(IntPtr.Zero,0x0312,new IntPtr(83),IntPtr.Zero,ref handled);
+       Assert(mini&&showOnGame&&!OverlayEnabled&&ReadOverlaySetting(path,2),"mini window remains open");
+       mini=false;
+       File.WriteAllText(path,"broken");
+       Assert(ReadOverlaySetting(path,1)&&!ReadOverlaySetting(path,2),"bad preference fallback");
+       Console.WriteLine("Fixed dashboard, preview, overlay toggle, Ctrl+F10 and saved preference passed");
+     }finally{
+       overlaySettingFile=null;
+       if(File.Exists(path))File.Delete(path);
+       if(Directory.Exists(folder))Directory.Delete(folder);
+       mini=false;SetOverlay(initial);Reset();
+     }
+   }
    void CheckOverlay(){
      CreateOverlay();
-     ChooseMode(true);
+     SetOverlay(true);
      Assert(!OverlayEnabled,"no recommendations before lock");
      var client=new System.Drawing.Rectangle(0,0,1920,1080);
      var pos=new OverlayLayout(client,initialMap);
@@ -120,11 +168,11 @@ namespace LaneCoach{
      Assert(!((TextBlock)liveCard.FindName("Action")).Text.Contains("상점")&&mapTargets[0]==Crossings[1],"purchase cleared");
      manualCash=false;
      mini=true;Assert(!OverlayEnabled,"no mini overlap");mini=false;
-     ChooseMode(false);Assert(!OverlayEnabled,"dual disables overlay");
+     SetOverlay(false);Assert(!OverlayEnabled,"toggle hides game overlay");
      clock.Reset();clock.Observe(50,Now-8,true);clock.Observe(51,Now-7,true);
-     ChooseMode(true);Assert(clock.Synced&&!OverlayEnabled,"lost auto clock hides overlay");
-     Reset();tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
-     Console.WriteLine("Single / dual layout, targets, timer, wallet and warnings passed");
+     SetOverlay(true);Assert(clock.Synced&&!OverlayEnabled,"lost auto clock hides overlay");
+     Reset();tracking=true;SetOverlay(System.Windows.Forms.Screen.AllScreens.Length==1);
+     Console.WriteLine("Unified dashboard and overlay, targets, timer, wallet and warnings passed");
    }
    // Optional public screenshot fixtures (not distributed). Compare the
    // same crop before and after drawing just the slot layer.
@@ -159,7 +207,7 @@ namespace LaneCoach{
      }
    }
    void CheckSlots(){
-     ChooseMode(true);
+     SetOverlay(true);
      var layer=Get<Canvas>("SlotSites");
      Action<string> click=id=>Btn(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
      Action<int> at=t=>{clock.Set(t,false,Now);Render(true);PaintOverlay(t,true);};
@@ -201,15 +249,15 @@ namespace LaneCoach{
      Assert(layer.Visibility==Visibility.Collapsed&&overlaySlots.Visibility==Visibility.Collapsed,"warning hides slots");
      movement.AlertUntil=-100;at(1210);
      Assert(layer.Visibility==Visibility.Visible&&overlaySlots.Visibility==Visibility.Visible,"slots return after warning and stay late");
-     Reset();ChooseMode(false);lane=0;clock.Set(480,true,Now);Render(true);
+     Reset();SetOverlay(false);lane=0;clock.Set(480,true,Now);Render(true);
      Assert(layer.Visibility==Visibility.Visible&&!OverlayEnabled,"dashboard only");
-     Shot("slots-dashboard");ChooseMode(true);Render(true);PaintOverlay(480,true);OverlayShot("slots-overlay",diagram);
+     Shot("slots-dashboard");SetOverlay(true);Render(true);PaintOverlay(480,true);OverlayShot("slots-overlay",diagram);
      tracking=true;lane=1;Reset();at(480);
      CheckSlotFrame(1080,false);CheckSlotFrame(1440,true);
      if(flipped)click("Flip");
      click("Track");
      PositionOverlay(new OverlayLayout(new System.Drawing.Rectangle(0,0,1920,1080),initialMap),1);
-     Reset();ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
+     Reset();SetOverlay(System.Windows.Forms.Screen.AllScreens.Length==1);
      Assert(layer.Visibility==Visibility.Collapsed,"reset preview");
      Console.WriteLine("Slot sites: time, size, directions, warnings, pins and modes passed");
    }
@@ -231,7 +279,7 @@ namespace LaneCoach{
      int old=shopEpoch;
      AcceptShop(target,old,Now);AcceptShop(target,old,Now);
      Assert(goalCost==2400&&GoalName==target.Item.Name,"advance queue");
-     clock.Set(702,true,Now);ChooseMode(true);Consider(1910,Now);Consider(1910,Now);Render(true);
+     clock.Set(702,true,Now);SetOverlay(true);Consider(1910,Now);Consider(1910,Now);Render(true);
      Assert(Txt("Buy").Text.Contains("490"),"balance vs upgrade price");
      Assert(RiftReader.Opening("불안정한 균열이 열립니다...")&&RiftReader.Opening("An unstable rift is opening...")&&
          !RiftReader.Opening("균열 점령 완료"),"opening notices");
@@ -248,7 +296,7 @@ namespace LaneCoach{
      Assert(goalCost==1600,"late queue result ignored");
      Modal("ShopPane","구매 목표");ShopLabels();PaintPlan();Get<TextBox>("ShopQuery").Text="탱크버스터";Choices();
      Assert(Get<StackPanel>("Choices").Children.Count==1,"search item");Shot("shop-search");ClosePanel();
-     Get<TextBox>("ShopQuery").Text="";ChooseMode(false);ChooseShop(ShopMode.Manual);savedAuto=null;
+     Get<TextBox>("ShopQuery").Text="";SetOverlay(false);ChooseShop(ShopMode.Manual);savedAuto=null;
      Reset();Assert(rift.Open<0,"clear rift on reset");
      Console.WriteLine("Rift, auto-buy queue, component pricing and manual override passed");
    }
@@ -281,6 +329,7 @@ namespace LaneCoach{
         CheckBuildGuide();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
+        CheckUnifiedView();
         CheckSlots();
         CheckWaves();
         CheckFarming();
@@ -407,9 +456,9 @@ namespace LaneCoach{
         int flags=WindowFlags(new System.Windows.Interop.WindowInteropHelper(sample.overlay).Handle,ExStyle);
         Assert((flags&TransparentToolWindow)==TransparentToolWindow&&(flags&0x80000)!=0,"nonactivating layered tool window");
         sample.HideOverlay();Assert(!sample.overlay.IsVisible,"hidden");
-        sample.ChangeMode(true);Assert(sample.single,"single enabled");
-        sample.ChangeMode(false);Assert(!sample.single,"dual restored");
-        Console.WriteLine("Native overlay flags 0x{0:X} Ctrl+F10 {1}",flags,sample.hotMode);
+        sample.ChangeOverlay(true);Assert(sample.showOnGame,"overlay enabled");
+        sample.ChangeOverlay(false);Assert(!sample.showOnGame,"overlay disabled");
+        Console.WriteLine("Native overlay flags 0x{0:X} Ctrl+F10 {1}",flags,sample.hotOverlay);
         Console.WriteLine("Bounds {0} {1} {2} {3} shortCuts {4} {5}",sample.win.Left,sample.win.Top,sample.win.Width,sample.win.Height,sample.hotMini,sample.hotPlay);
         sample.win.Close();
         }

@@ -63,8 +63,8 @@ namespace LaneCoach {
         showingRisk=true;Assert(!ShowBuildNotice,"danger takes priority");showingRisk=false;
         entered.Health=35;Assert(!ShowBuildNotice,"recover first");entered.Health=-1;
         hotBuild=false;
-        ChooseMode(false);Render(true);Shot("hero-dashboard");
-        Assert(!ShowBuildNotice&&CurrentHero.Id==15,"dual dashboard only");
+        SetOverlay(false);Render(true);Shot("hero-dashboard");
+        Assert(!ShowBuildNotice&&CurrentHero.Id==15,"dashboard only");
         OpenBuilds();Shot("hero-auto");
         Assert(Txt("BuildName").Text.Contains("비밥")&&Txt("BuildName").Text.Contains("자동 인식"),"select detected hero");
         AcceptHero(2,Now-.55);AcceptHero(2,Now);
@@ -73,7 +73,7 @@ namespace LaneCoach {
         AcceptHero(15,Now-.55);AcceptHero(15,Now);
         Assert(Txt("BuildName").Text.Contains("헤이즈"),"manual search can override selection");
         SwitchPreference(15);Assert(!autoHero&&CurrentHero==null,"opt out clears hero");
-        SwitchPreference(15);ClosePanel();ChooseMode(true);
+        SwitchPreference(15);ClosePanel();SetOverlay(true);
         AcceptHero(13,Now-.5);AcceptHero(13,Now);
         heroNoticeUntil=0;Assert(!ShowBuildNotice&&CurrentHero.Id==13,"short notice, persistent badge");
         ResetHud();PositionOverlay(pos,1);

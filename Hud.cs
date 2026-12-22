@@ -143,7 +143,7 @@ namespace LaneCoach {
            Txt("MapState").Text=state;
            Txt("MapState").Foreground=live?green:grey;
         }
-        Txt("MapTitle").Text=single?"중수용 미리보기":live?"확대 미니맵":"이동 가이드";
+        Txt("MapTitle").Text=live?"확대 미니맵":"이동 가이드";
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");
@@ -161,7 +161,7 @@ namespace LaneCoach {
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);
         DisplayVitals(s);DisplayTools(s);DisplayGuide(s);
-        if(single&&!mini&&currentGoal>=0&&(overlay==null||!overlay.IsVisible))
+        if(previewCard!=null&&currentGoal>=0&&Blocking&&Get<StackPanel>("OverlayPane").Visibility==Visibility.Visible)
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }
     void EditCost(int d){

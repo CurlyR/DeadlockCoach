@@ -11,7 +11,7 @@ namespace LaneCoach {
     void CheckNewFeatures(){
         CheckVitalsReader();CheckLoot();CheckMapGuard();CheckPlan();
         CheckTimers();CheckReadings();CheckProfiles();CheckHudExamples();
-        Reset();ChooseMode(false);ChooseShop(ShopMode.Manual);
+        Reset();SetOverlay(false);ChooseShop(ShopMode.Manual);
         Console.WriteLine("HUD stability, timers, warning priority and local profile round trips passed");
     }
     void CheckHudExamples(){
@@ -58,7 +58,7 @@ namespace LaneCoach {
            vitals.Reading.Allies==46000&&!vitals.Fresh(6),"stable and fresh");
         vitals.Observe(new VitalsSample{Health=40,Allies=83000,Enemies=50000,Unsecured=0},4);
         Assert(vitals.Reading.Health<0&&vitals.Reading.Unsecured<0&&vitals.Reading.Allies<0,"ignore inconsistent values");
-        Reset();ChooseMode(true);
+        Reset();SetOverlay(true);
         clock.Set(925,false,Now);manualPrice=2400;ChooseShop(ShopMode.Manual);
         manualCash=true;balance=2600;Render(true);OpenTools();
         Get<TextBox>("EnterHealth").Text="30";Get<TextBox>("EnterRisk").Text="600";

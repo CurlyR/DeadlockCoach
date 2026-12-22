@@ -123,7 +123,7 @@ namespace LaneCoach {
         if(key==5){CycleLoot();Feedback(LootModeText);}
         else if(key==1){
             PeekSnack();
-            Feedback(hidePins?"표시 켜기를 먼저 선택하세요":!MapAligned?"간식 · 지도 확인 필요":LootTip==""?"간식 · 근처 위치 확인 중":LootTip);
+            Feedback(hidePins?"표식 보이기를 먼저 선택하세요":!MapAligned?"간식 · 지도 확인 필요":LootTip==""?"간식 · 근처 위치 확인 중":LootTip);
         }else RecordNow(key,true);
     }
     void Feedback(string label){

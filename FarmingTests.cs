@@ -34,7 +34,7 @@ namespace LaneCoach {
         for(int i=0;i<4;i++)data.Step(new D.PointF(.5f,.87f),4,2,8+i*.25);
         Assert(data.Alert(8.75)<0,"do not send players out from base");
 
-        Reset();ChooseMode(true);
+        Reset();SetOverlay(true);
         Action<int> at=s=>{clock.Set(s,false,Now);Render(true);PaintOverlay(s,true);};
         tracking=false;lane=1;
         at(119);
@@ -110,7 +110,7 @@ namespace LaneCoach {
         Btn("ReturnToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert(returning<0&&!returnOn&&Get<Border>("Warning").Visibility==Visibility.Collapsed,"turn off return notices");
         Btn("ReturnToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Reset();lane=1;tracking=true;ChooseMode(System.Windows.Forms.Screen.AllScreens.Length==1);
+        Reset();lane=1;tracking=true;SetOverlay(System.Windows.Forms.Screen.AllScreens.Length==1);
         Console.WriteLine("Lane return, alert priority, camp timers and cancellation passed");
     }
  }

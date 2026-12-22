@@ -121,7 +121,7 @@ namespace LaneCoach {
           Btn("Lane"+i).Foreground=i==lane?green:grey;
         }
         var cv=Get<Canvas>("Markers");cv.Children.Clear();
-        Btn("Pins").Content=hidePins?"표시 켜기":"표시 끄기";
+        Btn("Pins").Content=hidePins?"표식 보이기":"표식 숨기기";
         Btn("Slots").IsEnabled=!hidePins;
         Txt("Destination").Text=manualPin.HasValue?"내 핀 · 우클릭으로 해제":label;
         mapTargets=QuietMap||hidePins||MapSuspended?new Point[0]:manualPin.HasValue?new[]{manualPin.Value}:targets;

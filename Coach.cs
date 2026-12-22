@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -118,7 +118,7 @@ namespace LaneCoach {
         }else{
             state=clock.Game?"시계 확인 중":"게임 연결 대기 중";
             hint=clock.Game?"경기 시계가 움직이면 연결돼요. 안 되면 수동으로 맞추세요.":
-                single?"데드락에서 시계가 연결되면 미니맵 위에 두 줄로 안내해요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
+                showOnGame?"데드락에서 시계가 연결되면 미니맵 위에 두 줄로 안내해요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
         }
         if(Txt("Status").Text!=state||force){
             Txt("Status").Text=Txt("SmStatus").Text=state;
@@ -241,7 +241,7 @@ namespace LaneCoach {
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
         Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","FirstPane"})
+        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","FirstPane","OverlayPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
     }
@@ -323,7 +323,7 @@ namespace LaneCoach {
         if(msg==0x0312){
             if(wp.ToInt32()==81)Toggle();
             if(wp.ToInt32()==82)Mini();
-            if(wp.ToInt32()==83&&!Blocking)ChangeMode(!single);
+            if(wp.ToInt32()==83&&!Blocking)ChangeOverlay(!showOnGame);
             if(wp.ToInt32()==84&&!Blocking)MarkRift(true);
             if(wp.ToInt32()==85&&hotSlot&&!Blocking)MarkNearbySlot();
             if(wp.ToInt32()==86&&hotBuild&&!Blocking)CopyCurrentBuild();
@@ -339,8 +339,7 @@ namespace LaneCoach {
         InitHud();
         InitShop();InitPlan();InitShopIntel();InitTools();InitGuide();InitBuilds();
         Bind("Rift",MarkRift);
-        Bind("Solo",()=>ChangeMode(true));Bind("Dual",()=>ChangeMode(false));
-        ChooseMode(Forms.Screen.AllScreens.Length==1);
+        InitOverlaySetting();
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
         Get<Grid>("Small").MouseLeftButtonDown+=Drag;
         Bind("MiniBtn",Mini);Bind("Back",Mini);Bind("SmPlay",Toggle);
@@ -368,13 +367,12 @@ namespace LaneCoach {
             HwndSource.FromHwnd(hwnd).AddHook(Handle);
             hotPlay=GameClock.RegisterHotKey(hwnd,81,0x4002,0x77);
             hotMini=GameClock.RegisterHotKey(hwnd,82,0x4002,0x78);
-            hotMode=GameClock.RegisterHotKey(hwnd,83,0x4002,0x79);
+            hotOverlay=GameClock.RegisterHotKey(hwnd,83,0x4002,0x79);
             hotRift=GameClock.RegisterHotKey(hwnd,84,0x4002,0x76);
             if(!hotRift)Txt("KeyNotice").Text+="Ctrl+F7 사용 중 · 균열 버튼을 사용하세요. ";
-            if(!hotMode){
-                Btn("Solo").ToolTip="게임 미니맵 위에 두 줄로 안내";
-                Btn("Dual").ToolTip="큰 창에서 지도와 상세 안내 보기";
-                Txt("KeyNotice").Text+="Ctrl+F10 사용 중 · 상단 중수용·초보용 버튼을 사용하세요. ";
+            if(!hotOverlay){
+                Get<FrameworkElement>("OverlaySwitch").ToolTip="게임 미니맵 위에 안내 켜기 또는 끄기";
+                Txt("KeyNotice").Text+="Ctrl+F10 사용 중 · 상단 ‘게임 위에 표시’를 사용하세요. ";
             }
             if(!hotPlay){Txt("PlayKey").Visibility=Visibility.Collapsed;Txt("KeyNotice").Text+="Ctrl+F8 사용 중 · 수동 시작 버튼을 사용하세요. ";}
             if(!hotMini){Btn("MiniBtn").ToolTip="미니 창으로 전환";Txt("KeyNotice").Text+="Ctrl+F9 사용 중 · 미니 창 버튼을 사용하세요.";}
@@ -384,7 +382,7 @@ namespace LaneCoach {
             if(tick!=null)tick.Stop();
             if(hotPlay)GameClock.UnregisterHotKey(hwnd,81);
             if(hotMini)GameClock.UnregisterHotKey(hwnd,82);
-            if(hotMode)GameClock.UnregisterHotKey(hwnd,83);
+            if(hotOverlay)GameClock.UnregisterHotKey(hwnd,83);
             if(hotRift)GameClock.UnregisterHotKey(hwnd,84);
             SlotHotkey(false);EventKeys(false);BuildHotkey(false);
             if(overlay!=null)overlay.Close();

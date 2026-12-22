@@ -66,14 +66,34 @@
      <Button x:Name="Guide" Content="자동 안내" Background="#28483D" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="자동 인식 설정과 팀 공유 문구"/>
      <Button x:Name="Tools" Content="경기 도구" Background="#203338" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="보스·소생·집라인 기록과 체력·영혼 입력"/>
      <Button x:Name="LootFilter" Width="135" Margin="0,0,12,0" ToolTip="주변 표시 전환 · Ctrl+F5  /  회복 간식 5초 · Ctrl+F1" Background="#203338"/>
-     <Border Background="#101A1D" BorderBrush="#344548" BorderThickness="1" CornerRadius="10" Padding="3" Margin="0,0,14,0">
+     <Border Background="#101A1D" BorderBrush="#344548" BorderThickness="1" CornerRadius="10" Padding="3" Margin="0,0,8,0">
       <StackPanel Orientation="Horizontal">
-       <Button x:Name="Solo" Padding="13,7" ToolTip="게임 미니맵 위에 지금 할 일과 다음 목표 표시 · Ctrl + F10">
-        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7F4;" Margin="0,4,8,0"/><TextBlock Text="중수용"/></StackPanel>
-       </Button>
-       <Button x:Name="Dual" Padding="13,7" ToolTip="보조 화면에서 큰 지도와 상세 안내 보기 · Ctrl + F10">
-        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7F4;" Margin="0,4,0,0"/><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7F4;" Margin="2,4,8,0"/><TextBlock Text="초보용"/></StackPanel>
-       </Button>
+       <ToggleButton x:Name="OverlaySwitch" Cursor="Hand" AutomationProperties.Name="게임 위에 표시" Height="38" ToolTip="게임 미니맵 위에 안내 켜기 또는 끄기 · Ctrl + F10">
+        <ToggleButton.Template>
+         <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="SwitchBase" CornerRadius="7" Background="Transparent" Padding="11,0">
+           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="SwitchLabel" Text="게임 위에 표시" Foreground="#C8D8D5" FontSize="15" FontWeight="SemiBold"/>
+            <Border x:Name="Track" Width="37" Height="20" Margin="10,0,0,0" CornerRadius="10" Background="#475A60">
+             <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#E8EFEA" Margin="3,0" HorizontalAlignment="Left"/>
+            </Border>
+           </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="SwitchBase" Property="Background" Value="#203B36"/>
+            <Setter TargetName="SwitchLabel" Property="Foreground" Value="#9DEACB"/>
+            <Setter TargetName="Track" Property="Background" Value="#87E4BF"/>
+            <Setter TargetName="Thumb" Property="Fill" Value="#14372E"/>
+            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+           </Trigger>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SwitchBase" Property="Background" Value="#2B4444"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </ToggleButton.Template>
+       </ToggleButton>
+       <Border Width="1" Height="18" VerticalAlignment="Center" Background="#3D5051" Margin="4,0,0,0"/>
+       <Button x:Name="PreviewOverlay" Content="미리보기" Padding="9,6" FontSize="14" Foreground="#C0D0CF" ToolTip="화면 설정을 바꾸지 않고 게임 위 안내 확인"/>
       </StackPanel>
      </Border>
      <Button x:Name="MoveBtn" ToolTip="다른 모니터로 코치 창 이동"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7F4;" Margin="0,4,9,0"/><TextBlock Text="화면 이동"/></StackPanel></Button>
@@ -163,7 +183,6 @@
       <Viewbox Margin="219,0,186,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
        <TextBlock x:Name="SlotStatus" Foreground="#DEBAFF" FontWeight="SemiBold" FontSize="15"/>
       </Viewbox>
-      <Border x:Name="CoachPreview" Width="490" Height="82.5" VerticalAlignment="Top" Visibility="Collapsed" Margin="0,50,0,0"/>
       <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제">
        <Image x:Name="Radar" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
        <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
@@ -185,7 +204,7 @@
           <TextBlock x:Name="SlotMode" Text="슬롯머신 자동"/>
          </StackPanel>
         </Button>
-        <Button x:Name="Pins" Padding="7,5" Margin="10,0,0,0" FontSize="14" Foreground="{StaticResource Mist}" Content="표시 끄기"/>
+      <Button x:Name="Pins" Padding="7,5" Margin="10,0,0,0" FontSize="14" Foreground="{StaticResource Mist}" Content="표식 숨기기" ToolTip="큰 지도와 게임 미니맵의 추천 표식을 함께 숨기거나 보여요."/>
        </StackPanel>
       </StackPanel>
     </Grid>
@@ -239,6 +258,15 @@
        <Button x:Name="PrefHero" Tag="영웅 자동 인식" HorizontalAlignment="Right" Margin="0,0,53,0" Visibility="Collapsed" ToolTip="기본 HUD에서 내 스킬 아이콘을 확인해요. 경기 시작 전 후보 선택은 제외해요."/>
        <Button x:Name="Dismiss" Style="{StaticResource Icon}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="닫기 · Esc"/>
       </Grid>
+      <StackPanel x:Name="OverlayPane" Margin="0,12,0,0">
+       <TextBlock x:Name="OverlayStatus" FontWeight="SemiBold" Foreground="{StaticResource Green}"/>
+       <Border Background="#101C1F" CornerRadius="12" Padding="24" Margin="0,14,0,16">
+        <Border x:Name="CoachPreview" Width="588" Height="99"/>
+       </Border>
+       <TextBlock Style="{StaticResource Sub}" Text="미니맵 바로 위에 지금 할 일과 다음 목표를 표시해요. 영혼을 읽으면 구매 목표도 보여요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
+       <TextBlock x:Name="OverlaySaveError" Style="{StaticResource Sub}" Foreground="{StaticResource Gold}" Visibility="Collapsed" Text="표시 설정을 저장하지 못해 이번 실행에만 적용해요."/>
+      </StackPanel>
       <StackPanel x:Name="BuildPane" Margin="0,10,0,0">
        <Grid Height="46">
         <TextBox x:Name="BuildQuery" Style="{StaticResource Field}" Margin="0,0,80,0" MaxLength="48" AutomationProperties.Name="영웅 이름, 초성 또는 빌드 번호"/>
@@ -450,7 +478,7 @@
        <TextBlock Text="시간이 맞지 않을 때" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F8로 수동 시작 · 일시 정지 · 재개가 가능해요. 이미 시작했다면 ‘시간 맞추기’에서 분과 초를 넣으세요. 수동 모드에서도 미니맵과 잔액은 읽어요. ‘자동 연결’로 다시 켜거나 ‘초기화’로 새 경기를 준비하세요."/>
        <TextBlock Text="게임 중 표시" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10은 모드 전환, Ctrl+F9는 미니 창이에요. Alt+Tab으로 큰 창을 열어 좌클릭으로 핀을 찍고 우클릭으로 지워요. 라인을 비웠을 때 아군 쪽 적 병사가 연속으로 보이면 복귀를 안내해요. 영역 조절에서 끌 수 있어요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10으로 게임 위에 표시할지 선택하세요. 큰 지도와 창 위치는 그대로예요. Ctrl+F9로 미니 창을 열면 게임 위 안내는 잠시 숨겨요. Alt+Tab으로 큰 창을 열어 지도에 좌클릭으로 핀을 찍고 우클릭으로 지워요."/>
        <TextBlock Text="슬롯머신 · 07:30부터 보라색 모서리로 표시" FontWeight="Bold" Foreground="#DEBAFF" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="08:00 이후 기계와 몬스터를 모두 정리하면 그 자리에서 Ctrl+F6을 누르세요. 큰 지도에서는 표시를 Shift+클릭해도 돼요. 한 번 더 하면 취소돼요. 5분 뒤에 다시 알려드려요. 실제 생성 여부는 게임에서 확인하세요."/>
        <TextBlock Text="안내 기준" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>

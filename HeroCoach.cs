@@ -110,7 +110,7 @@ namespace LaneCoach {
         copiedUntil=copyMessageUntil=Now+4;
     }
     bool ShowBuildNotice {get{
-        return single&&!mini&&!Blocking&&!closing&&!showingRisk&&!LowHealth&&!Respawning&&!InCombat&&
+        return showOnGame&&!mini&&!Blocking&&!closing&&!showingRisk&&!LowHealth&&!Respawning&&!InCombat&&
                !expandedMap&&CurrentHero!=null&&(Now<heroNoticeUntil||Now<copyMessageUntil);
     }}
     string NoticeText(){

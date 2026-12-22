@@ -10,7 +10,7 @@ namespace LaneCoach {
     void CheckGuide(){
         CheckAutoEvents();CheckMapIntel();CheckShopIntel();
         CheckCombatSignals();CheckQuickControls();
-        Reset();ChooseMode(false);ChooseShop(ShopMode.Manual);
+        Reset();SetOverlay(false);ChooseShop(ShopMode.Manual);
         Console.WriteLine("v1.5 forecasts, combat smoothing, respawn card, sharing, display modes and settings passed");
     }
     void CheckCombatSignals(){
@@ -90,7 +90,7 @@ namespace LaneCoach {
     }
     void CheckQuickControls(){
         bool focused=foreground;
-        Reset();ChooseMode(true);
+        Reset();SetOverlay(true);
         string prefs=String.Join(" ",PreferenceValues());
         Assert(!ReadPreferences(prefs+" 1")&&!ReadPreferences("bad")&&ReadPreferences(prefs),"settings limits");
         Assert(TeamLine(500)=="","no team message before clock");
@@ -133,7 +133,7 @@ namespace LaneCoach {
             Txt("WarningDetail").Text.Contains("오른쪽"),"no stale health or risk while respawning");
         OverlayShot("respawn-card",diagram);Shot("respawn-coaching");
         foreground=false;ClearGuidance();Assert(!Respawning,"lost focus");
-        tracking=true;lane=1;autoEvents=true;ChooseMode(false);showTunnels=true;Render(true);Shot("tunnels-bridge");
+        tracking=true;lane=1;autoEvents=true;SetOverlay(false);showTunnels=true;Render(true);Shot("tunnels-bridge");
         Assert(Get<Canvas>("IntelSites").Children.Count>=19,"tunnel preview");
         showTunnels=false;foreground=true;combatWatch.Health(90,Now-.5);combatWatch.Health(80,Now);
         Render(true);PaintOverlay(889,true);
