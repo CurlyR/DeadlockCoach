@@ -99,11 +99,15 @@ namespace LaneCoach {
         return MapAligned&&ClockReady&&!showingRisk&&returning<0&&!hidePins&&!manualPin.HasValue&&
                now>=lootAt&&now-lootAt<.8&&lootFlip==flipped;
     }
+    int VisibleBridges(int seconds){
+        if(seconds<300||!LootFresh(Now)||!IntelSafe||seconds/300!=lootRound)return 0;
+        return bridgeSeen;
+    }
     string BridgeTip {
         get{
-            double now=Now;
-            if(!LootFresh(now)||LowHealth||bridgeSeen==0||clock.Time(now)/300!=lootRound)return "";
-            return (bridgeSeen==1?"왼쪽":bridgeSeen==2?"오른쪽":"양쪽")+" 다리 버프 추정";
+            int visible=VisibleBridges(clock.Time(Now));
+            if(visible==0)return "";
+            return (visible==1?"왼쪽":visible==2?"오른쪽":"양쪽")+" 다리 버프 추정";
         }
     }
 

@@ -8,7 +8,7 @@ namespace LaneCoach {
     sealed class Strip {
         readonly Bitmap image;
         readonly double scale;
-        internal Strip(Bitmap source){image=source;scale=image.Height/1080.0;}
+        internal Strip(Bitmap source,int clientHeight){image=source;scale=clientHeight/1080.0;}
         Color Pixel(int x,int y){
             return image.GetPixel(image.Width/2+(int)Math.Floor((x+.5)*scale),(int)((y+.5)*scale));
         }
@@ -81,9 +81,26 @@ namespace LaneCoach {
             return 0;
         }
     }
+    // The furthest probes are x +/-70 and y 114 at 1080p. Keep the
+    // crop even so its centre matches the full client, also at odd widths.
+    static Size ScoreSize(int height){
+        int half=(int)Math.Ceiling(100.0*height/1080);
+        return new Size(2*half,(int)Math.Ceiling(120.0*height/1080));
+    }
+    internal static Rectangle ScoreBox(int width,int height){
+        if(height<540||width<height)return Rectangle.Empty;
+        var size=ScoreSize(height);
+        return new Rectangle(width/2-size.Width/2,0,size.Width,size.Height);
+    }
+    internal static int CroppedRound(Bitmap crop,int clientHeight){
+        if(crop==null||clientHeight<540||crop.Size!=ScoreSize(clientHeight))return 0;
+        return ReadScore(new Strip(crop,clientHeight));
+    }
     internal static int Round(Bitmap image){
         if(image==null||image.Height<540||image.Width<image.Height)return 0;
-        var strip=new Strip(image);
+        return ReadScore(new Strip(image,image.Height));
+    }
+    static int ReadScore(Strip strip){
         if(!strip.Title())return 0;
         int y=strip.Crown();
         if(y==0)return 0;

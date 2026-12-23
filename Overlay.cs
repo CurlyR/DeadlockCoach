@@ -133,7 +133,6 @@ namespace LaneCoach {
         Render(true);
     }
     void HideOverlay(){
-        ForgetShot();previousTab=false;
         if(overlay!=null&&overlay.IsVisible)overlay.Hide();
     }
     static Viewbox CreateCard(){
@@ -227,7 +226,7 @@ namespace LaneCoach {
             drawnTargets=targets;drewRisk=risk;drewPin=manualPin.HasValue;lastThreat=threat;
         }
         PaintCard(liveCard,seconds,risk,show,aligned);
-        bool compact=mapSettings[8]==1;
+        bool compact=CompactMinimap;
         overlaySlots.Opacity=overlayIntel.Opacity=compact?0:1;
         overlayLoot.Opacity=compact&&!LowHealth&&Now>=peekUntil?0:1;
         PaintCamps(seconds,aligned);
@@ -244,7 +243,7 @@ namespace LaneCoach {
             (!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4);
         string now=Txt("MainTip").Text;
         if(MapSuspended&&seconds>=120)now="지도 안내 중지 · 시간표 확인";
-        if(show&&seconds>=120&&!(seconds>=270&&seconds<300))now=previousStage;
+        if(show&&seconds>=120&&!(seconds>=270&&seconds<300))now=targetHint;
         if(ShopWindow(seconds))now="목표 금액 도달 · 안전하면 상점 확인";
         if(defend)now="적 여럿 · 파트너와 라인 수비";
         if(pinned)now="직접 표시한 위치 확인";
@@ -311,16 +310,8 @@ namespace LaneCoach {
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
         double scale=src.CompositionTarget.TransformToDevice.M11;
-        if(regular&&expandedMap&&ShowTab(client,scale)){
-            if(!overlay.IsVisible)overlay.Show();
-            return;
-        }
-        if(!expandedMap){
-            if(previousTab){ForgetShot();previousTab=false;}
-            if(regular)Snapshot(client);else ForgetShot();
-        }else ForgetShot();
         PositionOverlay(RegularLayout(client),scale,notice,regular);
-        liveCard.Opacity=mapSettings[4]/100.0;
+        liveCard.Opacity=mapSettings[2]/100.0;
         if(regular)PaintOverlay(last,MapAligned&&lastClient==client);
         if(!overlay.IsVisible)overlay.Show();
     }

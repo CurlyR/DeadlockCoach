@@ -58,7 +58,7 @@ namespace LaneCoach {
             c.Get<Border>("BrawlChoicesPreview").Child!=null&&c.Get<Border>("ModalCard").ActualHeight<850,
             "Brawl layout preview");
         c.ClosePanel();
-        c.expandedMap=true;c.UpdateDraft(true,D.Rectangle.Empty,114);c.expandedMap=false;
+        c.tabHeld=true;c.UpdateDraft(true,D.Rectangle.Empty,114);c.tabHeld=false;
         c.BreakWindowReads(false);c.UpdateDraft(false,D.Rectangle.Empty,116);
         Assert(c.draftHeld&&c.liveDraft==null&&c.draftChoices.Count==3&&c.miniRecommendation=="","hold prior choices only on dashboard");
         Assert(c.ManualComparison()==null&&!c.ChoiceText(null,13,false).Contains("독성탄"),

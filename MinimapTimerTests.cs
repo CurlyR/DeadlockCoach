@@ -82,9 +82,9 @@ namespace LaneCoach {
                 p.PaintDashboardCamps(655);p.PaintCamps(655,true);
                 Assert(p.Get<Canvas>("CampSites").Children.Count==6&&p.campLayer.Children.Count==6,
                     "dashboard and overlay timers without repeated guard votes");
-                p.mapSettings[8]=1;p.PaintCamps(655,true);
+                p.mapSettings[CompactOption]=1;p.PaintCamps(655,true);
                 Assert(p.campLayer.Children.Count==2,"one concise timer");
-                p.mapSettings[8]=0;
+                p.mapSettings[CompactOption]=0;
                 p.ClearIntel();p.UpdateSlotTimers(655);p.UpdateCampTimers(655);
                 Assert(p.campDue[0]>0&&p.EstimatedSlot(0),"focus change retains confirmed cooldowns");
                 read(4,1,1);
@@ -100,12 +100,12 @@ namespace LaneCoach {
                 Assert(map.Children[0].Opacity==0&&p.campDue.All(x=>x==0),"empty remains hidden past ETA");
                 read(3,1,1);p.PaintSlots(map,661,true);
                 Assert(map.Children[0].Opacity==1,"respawn restores corners");
-                p.autoSlots=false;p.mapSettings[7]=0;read(4,-1,-1);
+                p.autoSlots=false;p.mapSettings[CampOption]=0;read(4,-1,-1);
                 Assert(p.campDue.All(x=>x==0)&&p.slotDue.All(x=>x==0)&&p.slotWatch[0].Empty,
                     "automatic timers disabled independently from visibility");
                 p.ResetSlots();p.ResetMapLayoutMatch();
                 Assert(!p.slotWatch[0].Empty&&!p.campWatch[0].Empty,"new match clears hidden sites");
-                p.mapSettings[7]=1;p.mapSettings[8]=0;
+                p.mapSettings[CampOption]=1;p.mapSettings[CompactOption]=0;
                 for(int i=0;i<jungle.Length;i++){
                     p.SetCamp(i,680,false);p.PaintCamps(660,true);
                     Assert(p.campLayer.Children.Count==2,"room for timer "+i+" flip="+reverse);
@@ -114,7 +114,7 @@ namespace LaneCoach {
                 if(!reverse){
                     p.Reset();p.clock.Set(659,false,p.Now);
                     p.SetCamp(2,677,true);p.SetCamp(12,738,true);p.SetCamp(30,902,true);
-                    p.slotDue[0]=p.predictedSlot[0]=854;p.mapSettings[7]=1;
+                    p.slotDue[0]=p.predictedSlot[0]=854;p.mapSettings[CampOption]=1;
                     p.Render(true);p.Shot("minimap-timers");
                 }
             }finally{p.overlay.Close();p.win.Close();}

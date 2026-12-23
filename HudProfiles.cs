@@ -53,9 +53,9 @@ namespace LaneCoach {
  }
  partial class Coach {
     int profileVersion,editExtra,profileIndex,previewHeight;
-    bool mapPaused,expandedMap,badLayout;
+    bool mapPaused,tabHeld,badLayout;
     int guardVotes;
-    bool MapSuspended{get{return mapPaused||expandedMap||badLayout;}}
+    bool MapSuspended{get{return mapPaused||tabHeld||badLayout;}}
     bool MapAligned{get{return MapLive&&!MapSuspended;}}
     BitmapSource clockPreview,queuePreview;
     double nextPreview;
@@ -72,7 +72,7 @@ namespace LaneCoach {
     static extern short GetAsyncKeyState(int virtualKey);
     void CheckMapMode(bool active){
         bool tab=active&&GetAsyncKeyState(0x09)<0;
-        if(tab!=expandedMap){expandedMap=tab;ForgetMap();}
+        if(tab!=tabHeld){tabHeld=tab;ForgetMap();}
     }
     void PauseMap(bool pause){
         mapPaused=pause;badLayout=false;guardVotes=0;ForgetMap();

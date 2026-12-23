@@ -145,7 +145,7 @@ namespace LaneCoach{
      Assert(((TextBlock)liveCard.FindName("Time")).Text=="04:49"&&((TextBlock)liveCard.FindName("Left")).Text=="11초 후","timer + next");
      Assert(((TextBlock)liveCard.FindName("Cash")).Text.Contains("685"),"wallet in card");
      tracking=false;lane=1;Render(true);PaintOverlay(289,true);
-     Assert(layer.Children.Count==6,"both bridge markers");
+     Assert(layer.Children.Count==0,"the bridge countdown must not draw unconfirmed pins");
      OverlayShot("single",diagram);Shot("one-monitor");
      PaintOverlay(289,false);Assert(layer.Children.Count==0,"stale map hidden");
      manualPin=new Point(190,218);currentDest="";Render(true);PaintOverlay(289,true);
@@ -159,7 +159,8 @@ namespace LaneCoach{
      Assert(layer.Children.Count==2&&((TextBlock)liveCard.FindName("Action")).Text.Contains("후퇴"),"warning replaces targets");
      OverlayShot("single-risk",diagram);
      movement.AlertUntil=-100;Render(true);PaintOverlay(289,true);
-     Assert(layer.Children.Count==6,"warning cleared");
+     Assert(!showingRisk&&layer.Children.Count==0&&!((TextBlock)liveCard.FindName("Action")).Text.Contains("후퇴"),
+         "clearing danger does not restore missing bridge icons");
      clock.Set(300,true,Now);Render(true);PaintOverlay(300,true);
      Assert(((TextBlock)liveCard.FindName("Left")).Text=="01:00 후","new goal");
      clock.Set(48,true,Now);manualCash=true;balance=844;Render(true);PaintOverlay(48,true);
@@ -329,7 +330,7 @@ namespace LaneCoach{
         CheckBuildGuide();CheckHeroGuide();
         CheckStats();CheckBrokerTiming();
         CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
-        CheckDraftRewards();CheckDraftEnhanced();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();
+        CheckDraftRewards();CheckDraftEnhanced();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();
         CheckModeRead();CheckMatchModes();CheckBrawlCoach();CheckBrawlHud();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();

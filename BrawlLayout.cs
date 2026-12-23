@@ -60,7 +60,7 @@ namespace LaneCoach {
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14,5,14,5),Child=body};
     }
     bool BrawlStripAllowed{
-        get{return DraftActive&&!expandedMap&&matchMode.Cue!=ModeCue.Queue&&
+        get{return DraftActive&&!tabHeld&&matchMode.Cue!=ModeCue.Queue&&
             matchMode.Cue!=ModeCue.Menu&&matchMode.Cue!=ModeCue.End;}
     }
     void DisplayBrawlStrip(D.Rectangle client,double now){

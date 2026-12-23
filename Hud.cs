@@ -101,12 +101,12 @@ namespace LaneCoach {
     Point? manualPin;
     ImageSource diagram;
     void UpdateHud(double now){
-        if(!hudOn||expandedMap)return;
+        if(!hudOn||tabHeld)return;
         bool preview=now>=nextPreview;if(preview)nextPreview=now+1.5;
         frameBusy=true;
         nextFrame=now+((clock.Manual||clock.Game)?.23:.90);
         var version=framesVersion;Region radar=map;bool readWaves=returnOn;Region? other=OtherLayout(now);
-        bool? campSide=mapSettings[7]==1&&ClockMoving&&clock.Time(now)>=120?(bool?)flipped:null;
+        bool? campSide=CampTimersEnabled&&ClockMoving&&clock.Time(now)>=120?(bool?)flipped:null;
         ThreadPool.QueueUserWorkItem(delegate{
             var data=GameClock.Frame(radar,readWaves,preview,other,campSide);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
@@ -150,7 +150,7 @@ namespace LaneCoach {
            Txt("MapState").Text=state;
            Txt("MapState").Foreground=live?green:grey;
         }
-        Txt("MapTitle").Text=live?"확대 미니맵":"이동 가이드";
+        Txt("MapTitle").Text=live?"미니맵":"이동 가이드";
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");
@@ -165,6 +165,7 @@ namespace LaneCoach {
         }
         ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);UpdateCampTimers(s);
         PaintIntel(Get<Canvas>("IntelSites"),s,MapAligned);
+        PaintDashboardRoute(s);
         PaintDashboardCamps(s);
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);

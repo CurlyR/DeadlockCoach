@@ -191,6 +191,7 @@
       </Viewbox>
       <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제 · Ctrl+Shift+클릭으로 정글 기록 또는 취소">
        <Image x:Name="Radar" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
+       <Canvas x:Name="RouteSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="LootSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="CampSites" ClipToBounds="True" IsHitTestVisible="False"/>

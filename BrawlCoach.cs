@@ -60,7 +60,7 @@ namespace LaneCoach {
         if(at-roundAt<.24)return;
         roundVote=0;
         bool changed=observedRound>0;
-        observedRound=value;
+        observedRound=value;nextDraftSweep=0;
         if(value>manualRound)manualRound=0;
         if(changed){
             // A slow OCR job from the previous round cannot revive its picks.

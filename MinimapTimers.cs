@@ -81,7 +81,7 @@ namespace LaneCoach {
             predictedSlot[i]=slotDue[i]=cleared+SlotCooldown;
             if(IntelSafe&&nearSlot==i)SlotFeedback(slotSites[i].Name+" · "+Stamp(slotDue[i])+" 재생성 추정");
         }
-        bool valid=mapSettings[7]==1&&frame.Camps!=null&&frame.Camps.Length==jungle.Length&&frame.CampsFlipped==flipped;
+        bool valid=CampTimersEnabled&&frame.Camps!=null&&frame.Camps.Length==jungle.Length&&frame.CampsFlipped==flipped;
         for(int i=0;i<jungle.Length;i++){
             var site=jungle[i];var watch=campWatch[i];
             if(!valid||s<site.Start){watch.Interrupt();continue;}

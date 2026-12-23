@@ -47,10 +47,11 @@ namespace LaneCoach {
         return parts.Any(p=>DraftAnchor.IsMatch(p.Text)||BrokerAnchor.IsMatch(p.Text)||
             p.Y>.62&&Math.Abs(p.X-.5)<step*.42&&WheelButton.IsMatch(p.Text));
     }
-    internal static DraftRead CoveredWheel(Label[] parts,Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers){
+    internal static DraftRead CoveredWheel(Label[] parts,Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers,FrameIcons frame=null){
         if(brokers==null||crop==null||parts.Length>130||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
         double step=426.0*crop.Height/(734*crop.Width);
         if(step<.17||step>.41)return null;
+        if(frame==null)frame=new FrameIcons(crop,names);
         bool prompt=WheelPrompt(parts,step);
         var titles=parts.Where(p=>p.H>=.015&&p.H<.091).Select(p=>Match(p,names)).Where(p=>p!=null).ToArray();
         for(int hidden=0;hidden<3;hidden++){
@@ -68,7 +69,7 @@ namespace LaneCoach {
                     if(matches.Length>1)break;
                     uint title=matches.Length==1?matches[0].Id:0;
                     if(title!=0&&brokers.Contains(title)!=broker)break;
-                    uint icon=QuickBuy.DraftIcon(crop,i,names,broker,shifted);
+                    uint icon=frame.Get(i,broker,shifted);
                     if(icon!=0){
                         if(title!=0&&title!=icon)break;
                         icons++;
@@ -79,7 +80,7 @@ namespace LaneCoach {
                 if(ids.Distinct().Count()!=3||!prompt&&icons!=2)continue;
                 // If the third icon is also readable, defer to the complete
                 // parser. In particular, don't mask a conflicting new offer.
-                if(QuickBuy.DraftIcon(crop,hidden,names,broker,shifted)!=0)continue;
+                if(frame.Get(hidden,broker,shifted)!=0)continue;
                 return WithRollCount(new DraftRead{Covered=hidden,Arc=true,Broker=broker,Ids=ids,Enhanced=new bool[3]},parts);
             }
         }

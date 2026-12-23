@@ -16,16 +16,20 @@ namespace LaneCoach {
         try{
             player.mapSettingsPath=temp;
             Assert(!player.ReadMapSettings("80 0 90 0 110 1 1 1 1")&&!player.ReadMapSettings("100 0 0"),"invalid layout rejected");
+            Assert(player.ReadMapSettings("120 0 90 2 80 0 1 0 1")&&
+                String.Join(" ",player.mapSettings)=="120 0 80 1 0 1"&&!player.CampTimersEnabled&&
+                player.CompactMinimap,"legacy layout preserves remaining preferences");
             player.CycleLayout(1);
-            Assert(player.ReadMapSettings(File.ReadAllText(temp))&&player.mapSettings[1]==1,"layout round trip");
+            Assert(File.ReadAllText(temp)=="120 1 80 1 0 1"&&player.ReadMapSettings(File.ReadAllText(temp))&&
+                player.mapSettings[1]==1&&player.layoutButtons.Length==6,"layout round trip");
             foreach(int height in new[]{720,1080,1440,2160}){
                 var area=new D.Rectangle(-2200,38,height*16/9,height);
                 for(int k=0;k<3;k++){
-                    player.mapSettings[1]=player.mapSettings[3]=k;
-                    player.mapSettings[0]=player.mapSettings[2]=120;
+                    player.mapSettings[1]=k;
+                    player.mapSettings[0]=120;
                     var adjusted=player.RegularLayout(area);
-                    Assert(area.Contains(adjusted.Bounds)&&area.Contains(player.DetailBounds(area))&&
-                        adjusted.Map==new OverlayLayout(area,initialMap).Map,"card, Tab and native map bounds");
+                    Assert(area.Contains(adjusted.Bounds)&&adjusted.Map==new OverlayLayout(area,initialMap).Map,
+                        "card and native map bounds");
                 }
             }
             player.mapSettings=(int[])layoutDefaults.Clone();
@@ -54,22 +58,34 @@ namespace LaneCoach {
             Assert(player.campDue[0]==0,"expired camp cannot resurface after a clock correction");
             double now=player.Now;
             player.clock.Set(325,true,now);
+            player.foreground=true;player.manualFlip=true;player.lane=1;player.tracking=false;
+            player.latestMap=new RenderTargetBitmap(530,530,96,96,PixelFormats.Pbgra32);
+            player.mapH=1080;player.lootHits=2;player.lootMe=HomeGuards[1];player.lootFlip=player.flipped;
+            player.lootAt=player.goodTime=player.Now;
+            var route=player.Get<Canvas>("RouteSites");
+            player.PaintDashboardRoute(325);
+            Assert(player.RouteCamp(325)>=0&&route.Children.Count>0,"live dashboard farming route");
+            player.showingRisk=true;player.PaintDashboardRoute(325);
+            Assert(route.Children.Count==0,"risk suppresses routing");
+            player.showingRisk=false;player.manualFlip=false;player.directionVotes=0;
+            Assert(player.RouteCamp(325)<0,"no route without orientation");
+            player.manualFlip=true;player.mapSettings[RouteOption]=0;
+            Assert(player.RouteCamp(325)<0,"route setting respected");
+            player.mapSettings[RouteOption]=1;
             var client=new D.Rectangle(0,0,1920,1080);
-            var snapshot=new MapShot{Map=new RenderTargetBitmap(424,424,96,96,PixelFormats.Pbgra32),Client=client,
-                Generation=player.clock.Generation,Stamp=now,Side=1,Player=HomeGuards[1],Orientation=true,AllowRoute=true};
-            player.lastShot=snapshot;
-            Assert(player.FreshShot(client,now+.9,true)&&!player.FreshShot(client,now+1.2,true)&&
-                player.FreshShot(client,now+4.9,false)&&!player.FreshShot(client,now+5.1,false),"Tab entry and expiry");
-            Assert(!player.FreshShot(new D.Rectangle(0,0,1600,900),now,false),"resize invalidates prior frame");
-            player.expandedMap=true;
-            Assert(player.ShowTab(client,1)&&player.overlayMap.Visibility==Visibility.Collapsed,"separate Tab panel");
-            player.ForgetShot();
-            Assert(player.tabLayer==null&&player.lastShot==null,"release cached map");
-            player.expandedMap=false;
-            Assert(player.RouteCamp(snapshot,325,false)>=0,"lane farming route");
-            snapshot.Warning="적 접근";Assert(player.RouteCamp(snapshot,325,false)<0,"risk suppresses farming");
-            snapshot.Warning="";snapshot.Orientation=false;Assert(player.RouteCamp(snapshot,325,false)<0,"no route without orientation");
-            Console.WriteLine("Minimap controls, isolated Tab snapshot, routing and jungle timing passed");
+            var native=player.RegularLayout(client);
+            int layers=player.overlayStage.Children.Count;
+            player.tabHeld=true;
+            player.PaintDashboardRoute(325);
+            player.PositionOverlay(player.RegularLayout(client),1);
+            Assert(player.MapSuspended&&!player.MapAligned&&player.RouteCamp(325)<0&&
+                route.Children.Count==0&&player.overlayStage.Children.Count==layers&&
+                player.overlayMap.Width==native.Map.Width&&player.overlayMap.Height==native.Map.Height,
+                "Tab suspends recognition without changing native overlay dimensions");
+            player.tabHeld=false;
+            player.lootAt=player.Now-1;
+            Assert(player.RouteCamp(325)<0,"stale player position suppresses routing");
+            Console.WriteLine("Minimap settings, dashboard route, Tab recognition lock and jungle timing passed");
         }finally{
             player.mapSettingsPath=oldPath;
             if(File.Exists(temp))File.Delete(temp);

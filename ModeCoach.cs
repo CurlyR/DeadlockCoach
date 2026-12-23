@@ -177,7 +177,7 @@ namespace LaneCoach {
             clock.Reset();ResetMatchData();ResetAutoMode();
         }
         modeProcess=pid;
-        bool probe=DraftActive&&!expandedMap;Region crop=map;
+        bool probe=DraftActive&&!tabHeld;Region crop=map;
         int gen=modeEpoch,version=framesVersion;
         // Keep scanning across the end of each draft, even in the mini window.
         nextMode=now+(DraftActive?(observedRound==0||liveDraft!=null?1.4:2.6):

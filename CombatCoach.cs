@@ -84,7 +84,7 @@ namespace LaneCoach {
             combatWatch=new CombatWatch();nextCombat=nextRing=0;
         }
         void PollCombat(double now){
-            if(!hudOn||!foreground||!ClockMoving||Respawning||expandedMap||Blocking)return;
+            if(!hudOn||!foreground||!ClockMoving||Respawning||tabHeld||Blocking)return;
             var receiver=combatWatch;int version=framesVersion,gen=clock.Generation;
             if(!ringBusy&&showReload&&now>=nextRing){
                 ringBusy=true;nextRing=now+.13;

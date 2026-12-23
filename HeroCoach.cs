@@ -83,7 +83,7 @@ namespace LaneCoach {
     }
     void UpdateHero(bool active,double now){
         if(!BrawlLocked)heroSignal.Expire(now);
-        bool eligible=active&&autoHero&&hudOn&&!BrawlLocked&&(!DraftActive||BrawlSelection==0&&matchMode.Cue!=ModeCue.Queue)&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!expandedMap;
+        bool eligible=active&&autoHero&&hudOn&&!BrawlLocked&&(!DraftActive||BrawlSelection==0&&matchMode.Cue!=ModeCue.Queue)&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!tabHeld;
         BuildHotkey(eligible&&!Blocking&&!DraftActive&&CurrentHero!=null);
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;
@@ -95,7 +95,7 @@ namespace LaneCoach {
             if(closing)return;
             win.Dispatcher.BeginInvoke(new Action(delegate{
                 heroBusy=false;
-                if(closing||!autoHero||!hudOn||!foreground||(Blocking&&!BrowsingBuilds&&!BrowsingDraft)||Respawning||expandedMap||
+                if(closing||!autoHero||!hudOn||!foreground||(Blocking&&!BrowsingBuilds&&!BrowsingDraft)||Respawning||tabHeld||
                    epoch!=heroEpoch||version!=framesVersion||gen!=clock.Generation||Now-now>1.1)return;
                 AcceptHero(id,now);
                 if(heroSignal.Id==0&&id>0)nextHeroScan=now+.48;
@@ -125,7 +125,7 @@ namespace LaneCoach {
     }
     bool ShowBuildNotice {get{
         return showOnGame&&!mini&&!Blocking&&!closing&&!showingRisk&&!LowHealth&&!Respawning&&!InCombat&&
-               !expandedMap&&CurrentHero!=null&&(Now<heroNoticeUntil||Now<copyMessageUntil);
+               !tabHeld&&CurrentHero!=null&&(Now<heroNoticeUntil||Now<copyMessageUntil);
     }}
     string NoticeText(){
         var hero=CurrentHero;

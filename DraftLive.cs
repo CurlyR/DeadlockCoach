@@ -13,7 +13,7 @@ namespace LaneCoach {
     DraftRead pendingDraft,liveDraft,sourceDraft,coveredDraft;
     bool draftBusy,reviewManual;
     int draftEpoch;
-    double nextDraft,lastDraftResponse=-100,pendingAt=-100;
+    double nextDraft,nextDraftSweep,lastDraftResponse=-100,pendingAt=-100;
     Window draftOverlay;
     string draftOverlayKey="";
     static bool SameChoices(DraftRead a,DraftRead b){
@@ -83,42 +83,45 @@ namespace LaneCoach {
         RefreshDraft(false);
     }
     void BreakWindowReads(bool active){
-        heroSignal.BreakSequence();roundVote=0;nextHeroScan=nextDraft=0;BreakModeReads();
+        heroSignal.BreakSequence();roundVote=0;nextHeroScan=nextDraft=nextDraftSweep=0;BreakModeReads();
         if(active&&DraftActive)ShowSkillReminder(12);
     }
     void UpdateDraft(bool active,D.Rectangle client,double now){
         // Tab may be seen one tick before focus changes. Preserve the last
         // comparison on the board only. Never restore an unverified live pick.
-        if((!active||expandedMap||Blocking&&!BrowsingDraft)&&liveDraft!=null&&!draftEditing&&DraftActive){
+        if((!active||tabHeld||Blocking&&!BrowsingDraft)&&liveDraft!=null&&!draftEditing&&DraftActive){
             DropDraftSignal();draftHeld=true;miniRecommendation="";
             if(BrowsingDraft)PaintDraft();
         }
         if(BrowsingDraft&&DraftHeroId!=draftHeroId)PaintDraft();
-        bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!expandedMap;
+        bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!tabHeld;
         if(eligible&&draftHeld&&!draftEditing)ApplyDraft(null);
         if(!eligible||(pendingDraft!=null||coveredDraft!=null)&&now-lastDraftResponse>1.8)ClearLiveDraft();
         if(eligible&&!draftBusy&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
             var brokerIds=DraftActive?brokerDraftIds:null;
+            // While fighting, check only the small central prompt area.
+            // Periodic full reads cover unusual layouts and UI languages.
+            bool probe=DraftPrompt.Probe(now,DraftActive,pendingDraft!=null||coveredDraft!=null,ref nextDraftSweep);
             nextDraft=now+(pendingDraft!=null?.40:DraftActive?.70:clock.FreshAt(now)?3.0:1.7);
             ThreadPool.QueueUserWorkItem(delegate{
-                var sample=GameClock.ReadDraft(draftNames,brokerIds);
+                var sample=GameClock.ReadDraft(draftNames,brokerIds,probe);
                 if(closing)return;
                 win.Dispatcher.BeginInvoke(new Action(delegate{
                     draftBusy=false;
                     if(closing||gen!=clock.Generation||epoch!=draftEpoch||version!=framesVersion||
-                       !hudOn||!foreground||expandedMap||(Blocking&&!BrowsingDraft)||Now-now>1.6)return;
+                       !hudOn||!foreground||tabHeld||(Blocking&&!BrowsingDraft)||Now-now>1.6)return;
                     AcceptDraft(sample,now,Now);
                 }));
             });
         }
-        // Counter hints can be consulted on Tab even before a map snapshot is available.
+        // Counter hints on Tab are independent of minimap recognition.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         if(canDraw&&eligible&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
         else if(canDraw&&eligible&&coveredDraft!=null&&BrawlStripAllowed&&!draftEditing)DisplayCovered(client);
         else if(canDraw&&BrawlStripAllowed)DisplayBrawlStrip(client,now);
-        else if(canDraw&&expandedMap&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
+        else if(canDraw&&tabHeld&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
             var hints=CounterHints(0);
             if(hints.Length>0){

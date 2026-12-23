@@ -84,6 +84,16 @@ namespace LaneCoach {
             Rect rc;Point p=new Point();
             if(!GetClientRect(expected,out rc)||!ClientToScreen(expected,ref p)||rc.B<720||
                rc.B>4320||rc.R<rc.B||rc.R>rc.B*4||rc.R>8192)return null;
+            // A confirmed Brawl normally needs just the score strip. If it
+            // is hidden, still check the full client for a menu or lane HUD.
+            if(checkReturn){
+                var box=BrawlHud.ScoreBox(rc.R,rc.B);
+                using(var score=ReadPart(expected,p.X+box.X,p.Y+box.Y,box.Width,box.Height)){
+                    int round=BrawlHud.CroppedRound(score,rc.B);
+                    if(GetForegroundWindow()!=expected)return null;
+                    if(round>0)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round);
+                }
+            }
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){
                 if(GetForegroundWindow()!=expected)return null;
                 var result=MatchScreen(full,checkReturn);

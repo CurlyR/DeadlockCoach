@@ -23,7 +23,7 @@ namespace LaneCoach {
         }catch(Exception){}
     }
     Region? OtherLayout(double now){
-        if(!autoProfile||profilePinned||!otherMap.HasValue||Blocking||mapPaused||expandedMap||!foreground||now<nextLayoutCheck)
+        if(!autoProfile||profilePinned||!otherMap.HasValue||Blocking||mapPaused||tabHeld||!foreground||now<nextLayoutCheck)
             return null;
         nextLayoutCheck=now+1.25;
         return otherMap;

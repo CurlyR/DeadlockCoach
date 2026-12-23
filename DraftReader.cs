@@ -16,6 +16,19 @@ namespace LaneCoach {
 
  internal sealed partial class DraftReader {
     readonly CombatReader ocr=new CombatReader();
+    // A retry at a different OCR width still uses the same original pixels.
+    // Cache misses as well as hits, only for the lifetime of this one sample.
+    internal sealed class FrameIcons {
+        readonly Bitmap crop;
+        readonly Dictionary<string,uint> names;
+        readonly uint?[] seen=new uint?[9];
+        internal FrameIcons(Bitmap source,Dictionary<string,uint> catalog){crop=source;names=catalog;}
+        internal uint Get(int slot,bool broker,bool shifted){
+            int index=slot+(!broker?0:shifted?6:3);
+            if(!seen[index].HasValue)seen[index]=QuickBuy.DraftIcon(crop,slot,names,broker,shifted);
+            return seen[index].Value;
+        }
+    }
     internal static string Key(string text){
         return BuildHero.Normalize(text.Replace('’','\'').Trim().Trim('!','！',':','：','·'));
     }
@@ -80,10 +93,11 @@ namespace LaneCoach {
     internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names){
         return Parse(labels,names,null);
     }
-    internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names,Bitmap crop,HashSet<uint> brokers=null){
+    internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names,Bitmap crop,HashSet<uint> brokers=null,FrameIcons frame=null){
         if(names==null||names.Count==0||labels==null)return null;
         var parts=labels.Where(l=>l.Text.Length>0&&l.H>=.010&&l.H<.18).Take(131).ToArray();
         if(parts.Length>130||parts.Any(l=>ShopAnchor.IsMatch(l.Text)))return null;
+        if(frame==null)frame=new FrameIcons(crop,names);
         bool brokerTitle=parts.Any(l=>BrokerAnchor.IsMatch(l.Text));
         if(brokerTitle&&brokers==null)return null;
         bool specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text));
@@ -108,12 +122,12 @@ namespace LaneCoach {
         // The holiday layout raises the outer cards and lowers the middle
         // one. A Broker offer alone cannot distinguish Brawl from a shop.
         if(brokers!=null&&(brokerTitle||picks.Count==0||picks.Any(p=>brokers.Contains(p.Id)))){
-            var special=Wheel(crop,names,parts,picks,false,false,brokers,true)??
-                Wheel(crop,names,parts,picks,false,false,brokers,false);
+            var special=Wheel(crop,names,parts,picks,false,false,brokers,true,frame)??
+                Wheel(crop,names,parts,picks,false,false,brokers,false,frame);
             if(special!=null)return special;
         }
         if(!brokerTitle){
-            var wheel=Wheel(crop,names,parts,picks,brawl,specific,null,false);
+            var wheel=Wheel(crop,names,parts,picks,brawl,specific,null,false,frame);
             if(wheel!=null&&(brokers==null||!wheel.Ids.Any(brokers.Contains)))return wheel;
         }
         if(picks.Count<3||picks.Count>4||picks.Select(p=>p.Id).Distinct().Count()!=picks.Count)return null;
@@ -134,7 +148,7 @@ namespace LaneCoach {
         for(int i=0;i<row.Length;i++)ReadRewards(result,parts,crop,names,i,row[i].Title.X,row[i].Title.Y,step);
         return result;
     }
-    static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific,HashSet<uint> brokers,bool shifted){
+    static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific,HashSet<uint> brokers,bool shifted,FrameIcons frame){
         // Relative to the 16%-84% strip. In the 1080p layout the side
         // icons are 426 px either side of centre and 246 px below the top.
         double step=crop==null?.24:426.0*crop.Height/(734*crop.Width);
@@ -149,7 +163,7 @@ namespace LaneCoach {
                 // A line of tooltip stats (e.g. Spirit Resilience) can be
                 // an exact item name. Require the icon within dense text.
                 if(crop!=null&&HasDescription(parts,x,i==1?.30:.59,step)&&
-                    QuickBuy.DraftIcon(crop,i,names,brokers!=null,shifted)!=labels[0].Id)return null;
+                    frame.Get(i,brokers!=null,shifted)!=labels[0].Id)return null;
                 ids[i]=labels[0].Id;enhanced[i]=labels[0].Enhanced;
                 if(brokers!=null&&!brokers.Contains(ids[i]))return null;
             }
@@ -161,7 +175,7 @@ namespace LaneCoach {
             if(crop==null)return null;
             int confirmed=0;
             for(int i=0;i<3;i++){
-                uint icon=QuickBuy.DraftIcon(crop,i,names,brokers!=null,shifted);
+                uint icon=frame.Get(i,brokers!=null,shifted);
                 if(icon==0&&ids[i]==0)return null;
                 if(icon==0)continue;
                 if(ids[i]!=0&&ids[i]!=icon)return null;
@@ -182,26 +196,27 @@ namespace LaneCoach {
         if(crop==null||crop.Width<400||crop.Height<200)return null;
         int width=Math.Min(1480,Math.Max(1140,crop.Width));
         Label[] primary,other=null;
-        var first=ReadAt(crop,width,names,brokers,out primary);
+        var frame=new FrameIcons(crop,names);
+        var first=ReadAt(crop,width,names,brokers,frame,out primary);
         if(first!=null||brokers==null)return first;
         // Prefer all three items at either scale over a partial observation.
         // Two reads of the same captured frame are still only one vote.
         if(width!=1140){
-            var second=ReadAt(crop,1140,names,brokers,out other);
+            var second=ReadAt(crop,1140,names,brokers,frame,out other);
             if(second!=null)return second;
         }
         if(primary.Any(p=>ShopAnchor.IsMatch(p.Text))||other!=null&&other.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
-        return CoveredWheel(primary,crop,names,brokers)??(other==null?null:CoveredWheel(other,crop,names,brokers))??
-            RecoverHeadings(crop,names,brokers,primary,other);
+        return CoveredWheel(primary,crop,names,brokers,frame)??(other==null?null:CoveredWheel(other,crop,names,brokers,frame))??
+            RecoverHeadings(crop,names,brokers,primary,other,frame);
     }
-    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers,out Label[] parts){
+    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers,FrameIcons frame,out Label[] parts){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
         using(var reduced=new Bitmap(crop,width,height)){
             var result=ocr.Recognize(reduced);
             // Without legible prompts all three icons can help an already
             // confirmed brawl. They cannot trigger a switch into brawl.
             parts=result==null?new Label[0]:Labels(result,width,height).ToArray();
-            return WithRollCount(Parse(parts,names,crop,brokers),parts);
+            return WithRollCount(Parse(parts,names,crop,brokers,frame),parts);
         }
     }
  }
@@ -250,7 +265,7 @@ namespace LaneCoach {
  }
  static partial class GameClock {
     static readonly DraftReader draftOcr=new DraftReader();
-    internal static DraftRead ReadDraft(Dictionary<string,uint> names,HashSet<uint> brokers){
+    internal static DraftRead ReadDraft(Dictionary<string,uint> names,HashSet<uint> brokers,bool probe){
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr game=ForegroundGame();
@@ -258,6 +273,11 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point origin=new Point();
             if(!GetClientRect(game,out rc)||!ClientToScreen(game,ref origin)||rc.R<rc.B||rc.B<720||rc.B>4320)return null;
+            if(probe){
+                var box=DraftPrompt.Box(rc.R,rc.B);
+                using(var area=ReadPart(game,origin.X+box.X,origin.Y+box.Y,box.Width,box.Height))
+                    if(!DraftPrompt.Visible(area)||GetForegroundWindow()!=game)return null;
+            }
             // Exclude the score strip and inventory. The advice strip ends
             // above the item-title search area, including on ultrawide.
             // Keep the left-hand "Choice n of 3" and right-hand round

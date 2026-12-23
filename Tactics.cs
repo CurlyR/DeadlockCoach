@@ -13,7 +13,9 @@ namespace LaneCoach {
     static readonly Point[] HomeGuards={new Point(69,247),new Point(214,244),new Point(335,248)};
     static readonly Point[] Camps={new Point(109,236),new Point(178,229),new Point(304,244)};
     static readonly Point[] Shops={new Point(48,247),new Point(230,237),new Point(312,247)};
-    static readonly Point[] Bridges={new Point(132,212),new Point(292,212)};
+    // Screen-relative centres used by BridgeReader. Never rotate a detected
+    // left/right marker a second time when the yellow lane changes sides.
+    static readonly Point[] Bridges={new Point(143,209),new Point(283,213)};
     static readonly Point[] Pads={new Point(89,212),new Point(333,212)};
     void MakeMap(){
         Btn("Flip").Content=flipped?"노랑 오른쪽 ⇄":"노랑 왼쪽 ⇄";
@@ -66,11 +68,22 @@ namespace LaneCoach {
         d.DrawRoundedRectangle(B("173133"),null,new Rect(x-t.Width/2-8,y-12,t.Width+16,24),6,6);
         d.DrawText(t,new Point(x-t.Width/2,y-10));
     }
-    string previousStage="";
+    int FirstCampTarget(int seconds){
+        if(!MapAligned||!IntelSafe||!KnownOrientation||!CampTimersEnabled)return -1;
+        int choice=-1;double distance=78;
+        for(int i=0;i<jungle.Length;i++){
+            if(jungle[i].Tier!=0||!campWatch[i].Visible(Now)||CampCooling(i,seconds))continue;
+            Point site=jungle[i].At(flipped);
+            double d=(site-HomeGuards[lane]).Length;
+            if(site.Y>212&&d<distance){choice=i;distance=d;}
+        }
+        return choice;
+    }
+    string previousStage="",targetHint="";
     Point[] mapTargets=new Point[0];
     void DrawTarget(int t) {
         int beat=t%300;
-        int side=lane==2?1:0;
+        int bridgeFilter=0;
         Point[] targets;
         string label;
         if(t<120){targets=new[]{Crossings[lane]};label=t<45?"내 라인 모퉁이에서 첫 병사 맞이하기":"내 라인에서 병사와 영혼 확보";}
@@ -82,14 +95,15 @@ namespace LaneCoach {
             label="옆 라인 확인 · 밀었을 때만 이동";
         }
         else if(t<360 || (t>=600 && beat>=270)){
-            targets=lane==1?Bridges:new[]{Bridges[side]};label=lane==1?"아군이 있는 쪽 다리 선택":"가까운 다리 버프 자리";
+            bridgeFilter=lane==1?3:lane==0?1:2;
+            targets=Bridges;label=lane==1?"아군이 있는 쪽 다리 선택":"가까운 다리 버프 자리";
         }
         else if(t<450){targets=new[]{Guardians[lane]};label="적 가디언이 남았다면 병사 뒤에서 공격";}
         else if(t<480){targets=new[]{Crossings[lane]};label="8분 전 내 라인 병사와 체력 확인";}
         else if(t<570){targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};label="파트너가 안전하면 옆 라인 지원";}
         else if(t<660){targets=new[]{Pads[flipped?1:0]};label="노란 라인 단지 근처에서 엄호";}
-        else if(t<720){targets=Bridges;label="균열 예고가 뜨면 해당 다리 확인";}
-        else if(beat<45&&t>=900){targets=Bridges;label="단지 위치와 다리 버프 확인";}
+        else if(t<720){targets=emptyPins;label="균열 예고가 뜨면 해당 다리 확인";}
+        else if(beat<45&&t>=900){bridgeFilter=3;targets=Bridges;label="단지 위치와 다리 버프 확인";}
         // Enemy structures are not tracked. Do not mark three unverified targets.
         else if(t<1080){targets=emptyPins;label="아군 병사가 닿은 라인에 적 가디언 확인";}
         else if(t<1200){targets=emptyPins;label="아군 병사가 닿은 라인에 적 워커 확인";}
@@ -113,7 +127,21 @@ namespace LaneCoach {
         if(Respawning){targets=emptyPins;label="복귀할 라인 확인";}
         if(MapSuspended){targets=emptyPins;label="지도 안내 일시 중지";}
         if(previousStage!=label){manualPin=null;previousStage=label;}
-        string key=label+"-"+lane+"-"+flipped+"-"+hidePins;
+        // The schedule can suggest a destination but cannot prove that
+        // a pickup is still there. Keep the manual pin on evidence changes.
+        int evidence=-1;
+        if(targets==Bridges){
+            evidence=VisibleBridges(t)&bridgeFilter;
+            targets=evidence==3?Bridges:evidence==0?emptyPins:new[]{Bridges[evidence-1]};
+            if(evidence==0)label=t%300>=270?"다음 다리 버프 시간 확인":"다리 버프 미확인 · 라인 확인";
+            else if(evidence!=3)label=(evidence==1?"왼쪽":"오른쪽")+" 다리 버프 확인";
+        }else if(t>=120&&t<150&&targets.Length==1&&targets[0]==Camps[lane]&&(foreground||MapLive)){
+            evidence=FirstCampTarget(t);
+            targets=evidence<0?emptyPins:new[]{jungle[evidence].At(flipped)};
+            if(evidence<0)label="소형 캠프 미확인 · 라인 확인";
+        }
+        targetHint=label;
+        string key=label+"-"+lane+"-"+flipped+"-"+hidePins+"-"+evidence+"-"+manualPin.HasValue;
         if(currentDest==key)return;
         currentDest=key;
         for(int i=0;i<3;i++){

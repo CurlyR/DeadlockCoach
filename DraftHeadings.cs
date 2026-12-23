@@ -63,12 +63,13 @@ namespace LaneCoach {
         return false;
     }
     internal DraftRead RecoverHeadings(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers,
-                                       Label[] primary,Label[] other){
+                                       Label[] primary,Label[] other,FrameIcons frame=null){
         if(brokers==null||primary.Length>130||other!=null&&other.Length>130)return null;
         double step=426.0*crop.Height/(734*crop.Width);
         if(step<.17||step>.41)return null;
         var parts=WheelPrompt(primary,step)?primary:other;
         if(parts==null||!WheelPrompt(parts,step)||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
+        if(frame==null)frame=new FrameIcons(crop,names);
         // Only use the extra OCR pass when two independent icons establish
         // the layout. Never infer a third name from the pair or its tier.
         for(int layout=0;layout<3;layout++){
@@ -76,7 +77,7 @@ namespace LaneCoach {
             if(!broker&&parts.Any(p=>BrokerAnchor.IsMatch(p.Text)))continue;
             var icons=new uint[3];
             for(int i=0;i<3;i++){
-                icons[i]=QuickBuy.DraftIcon(crop,i,names,broker,holiday);
+                icons[i]=frame.Get(i,broker,holiday);
                 if(i==1&&icons[0]==0&&icons[1]==0)break;
             }
             if(icons.Distinct().Count()!=3||!icons.Contains(0u))continue;
