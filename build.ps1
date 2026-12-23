@@ -15,7 +15,7 @@ if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
     if(!$sdk){throw "Missing Windows Runtime metadata. Install Windows 10/11 SDK."}
     $lib+="/r:$($sdk.FullName)"
 }
-if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs','WaveTests.cs','FarmingTests.cs','VitalsTests.cs','LootTests.cs','PlanTests.cs','ToolsTests.cs','MapGuardTests.cs','GuideTests.cs','AutoEventTests.cs','MapIntelTests.cs','ShopIntelTests.cs')}
+if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs','WaveTests.cs','FarmingTests.cs','VitalsTests.cs','LootTests.cs','PlanTests.cs','ToolsTests.cs','MapGuardTests.cs','GuideTests.cs','AutoEventTests.cs','MapIntelTests.cs','SlotIconTests.cs','CampIconTests.cs','MinimapTimerTests.cs','ShopIntelTests.cs')}
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
 $lib+="/resource:brawl-skills.tsv,brawl-skills.tsv"
@@ -26,11 +26,11 @@ $lib+=@("/resource:broker.tsv,broker.tsv","/resource:stats.tsv,stats.tsv","/reso
 $lib+=@("/resource:hero-guide.tsv,hero-guide.tsv","/resource:role-guide.tsv,role-guide.tsv","/resource:builds.tsv,builds.tsv","/resource:hero-signatures.tsv,hero-signatures.tsv")
 $lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
 $src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
-$src+=@('MatchMode.cs','ModeReader.cs','ModeCoach.cs','MapLayout.cs','PatchNotes.cs','CounterCoach.cs','DraftStats.cs','Draft.cs','DraftReader.cs','DraftLive.cs','BrawlCoach.cs','BrawlItems.cs','BrawlHud.cs')
+$src+=@('MatchMode.cs','ModeReader.cs','ModeCoach.cs','MapLayout.cs','PatchNotes.cs','CounterCoach.cs','DraftStats.cs','Draft.cs','DraftReader.cs','DraftLive.cs','BrawlCoach.cs','BrawlLayout.cs','BrawlItems.cs','BrawlHud.cs')
 $src+=@('CoachStats.cs','StatsFeed.cs','Broker.cs','BrokerTiming.cs')
 $src+=@('HeroBuilds.cs','HeroGuide.cs','FirstMatch.cs','HeroReader.cs','HeroCoach.cs')
 $src+=@('QuickBuy.cs','QuickSetting.cs','RiftReader.cs','Shop.cs','Rift.cs','SlotMachines.cs')
-$src+=@('Waves.cs','LaneReturn.cs','SlotTimers.cs','VitalsReader.cs','Vitals.cs','Loot.cs','Plan.cs','ObjectiveClocks.cs','HudProfiles.cs','MapGuard.cs','CombatCoach.cs','CombatRead.cs','AutoProfile.cs','Guide.cs','AutoEvents.cs','MapIntel.cs','ShopIntel.cs')
+$src+=@('Waves.cs','LaneReturn.cs','SlotTimers.cs','VitalsReader.cs','Vitals.cs','Loot.cs','Plan.cs','ObjectiveClocks.cs','HudProfiles.cs','MapGuard.cs','CombatCoach.cs','CombatRead.cs','AutoProfile.cs','Guide.cs','AutoEvents.cs','MapIntel.cs','CampIcons.cs','MinimapTimers.cs','ShopIntel.cs')
 foreach($file in @("Hud.cs","SoulReader.cs","Tactics.cs","Roam.cs","Player.cs","Visitors.cs")){if(Test-Path $file){$src+=$file}}
 & "$f\csc.exe" @lib @src
 if($LASTEXITCODE){throw "Compile failed"}

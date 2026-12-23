@@ -189,10 +189,11 @@
       <Viewbox Margin="210,0,286,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
        <TextBlock x:Name="SlotStatus" Foreground="#DEBAFF" FontWeight="SemiBold" FontSize="15"/>
       </Viewbox>
-      <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제">
+      <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제 · Ctrl+Shift+클릭으로 정글 기록 또는 취소">
        <Image x:Name="Radar" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
        <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="LootSites" ClipToBounds="True" IsHitTestVisible="False"/>
+       <Canvas x:Name="CampSites" ClipToBounds="True" IsHitTestVisible="False"/>
        <Canvas x:Name="SlotSites" ClipToBounds="True"/>
        <Canvas x:Name="Markers" IsHitTestVisible="False" ClipToBounds="True"/>
        <Canvas x:Name="Alerts" IsHitTestVisible="False" ClipToBounds="True"/>
@@ -279,11 +280,35 @@
       </Grid>
       <StackPanel x:Name="OverlayPane" Margin="0,12,0,0">
        <TextBlock x:Name="OverlayStatus" FontWeight="SemiBold" Foreground="{StaticResource Green}"/>
-       <Border Background="#101C1F" CornerRadius="12" Padding="24" Margin="0,14,0,16">
-        <Border x:Name="CoachPreview" Width="588" Height="99"/>
-       </Border>
-       <TextBlock Style="{StaticResource Sub}" Text="미니맵 바로 위에 지금 할 일과 다음 목표를 표시해요. 영혼을 읽으면 구매 목표도 보여요."/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
+       <StackPanel x:Name="RegularPreview">
+        <Border Background="#101C1F" CornerRadius="12" Padding="24" Margin="0,14,0,16">
+         <Border x:Name="CoachPreview" Width="588" Height="99"/>
+        </Border>
+        <TextBlock Style="{StaticResource Sub}" Text="미니맵 바로 위에 지금 할 일과 다음 목표를 표시해요. 영혼을 읽으면 구매 목표도 보여요."/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
+       </StackPanel>
+       <StackPanel x:Name="BrawlPreview" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,18" Text="오른쪽 위에는 두 줄로 안내해요. Alt를 누르고 있으면 아래처럼 자세히 볼 수 있어요. 아이템 세 가지는 예시예요."/>
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20"/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <StackPanel>
+          <TextBlock Style="{StaticResource Heading}" FontSize="18" Text="평소 · 스킬 강화"/>
+          <Border Background="#101C1F" CornerRadius="12" Padding="16" Margin="0,9,0,0">
+           <Border x:Name="BrawlWaitingPreview" Width="460" Height="105"/>
+          </Border>
+         </StackPanel>
+         <StackPanel Grid.Column="2">
+          <TextBlock Style="{StaticResource Heading}" FontSize="18" Text="아이템 직접 비교"/>
+          <Border Background="#101C1F" CornerRadius="12" Padding="16" Margin="0,9,0,0">
+           <Border x:Name="BrawlPickPreview" Width="460" Height="105"/>
+          </Border>
+         </StackPanel>
+        </Grid>
+        <TextBlock Style="{StaticResource Heading}" FontSize="18" Margin="0,20,0,9" Text="아이템 선택 중 · 화면 상단 중앙"/>
+        <Border Background="#101C1F" CornerRadius="12" Padding="16">
+         <Border x:Name="BrawlChoicesPreview" Width="960" Height="128"/>
+        </Border>
+       </StackPanel>
        <TextBlock x:Name="OverlaySaveError" Style="{StaticResource Sub}" Foreground="{StaticResource Gold}" Visibility="Collapsed" Text="표시 설정을 저장하지 못해 이번 실행에만 적용해요."/>
       </StackPanel>
       <StackPanel x:Name="ModePane" Margin="0,16,0,0" Visibility="Collapsed">
@@ -389,7 +414,7 @@
        <TextBlock Text="지도와 목표" FontWeight="Bold" FontSize="17" Margin="0,12,0,7"/>
        <UniformGrid Columns="3" Margin="-4,0,-4,0">
         <Button x:Name="PrefAutoEvents" Tag="가속·보스·소생" ToolTip="화면의 가속·보스·아군 소생 시간을 확인합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
-        <Button x:Name="PrefAutoSlots" Tag="슬롯 자동 추정" ToolTip="단일 기계 지점 중 정리 근거가 충분할 때만 기록합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
+        <Button x:Name="PrefAutoSlots" Tag="슬롯 자동 추정" ToolTip="슬롯머신 아이콘이 보이다가 사라지면 해당 지점에 5분을 기록해요." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
         <Button x:Name="PrefBridgeTime" Tag="다리 카운트다운" ToolTip="등장 직전 20초 동안 숫자를 표시합니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
         <Button x:Name="PrefTunnels" Tag="터널 입구" ToolTip="하늘색 아치로 고정 입구를 표시합니다. 현재 층은 판독하지 않습니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>
         <Button x:Name="PrefMissing" Tag="적 시야 이탈" ToolTip="적이 연속해서 보이다가 사라진 라인을 알립니다." Margin="4" Padding="6,8" Height="41" FontSize="14"/>

@@ -8,7 +8,7 @@ using D=System.Drawing;
 namespace LaneCoach {
  partial class Coach {
     void CheckGuide(){
-        CheckAutoEvents();CheckMapIntel();CheckShopIntel();
+        CheckAutoEvents();CheckMapIntel();CheckSlotIcons();CheckCampIcons();CheckMinimapTimers();CheckShopIntel();
         CheckCombatSignals();CheckQuickControls();
         Reset();SetOverlay(false);ChooseShop(ShopMode.Manual);
         Console.WriteLine("v1.5 forecasts, combat smoothing, respawn card, sharing, display modes and settings passed");

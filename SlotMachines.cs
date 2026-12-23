@@ -51,7 +51,7 @@ namespace LaneCoach {
                 mark.ToolTip="슬롯머신 · "+site.Tip;
                 ToolTipService.SetInitialShowDelay(mark,180);
                 mark.PreviewMouseLeftButtonDown+=(o,e)=>{
-                    if((Keyboard.Modifiers&ModifierKeys.Shift)==0)return;
+                    if(Keyboard.Modifiers!=ModifierKeys.Shift)return;
                     e.Handled=true;ToggleSlot(index);
                 };
             }
@@ -89,7 +89,10 @@ namespace LaneCoach {
             bool recorded=slotDue[i]>0&&(clock.Manual||clock.Synced);
             bool pending=recorded&&left>0;
             bool ready=recorded&&left<=0;
-            mark.Opacity=pending?.36:1;
+            // Keep the transparent hit target for Shift+click cancellation.
+            bool missing=seconds>=480&&(slotWatch[i].Empty||
+                slotDisplay==SlotDisplay.Auto&&MapLive&&ClockMoving&&!slotWatch[i].Visible(Now));
+            mark.Opacity=pending||missing?0:1;
             var corners=(Path)mark.Children[1];
             corners.Stroke=ready?Brushes.White:slotColor;
             if(layer==overlaySlots)continue;

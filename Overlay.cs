@@ -92,7 +92,7 @@ namespace LaneCoach {
     void SetOverlay(bool enabled){
         showOnGame=enabled;
         Get<ToggleButton>("OverlaySwitch").IsChecked=enabled;
-        if(!enabled)HideOverlay();
+        if(!enabled){HideOverlay();HideDraftLayer();}
     }
     void ChangeOverlay(bool enabled){
         SetOverlay(enabled);
@@ -113,14 +113,25 @@ namespace LaneCoach {
         Render(true);
     }
     void PreviewOverlay(){
-        if(previewCard==null)Get<Border>("CoachPreview").Child=previewCard=CreateCard();
-        Modal("OverlayPane","게임 위 안내 미리보기");
+        bool brawl=DraftActive;
+        Modal("OverlayPane",brawl?"길거리 난투 · 게임 위 안내 미리보기":"게임 위 안내 미리보기");
+        Get<StackPanel>("RegularPreview").Visibility=brawl?Visibility.Collapsed:Visibility.Visible;
+        Get<StackPanel>("BrawlPreview").Visibility=brawl?Visibility.Visible:Visibility.Collapsed;
+        if(brawl){
+            Get<Border>("ModalCard").Width=1072;
+            int hero=DraftHeroId==0?13:DraftHeroId;
+            var sample=new DraftRead{Ids=new uint[]{2739107182,3696726732,2163598980},
+                Enhanced=new bool[3],Arc=true,Brawl=true,Specific=true};
+            Get<Border>("BrawlWaitingPreview").Child=BrawlStrip(hero,null,false);
+            Get<Border>("BrawlPickPreview").Child=BrawlStrip(hero,sample,true);
+            Get<Border>("BrawlChoicesPreview").Child=DraftLayer(sample,hero);
+        }else if(previewCard==null)Get<Border>("CoachPreview").Child=previewCard=CreateCard();
         Txt("OverlayStatus").Text=showOnGame?"게임 위에 표시 켜짐":"게임 위에 표시 꺼짐";
         Txt("OverlayStatus").Foreground=showOnGame?green:grey;
         Render(true);
     }
     void HideOverlay(){
-        CampKey(false);ForgetShot();previousTab=false;
+        ForgetShot();previousTab=false;
         if(overlay!=null&&overlay.IsVisible)overlay.Hide();
     }
     static Viewbox CreateCard(){
@@ -298,7 +309,6 @@ namespace LaneCoach {
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
         double scale=src.CompositionTarget.TransformToDevice.M11;
-        CampKey(regular&&MapAligned&&ClockMoving&&mapSettings[7]==1&&IntelSafe&&last>=120);
         if(regular&&expandedMap&&ShowTab(client,scale)){
             if(!overlay.IsVisible)overlay.Show();
             return;

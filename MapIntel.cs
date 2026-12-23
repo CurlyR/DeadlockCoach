@@ -44,35 +44,52 @@ namespace LaneCoach {
         }finally{map.UnlockBits(bits);}
         return result;
     }
-    static bool Vault(byte[] mask,int p){
-        // A small hollow square with a light dot in the centre. Never treat
-        // the adjacent neutral triangle or our purple corners as the glyph.
-        int middle=0;
-        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if(mask[p+j*N+i]==Silver)middle++;
-        if(middle<2||middle>8)return false;
-        int a=0,b=0,c=0,d=0,core=0;
-        for(int i=-2;i<=2;i++){
-            if(mask[p+i*N-3]==Silver||mask[p+i*N-4]==Silver)a++;
-            if(mask[p+i*N+3]==Silver||mask[p+i*N+4]==Silver)b++;
-            if(mask[p+i-3*N]==Silver||mask[p+i-4*N]==Silver)c++;
-            if(mask[p+i+3*N]==Silver||mask[p+i+4*N]==Silver)d++;
-            if(mask[p+i*N-2]==Dark)core++;
-            if(mask[p+i*N+2]==Dark)core++;
-            if(mask[p+i-2*N]==Dark)core++;
-            if(mask[p+i+2*N]==Dark)core++;
+    static int Rim(byte[] mask,int p,int step,int across){
+        // HUD scaling shifts each side of the small square independently.
+        int hits=0;
+        for(int k=-2;k<=2;k++){
+            int q=p+k*across;
+            if(mask[q+step*2]==Silver||mask[q+step*3]==Silver||mask[q+step*4]==Silver)hits++;
         }
-        return a>=2&&b>=2&&c>=2&&d>=2&&a+b+c+d>=15&&core>=9;
+        return hits;
     }
-    static int Slot(byte[] mask,Point center){
+    static bool Vault(byte[] mask,int p){
+        // Start on the dot. The dark gap above AND below it separates a
+        // vault from the neighbouring solid triangle and its tier bars.
+        if(mask[p]!=Silver||(mask[p-N]!=Dark&&mask[p-2*N]!=Dark)||
+           (mask[p+N]!=Dark&&mask[p+2*N]!=Dark))return false;
+        int middle=0,hole=0;
+        for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+            byte c=mask[p+y*N+x];
+            if(x*x+y*y<=2){if(c==Silver)middle++;}
+            else if(c==Dark)hole++;
+        }
+        if(middle<2||middle>8||hole<8)return false;
+        int top=Rim(mask,p,-N,1),bottom=Rim(mask,p,N,1);
+        if(top<3||bottom<3)return false;
+        int left=Rim(mask,p,-1,N),right=Rim(mask,p,1,N);
+        return left>=1&&right>=1&&top+bottom+left+right>=13;
+    }
+    static int Slot(byte[] mask,Point center,bool reverse){
         int p=(int)center.Y*N+(int)center.X;
-        for(int y=-4;y<=3;y++)for(int x=-4;x<=3;x++)
+        for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++)
             if(Vault(mask,p+y*N+x))return 1;
-        // A bright or coloured patch could be a player portrait or an
-        // overlapping icon. Only dark empty terrain counts as clear.
-        int dark=0;
-        for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++)
-            if(mask[p+y*N+x]==Dark)dark++;
-        return dark>=47?-1:0;
+        // Allow for the measured HUD offset from the world coordinates.
+        // A portrait, overlapping label or partial glyph is inconclusive.
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+            byte c=mask[p+y*N+x];
+            if(c!=Dark&&c!=Silver)return 0;
+        }
+        p+=reverse?-N:2*N+1;
+        int fringe=0;
+        for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+            if(x*x+y*y==8)continue; // Ignore the overlay corners.
+            byte c=mask[p+y*N+x];
+            if(c==Dark)continue;
+            // The tip of the adjacent garage triangle can touch the edge.
+            if(c!=Silver||x*x+y*y<=2||++fringe>1)return 0;
+        }
+        return -1;
     }
     static bool Diamond(byte[] map,int x,int y,int radius,int color){
         // Support solid and hollow team diamonds. Require diagonals and
@@ -118,10 +135,17 @@ namespace LaneCoach {
         if(Diamond(m,102,296,12,Yellow|Lime))data.Walkers|=1;
         if(Diamond(m,191,274,12,Blue))data.Walkers|=2;
         if(Diamond(m,314,302,12,Yellow|Lime))data.Walkers|=4;
-        for(int side=0;side<2;side++)for(int i=5;i<11;i++){
-            int visible=Slot(m,Coach.SoloPosition(i,side!=0));
-            if(visible>0)data.Present[side]|=1<<i;
-            if(visible<0)data.Empty[side]|=1<<i;
+        for(int side=0;side<2;side++){
+            // Multi-machine and mixed sites also show one vault glyph.
+            for(int i=0;i<11;i++){
+                int visible=Slot(m,Coach.SoloPosition(i,side!=0),side!=0);
+                if(visible>0)data.Present[side]|=1<<i;
+                if(visible<0)data.Empty[side]|=1<<i;
+            }
+            // A translated crop can pass the relative rotation/scale check.
+            // Require an absolute landmark before committing any absences.
+            if(!data.Base&&data.Walkers==0&&data.Guardians==0&&data.Present[side]==0)
+                data.Empty[side]=0;
         }
         return data;
     }
@@ -179,7 +203,7 @@ namespace LaneCoach {
  }
  partial class Coach {
     bool showTunnels,autoSlots=true,showBridgeTime=true,showMissing=true;
-    readonly int[] predictedSlot=new int[11],restoredSlot=new int[11];
+    readonly int[] predictedSlot=new int[11];
     readonly double[] editedSlotUntil=new double[11];
     readonly VaultHistory[] vaults=CreateHistories();
     readonly LaneVisibility[] visibility={new LaneVisibility(),new LaneVisibility(),new LaneVisibility()};
@@ -193,15 +217,13 @@ namespace LaneCoach {
         for(int i=5;i<a.Length;i++)a[i]=new VaultHistory();
         return a;
     }
-    // The first five entries are multi-machine or mixed camps. A partial
-    // clear has no reliable visual signal, so those remain manual.
     internal static Point SoloPosition(int index,bool reverse){
         Point c=slotSites[index].Center;
         return reverse?new Point(2*SlotCenterX-c.X,2*SlotCenterY-c.Y):c;
     }
     void ClearIntel(){
         intelStamp=-100;intelSecond=-1;lastEvidence=null;structureHint="";
-        Array.Clear(restoredSlot,0,restoredSlot.Length);
+        InterruptSites();
         for(int i=5;i<vaults.Length;i++)vaults[i].Forget();
         for(int i=0;i<3;i++)visibility[i]=new LaneVisibility();
     }
@@ -210,12 +232,13 @@ namespace LaneCoach {
         Array.Clear(editedSlotUntil,0,editedSlotUntil.Length);
     }
     void SlotEdited(int index){
-        if(index<5||index>=vaults.Length)return;
-        predictedSlot[index]=restoredSlot[index]=0;
-        vaults[index].Forget();editedSlotUntil[index]=Now+15;
+        if(index<0||index>=vaults.Length)return;
+        predictedSlot[index]=0;slotWatch[index].Reset();
+        if(index>=5)vaults[index].Forget();
+        editedSlotUntil[index]=Now+15;
     }
     bool EstimatedSlot(int index){
-        return index>=5&&index<predictedSlot.Length&&predictedSlot[index]>0&&predictedSlot[index]==slotDue[index];
+        return index>=0&&index<predictedSlot.Length&&predictedSlot[index]>0&&predictedSlot[index]==slotDue[index];
     }
     bool IntelSafe{get{return !hidePins&&!Respawning&&!InCombat&&!showingRisk&&returning<0&&!LowHealth;}}
     bool IntelFresh{get{return ClockReady&&MapAligned&&Now-intelStamp<.9;}}
@@ -250,13 +273,13 @@ namespace LaneCoach {
         get{
             if(!ClockReady||!SlotsEnabled)return "";
             int index=-1,s=clock.Time(Now);
-            for(int i=5;i<11;i++)
+            for(int i=0;i<11;i++)
                 if(EstimatedSlot(i)&&slotDue[i]>s&&(index<0||slotDue[i]<slotDue[index]))index=i;
             return index<0?"":"슬롯 추정 · "+slotSites[index].Name+" "+Stamp(slotDue[index]-s)+" 후";
         }
     }
     void ObserveIntel(ViewFrame frame,double stamp){
-        if(frame==null||frame.Intel==null||!MapAligned||!ClockReady||frame.Alignment<0||Respawning||
+        if(DraftActive||frame==null||frame.Intel==null||!MapAligned||!ClockReady||frame.Alignment<0||Respawning||
            !(clock.Manual?clock.Running:!clock.Paused)){
             if(lastEvidence!=null)ClearIntel();
             return;
@@ -277,32 +300,7 @@ namespace LaneCoach {
             int l=Movement.Side(enemy);if(l>=0)counts[l]++;
         }
         for(int l=0;l<3;l++)visibility[l].Observe(counts[l],frame.Others.Length,stamp);
-        bool scan=autoSlots&&SlotsEnabled&&s>=480&&KnownOrientation&&frame.Me.X>0&&frame.Me.Y>0&&
-            frame.Alignment==1&&(manualFlip||frame.Flip==(flipped?1:0));
-        var player=new Point(frame.Me.X*424,frame.Me.Y*424);
-        int side=flipped?1:0;
-        for(int i=5;i<11;i++){
-            if(!scan||editedSlotUntil[i]>0&&stamp<editedSlotUntil[i]){vaults[i].Forget();restoredSlot[i]=0;continue;}
-            bool icon=(data.Present[side]&(1<<i))!=0;
-            if(slotDue[i]>0){
-                vaults[i].Forget();
-                if(EstimatedSlot(i)){
-                    restoredSlot[i]=icon?restoredSlot[i]+1:0;
-                    if(restoredSlot[i]>=4&&slotDue[i]>s+5)slotDue[i]=predictedSlot[i]=0;
-                }
-                continue;
-            }
-            predictedSlot[i]=restoredSlot[i]=0;
-            Point site=SoloPosition(i,flipped);
-            double distance=(site-player).Length;
-            bool clear=(data.Empty[side]&(1<<i))!=0&&data.Present[side]!=0;
-            if(clear)foreach(var enemy in frame.Others)
-                if((new Point(enemy.X*424,enemy.Y*424)-site).Length<20){clear=false;break;}
-            int cleared=vaults[i].Observe(icon,clear,nearSlot==i&&distance<13,distance>20&&distance<72,s,stamp);
-            if(cleared==0)continue;
-            predictedSlot[i]=slotDue[i]=cleared+SlotCooldown;
-            if(IntelSafe)SlotFeedback(slotSites[i].Name+" · "+Stamp(slotDue[i])+" 재생성 추정");
-        }
+        ObserveSites(frame,s,stamp);
     }
 
     // Approximate shared underground entrances only. No small-hero vents,

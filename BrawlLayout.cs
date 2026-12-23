@@ -1,0 +1,89 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using D=System.Drawing;
+
+namespace LaneCoach {
+ partial class Coach {
+    static Viewbox BrawlLine(string value,int size,Brush tint){
+        return new Viewbox{Height=size+7,StretchDirection=StretchDirection.DownOnly,
+            HorizontalAlignment=HorizontalAlignment.Left,Child=Text(value,size,tint,true)};
+    }
+    string BrawlUpgradeText(int hero,bool compact){
+        if(hero==0)return BrawlSelection>builds.Count||!autoHero||!hudOn?
+            "코치에서 내 영웅을 선택하세요":"내 영웅 확인 중";
+        var full=CurrentUpgrades(hero,false);
+        return compact||full.Length>34?CurrentUpgrades(hero,true):full;
+    }
+    string ItemPrompt(){
+        if(draftEditing)return "비교할 후보를 더 골라 주세요";
+        if(!hudOn)return "화면 인식 꺼짐 · 코치에서 직접 비교";
+        if(pendingDraft!=null&&liveDraft==null)return "새 후보 확인 중";
+        return "선택 화면 대기";
+    }
+    // Live choices always come from two matching reads. A manual comparison
+    // can be shown separately but must not inherit the wheel's positions.
+    DraftRead ManualComparison(){
+        return !draftEditing||draftHeld||draftChoices.Count<2?null:
+            new DraftRead{Ids=draftChoices.ToArray(),Enhanced=draftChoices.Select(draftUp.Contains).ToArray()};
+    }
+    string ChoiceText(DraftRead read,int hero,bool manual){
+        if(read==null)return manual||!draftEditing?ItemPrompt():"선택 화면 대기";
+        var pick=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
+        if(pick.Id==0)return ItemPrompt();
+        string value=PickLine(pick,read.Ids,!manual&&read.Arc);
+        return value+(read.Enhanced[Array.IndexOf(read.Ids,pick.Id)]?"  강화":"");
+    }
+    FrameworkElement BrawlStrip(int hero,DraftRead read,bool manual,bool small=false){
+        var body=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        string title=(hero==0?"길거리 난투":DraftWho(hero))+"   ·   "+RoundLabel;
+        if(!small){
+            var head=Row(-1,130);head.Height=28;
+            Add(head,BrawlLine(title,16,white),0);
+            var points=Text(hero==0?"강화 순서 대기":"이번 라운드  "+BrawlPlan.Points(PlannedRound)+"점",14,grey);
+            points.HorizontalAlignment=HorizontalAlignment.Right;
+            Add(head,points,1);body.Children.Add(head);
+        }
+        var skill=Row(small?96:88,-1);skill.Height=29;
+        Add(skill,BrawlLine(small?RoundLabel+" 스킬":"스킬 강화",15,green),0);
+        Add(skill,BrawlLine(BrawlUpgradeText(hero,small),17,white),1);
+        body.Children.Add(skill);
+        var item=Row(small?96:88,-1);item.Height=29;
+        Add(item,BrawlLine(manual?"직접 비교":"아이템",15,gold),0);
+        Add(item,BrawlLine(ChoiceText(read,hero,manual),17,read==null?grey:gold),1);
+        body.Children.Add(item);
+        return new Border{Width=460,Height=small?72:105,Background=B("F3102023"),BorderBrush=B("47796D"),
+            BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14,5,14,5),Child=body};
+    }
+    bool BrawlStripAllowed{
+        get{return DraftActive&&!expandedMap&&matchMode.Cue!=ModeCue.Queue&&
+            matchMode.Cue!=ModeCue.Menu&&matchMode.Cue!=ModeCue.End;}
+    }
+    void DisplayBrawlStrip(D.Rectangle client,double now){
+        int hero=DraftHeroId;
+        bool small=now>=skillsUntil&&GetAsyncKeyState(0x12)>=0;
+        string key="strip/"+hero+"/"+RoundLabel+"/"+small+"/"+draftEditing+"/"+ItemPrompt()+"/"+
+            BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
+            (draftEditing?String.Join(",",draftChoices.Select(id=>id+(draftUp.Contains(id)?"+":""))):"");
+        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,ManualComparison(),draftEditing,small),true);
+    }
+    FrameworkElement ChoiceHeader(DraftRead read,PickAdvice advice,int hero){
+        var columns=Row(308,12,-1);columns.Width=read.Ids.Length*320-8;columns.Height=50;
+        var item=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,8,0)};
+        item.Children.Add(BrawlLine("아이템 선택   ·   "+advice.Reason,13,gold));
+        int index=Array.IndexOf(read.Ids,advice.Id);
+        item.Children.Add(BrawlLine(PickLine(advice,read.Ids,read.Arc)+(index>=0&&read.Enhanced[index]?"  강화":""),20,white));
+        Add(columns,item,0);
+        Add(columns,new Border{Width=1,Margin=new Thickness(0,8,0,8),Background=rule},1);
+        var skills=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,12,0)};
+        skills.Children.Add(BrawlLine("스킬 강화   ·   "+(hero==0?"영웅 미확인":DraftWho(hero))+"   ·   "+RoundLabel+
+            (hero==0?"":"   ·   "+BrawlPlan.Points(PlannedRound)+"점"),13,green));
+        skills.Children.Add(BrawlLine(BrawlUpgradeText(hero,false),19,white));
+        Add(columns,skills,2);
+        return new Border{Height=50,Background=B("FA102024"),CornerRadius=new CornerRadius(7),
+            Margin=new Thickness(4,0,4,0),Child=columns};
+    }
+ }
+}

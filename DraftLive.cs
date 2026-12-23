@@ -80,8 +80,7 @@ namespace LaneCoach {
         // Counter hints can be consulted on Tab even before a map snapshot is available.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         if(canDraw&&eligible&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
-        else if(canDraw&&DraftActive&&!expandedMap&&DraftHeroId!=0&&pendingDraft==null&&
-                (now<skillsUntil||GetAsyncKeyState(0x12)<0))DisplaySkills(client);
+        else if(canDraw&&BrawlStripAllowed)DisplayBrawlStrip(client,now);
         else if(canDraw&&expandedMap&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
             var hints=CounterHints(0);
@@ -97,7 +96,7 @@ namespace LaneCoach {
     void DisplayDraft(D.Rectangle client){
         var read=liveDraft;
         int hero=DraftHeroId;
-        string key=hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
+        string key="pick/"+autoHero+"/"+BrawlSelection+"/"+hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
             String.Join(",",read.Ids.Select((id,i)=>id+(read.Enhanced[i]?"+":"")));
         ShowDraftLayer(client,key,read.Ids.Length*320,128,()=>DraftLayer(read,hero),false,true);
     }
@@ -114,25 +113,21 @@ namespace LaneCoach {
             var values=who+"   ·   "+(f==null?"집계 없음":f.Grade+"    승률 "+f.Rate+"    "+f.Count.ToString("N0")+"건");
             string reason=CounterKind(id);
             if(reason!="")reason+=" · "+item.Tip;
-            foreach(var line in new[]{Text(subject,19,on?green:white,true),Text(values,16,grey),Text(reason==""?item.Tip:reason,reason.Length>23?13:15,gold)}){
-                line.Height=25;line.TextTrimming=TextTrimming.CharacterEllipsis;lines.Children.Add(line);
+            foreach(var line in new[]{Text(subject,17,on?green:white,true),Text(values,14,grey),Text(reason==""?item.Tip:reason,reason.Length>23?13:14,gold)}){
+                line.Height=21;line.TextTrimming=TextTrimming.CharacterEllipsis;lines.Children.Add(line);
             }
-            row.Children.Add(new Border{Width=312,Height=93,Margin=new Thickness(4,3,4,3),Padding=new Thickness(12,7,12,7),
+            row.Children.Add(new Border{Width=312,Height=72,Margin=new Thickness(4,4,4,2),Padding=new Thickness(11,3,11,3),
                 Background=B(on?"FA183D35":"FA132326"),BorderBrush=on?green:grey,BorderThickness=new Thickness(1),
                 CornerRadius=new CornerRadius(9),Child=lines});
         }
         var panel=new StackPanel();
-        string headline="추천   "+PickLine(advice,read.Ids,read.Arc)+"      ·      "+advice.Reason;
-        if(hero!=0)headline+="       /       "+SkillSummary(hero);
-        panel.Children.Add(new Border{Height=29,Background=B("FA102024"),CornerRadius=new CornerRadius(6),
-            Margin=new Thickness(4,0,4,0),Padding=new Thickness(10,1,10,1),Child=new Viewbox{StretchDirection=StretchDirection.DownOnly,
-            Child=Text(headline,17,green,true)}});
+        panel.Children.Add(ChoiceHeader(read,advice,hero));
         panel.Children.Add(row);
         return panel;
     }
     void ShowDraftLayer(D.Rectangle client,string key,int width,int height,Func<FrameworkElement> make,bool skill=false,bool items=false){
         if(draftOverlay==null){
-            draftOverlay=new Window{Title="데드락 코치 · 아이템 안내",WindowStyle=WindowStyle.None,
+            draftOverlay=new Window{Title="데드락 코치 · 스킬 및 아이템 안내",WindowStyle=WindowStyle.None,
                 WindowStartupLocation=WindowStartupLocation.Manual,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,
                 Background=Brushes.Transparent,ShowActivated=false,IsHitTestVisible=false,Topmost=true,ShowInTaskbar=false,
                 Focusable=false,FontFamily=win.FontFamily};

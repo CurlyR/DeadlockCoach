@@ -134,22 +134,6 @@ namespace LaneCoach {
         string text=CurrentUpgrades(hero,false);
         return RoundLabel+"  "+(text.Length<=33?text:CurrentUpgrades(hero,true));
     }
-    FrameworkElement SkillLayer(int hero){
-        var body=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        body.Children.Add(Text(DraftWho(hero)+"   ·   "+RoundLabel+"   ·   강화 목표 "+BrawlPlan.Points(PlannedRound)+"점",16,green,true));
-        var rows=brawlPlans[hero].Steps(PlannedRound,lessons[hero],false);
-        for(int i=0;i<rows.Length;i+=2){
-            var label=Text(String.Join("   →   ",rows.Skip(i).Take(2)),18,white,true);
-            body.Children.Add(new Viewbox{Height=26,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,Child=label});
-        }
-        return new Border{Background=B("F3102023"),BorderBrush=B("47796D"),BorderThickness=new Thickness(1),
-            CornerRadius=new CornerRadius(9),Padding=new Thickness(13,7,13,7),Child=body};
-    }
-    void DisplaySkills(System.Drawing.Rectangle client){
-        int hero=DraftHeroId;
-        string key="skills/"+hero+"/"+RoundLabel;
-        int count=brawlPlans[hero].Steps(PlannedRound,lessons[hero],true).Length;
-        ShowDraftLayer(client,key,445,count>2?95:69,()=>SkillLayer(hero),true);
-    }
+
  }
 }

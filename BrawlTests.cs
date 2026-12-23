@@ -44,10 +44,25 @@ namespace LaneCoach {
         c.mini=false;
         Assert(c.draftContent.ActualHeight<745,"upgrades and choices fit");
         c.RenderShot(c.DraftLayer(sampleDraft,13),960,128,"brawl-pick");
-        c.RenderShot(c.SkillLayer(13),445,69,"brawl-skills");
+        c.RenderShot(c.BrawlStrip(13,null,false),460,105,"brawl-skills");
+        c.RenderShot(c.BrawlStrip(13,sampleDraft,true,true),460,72,"brawl-compact");
+        c.RenderShot(c.BrawlStrip(13,null,false,true),460,72,"brawl-wait");
+        c.RenderShot(c.DraftLayer(sampleDraft,0),960,128,"brawl-unidentified");
+        Assert(c.BrawlStripAllowed&&c.ChoiceText(sampleDraft,13,false).Contains("위쪽")&&
+            c.ChoiceText(sampleDraft,13,true).Contains("2번")&&c.BrawlUpgradeText(13,true).Contains("3번"),
+            "both skills and the right item position in the persistent layout");
+        Assert(c.Btn("PreviewOverlay").Visibility==Visibility.Visible,"Brawl layout preview accessible");
+        c.PreviewOverlay();c.Shot("brawl-preview");
+        Assert(c.Get<StackPanel>("BrawlPreview").Visibility==Visibility.Visible&&
+            c.Get<StackPanel>("RegularPreview").Visibility==Visibility.Collapsed&&
+            c.Get<Border>("BrawlChoicesPreview").Child!=null&&c.Get<Border>("ModalCard").ActualHeight<850,
+            "Brawl layout preview");
+        c.ClosePanel();
         c.expandedMap=true;c.UpdateDraft(true,D.Rectangle.Empty,114);c.expandedMap=false;
         c.BreakWindowReads(false);c.UpdateDraft(false,D.Rectangle.Empty,116);
         Assert(c.draftHeld&&c.liveDraft==null&&c.draftChoices.Count==3&&c.miniRecommendation=="","hold prior choices only on dashboard");
+        Assert(c.ManualComparison()==null&&!c.ChoiceText(null,13,false).Contains("독성탄"),
+            "no unconfirmed picks in persistent layout after tab");
         c.BreakWindowReads(true);c.nextDraft=300;c.SetOverlay(false);c.UpdateDraft(true,D.Rectangle.Empty,210);
         c.AcceptDraft(sampleDraft,210.1);c.AcceptDraft(null,210.8);
         Assert(c.draftHeld&&c.liveDraft==null&&c.draftChoices.Count==3,"return waits for new evidence");
@@ -80,6 +95,11 @@ namespace LaneCoach {
         var end=new ModeRead(PlayMode.Unknown,ModeCue.End);
         c.ModeSample(end,230,-1);c.ModeSample(end,230.7,-1);
         Assert(!c.DraftActive&&c.CurrentHero==null&&c.SelectedRound==0&&c.draftChoices.Count==0,"reset between matches");
+        c.PreviewOverlay();
+        Assert(!c.BrawlStripAllowed&&c.Get<StackPanel>("RegularPreview").Visibility==Visibility.Visible&&
+            c.Get<StackPanel>("BrawlPreview").Visibility==Visibility.Collapsed&&c.Get<Border>("ModalCard").Width==740,
+            "regular preview restored after a Brawl");
+        c.ClosePanel();
         c.draftMode.SelectedIndex=1;
         c.ModeSample(mid,232,-1);c.ModeSample(mid,232.7,-1);
         Assert(c.DraftActive&&c.SelectedRound==2,"round detection in pinned Brawl");
@@ -90,7 +110,7 @@ namespace LaneCoach {
         c.AcceptHero(15,235);c.AcceptHero(15,235.5);
         c.ModeSample(queue,236,-1);c.ModeSample(queue,236.7,-1);
         c.AcceptHero(15,237);c.AcceptHero(15,237.6);
-        Assert(c.DraftActive&&c.DraftHeroId==0,"queue must not lock a hideout hero");
+        Assert(c.DraftActive&&!c.BrawlStripAllowed&&c.DraftHeroId==0,"queue must not lock a hideout hero");
         c.ModeSample(mid,238,-1);c.ModeSample(mid,238.6,-1);
         c.AcceptHero(13,239);c.AcceptHero(13,239.6);
         Assert(c.DraftHeroId==13,"identify actual match hero after queue");

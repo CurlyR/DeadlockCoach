@@ -55,7 +55,7 @@ namespace LaneCoach {
         at(527);manualPin=new Point(120,240);currentDest="";ToggleSlot(0);
         Assert(slotDue[0]==827&&manualPin.HasValue,"08:47 to 13:47, keep custom pin");
         var layer=Get<Canvas>("SlotSites");
-        Assert(layer.Children[0].Opacity<.5&&layer.Children[1].Opacity==1,"dim only recorded site");
+        Assert(layer.Children[0].Opacity==0&&layer.Children[1].Opacity==1,"hide only recorded site");
         ToggleSlot(1);ToggleSlot(1);Assert(slotDue[1]==0&&slotDue[0]==827,"cancel a single site");
         at(551);ToggleSlot(2);feedbackUntil=-100;at(551);
         Assert(nextSlot==0&&slotDue[2]==851&&Txt("SlotStatus").Text.Contains("04:36"),"two independent camp timers");
@@ -68,7 +68,7 @@ namespace LaneCoach {
         Assert(nearSlot<0,"uncertain plaza position");
         flipped=true;pos=new D.PointF((float)(2*SlotCenterX-bell.X)/424,1-pos.Y);
         ObserveSlotPosition(pos,2);ObserveSlotPosition(pos,2.3);at(551);
-        Assert(nearSlot==0&&slotDue[0]==827&&overlaySlots.Children[0].Opacity<.5,"clock and camp rotate together");
+        Assert(nearSlot==0&&slotDue[0]==827&&overlaySlots.Children[0].Opacity==0,"clock and camp rotate together");
         flipped=false;manualPin=null;currentDest="";
         at(826);Assert(nextSlot==0&&Txt("SlotStatus").Text.Contains("00:01"),"game clock countdown");
         Assert(((TextBlock)liveCard.FindName("Left")).Text.Contains("00:01"),"next slot in overlay");

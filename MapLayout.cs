@@ -84,8 +84,8 @@ namespace LaneCoach {
         foreach(string line in new[]{
             "Tab을 누르면 직전 미니맵을 최대 5초간 확대해요. 지도 방향이나 배치를 확인할 수 없으면 위치를 표시하지 않아요.",
             "초록 실선은 캠프 후보, 파란 점선은 라인 복귀 방향이에요. 벽과 층은 직접 확인하고 적이 보이면 복귀하세요.",
-            "캠프 몬스터와 같은 무리의 슬롯머신을 모두 정리한 뒤 Ctrl + Shift + F6으로 기록해요. 같은 자리에서 다시 누르면 취소돼요.",
-            "소형 1분 25초  ·  중형 4분 40초  ·  대형 5분 20초 뒤 재확인하세요. 상자와 황금상에는 이 시간을 적용하지 않아요."
+            "캠프 아이콘이 사라지면 자동으로 시간을 재요. 직접 기록하거나 취소하려면 근처에서 Ctrl + Shift + F6을 누르세요.",
+            "큰 지도에서는 Ctrl + Shift + 클릭으로 기록·취소해요. 소형 1분 25초 · 중형 4분 40초 · 대형 5분 20초 뒤 확인하세요."
         }){
             var tip=Text(line,15,grey);
             tip.Margin=new Thickness(0,3,0,3);body.Children.Add(tip);
@@ -208,7 +208,9 @@ namespace LaneCoach {
     double campUntil=-100,lastCampKey=-100;
     bool hotCamp,campRequested;
     void ResetMapLayoutMatch(){
-        lastMapTick=-1;Array.Clear(campDue,0,campDue.Length);campUntil=-100;lastCampKey=-100;
+        lastMapTick=lastDashboardTick=-1;Array.Clear(campDue,0,campDue.Length);
+        foreach(var watch in campWatch)watch.Reset();
+        Array.Clear(estimatedCamp,0,estimatedCamp.Length);campUntil=-100;lastCampKey=-100;
         ForgetShot();
     }
     void CampKey(bool enable){
@@ -231,12 +233,23 @@ namespace LaneCoach {
     }
     void MarkNearestCamp(){
         D.Rectangle client;
-        if(!GameClock.ActiveClient(out client)||!MapAligned||client!=lastClient||DraftActive||
-           !IntelSafe||!ClockMoving||Now-lastCampKey<.55||mapSettings[7]==0)return;
+        if(!GameClock.ActiveClient(out client)||DraftActive||Respawning||
+           !ClockMoving||Now-lastCampKey<.55||mapSettings[7]==0)return;
         lastCampKey=Now;
-        int i=KnownOrientation&&guardVotes>0&&lootHits>=2&&LootFresh(Now)?NearestCamp(lootMe,flipped):-1;
+        int i=MapAligned&&client==lastClient&&KnownOrientation&&lootFlip==flipped&&
+            lootHits>=2&&Now-lootAt<.8?NearestCamp(lootMe,flipped):-1;
         if(i<0){CampMessage("캠프 중앙에서 다시 시도하세요");return;}
         ToggleCamp(i,clock.Time(Now));
+    }
+    void MarkDashboardCamp(Point p){
+        if(DraftActive||mapSettings[7]==0||MapSuspended)return;
+        int i=NearestCamp(p,flipped);
+        bool frozen=!foreground&&Now-awayAt<=5&&clock.FreshAt(awayAt);
+        int s=clock.Time(Now);
+        if(i<0)CampMessage("캠프 중앙을 클릭하세요");
+        else if(!ClockReady&&!frozen&&!CampCooling(i,s))CampMessage("경기 시계를 먼저 연결하세요");
+        else ToggleCamp(i,s);
+        PaintHud(s);
     }
     bool CampCooling(int i,int seconds){
         int left=campDue[i]-seconds;
@@ -244,15 +257,16 @@ namespace LaneCoach {
     }
     void UpdateCampTimers(int seconds){
         for(int i=0;i<campDue.Length;i++)if(campDue[i]>0&&!CampCooling(i,seconds)){
-            campDue[i]=0;lastMapTick=-1;
+            if(seconds<campDue[i]-jungle[i].Cooldown)campWatch[i].Reset();
+            SetCamp(i,0,false);
         }
     }
     void ToggleCamp(int i,int seconds){
         var site=jungle[i];
         if(seconds<site.Start){CampMessage("아직 등장 전이에요");return;}
         bool undo=CampCooling(i,seconds);
-        lastMapTick=-1;
-        campDue[i]=undo?0:seconds+site.Cooldown;
+        campWatch[i].Reset();
+        SetCamp(i,undo?0:seconds+site.Cooldown,false);
         CampMessage(site.Label+(undo?" 기록 취소":" · "+Stamp(campDue[i])+" 재확인"));
     }
     sealed class MapShot {
@@ -268,7 +282,7 @@ namespace LaneCoach {
     MapShot lastShot;
     Viewbox tabLayer;
     Canvas campLayer;
-    int lastTabAge=-1,lastTabTime=-1,lastMapTick=-1;
+    int lastTabAge=-1,lastTabTime=-1,lastMapTick=-1,lastDashboardTick=-1;
     bool previousTab,suppressRoute;
     void ForgetShot(){
         lastShot=null;lastTabAge=lastTabTime=-1;
@@ -279,7 +293,7 @@ namespace LaneCoach {
     void Snapshot(D.Rectangle client){
         // Do not keep another screenshot: reuse only the already-cropped
         // dashboard bitmap, retaining at most one immutable frame.
-        if(mapSettings[5]==0||!MapAligned||lastClient!=client||guardVotes<=0||Now-goodTime>.8){
+        if(mapSettings[5]==0||!MapAligned||lastClient!=client||guardVotes<0||Now-goodTime>.8){
             ForgetShot();return;
         }
         bool laneKnown=!tracking||movement.Lane>=0&&Now-movement.LastPlayer<3;
@@ -308,7 +322,7 @@ namespace LaneCoach {
         int choice=-1;double best=double.MaxValue;
         for(int i=0;i<jungle.Length;i++){
             var site=jungle[i];
-            if(site.Tier>1||s<site.Start||!demo&&CampCooling(i,s))continue;
+            if(site.Tier>1||s<site.Start||!demo&&(CampCooling(i,s)||mapSettings[7]==1&&campWatch[i].Empty))continue;
             Point spot=site.At(view.Flip);
             double fromHome=(spot-HomeGuards[view.Side]).Length;
             double dist=(spot-view.Player).Length;
@@ -334,9 +348,15 @@ namespace LaneCoach {
         layer.Children.Add(new System.Windows.Shapes.Polygon{Fill=color,
             Points=new PointCollection{end,end-dir*7+normal*4,end-dir*7-normal*4}});
     }
-    static bool MapLabel(Canvas layer,List<Rect> used,Point p,string word,Brush color,int width){
-        foreach(int offset in new[]{-28,9,-9}){
-            var rect=new Rect(Math.Max(1,Math.Min(423-width,p.X-width*.5)),p.Y+offset,width,19);
+    static bool MapLabel(Canvas layer,List<Rect> used,Point p,string word,Brush color,int width,bool timer=false){
+        var offsets=timer?new[]{new Point(0,-28),new Point(0,9),new Point(31,-9.5),new Point(-31,-9.5),
+            new Point(-17,-28),new Point(17,-28),new Point(-17,9),new Point(17,9),
+            new Point(-27,-28),new Point(27,-28),new Point(-27,9),new Point(27,9),
+            new Point(-31,-28),new Point(31,-28),new Point(-31,9),new Point(31,9),
+            new Point(0,-41),new Point(0,22)}:
+            new[]{new Point(0,-28),new Point(0,9),new Point(0,-9)};
+        foreach(var offset in offsets){
+            var rect=new Rect(Math.Max(1,Math.Min(423-width,p.X+offset.X-width*.5)),p.Y+offset.Y,width,19);
             if(rect.Y<0||rect.Bottom>424||used.Any(a=>a.IntersectsWith(rect)))continue;
             var label=Text(word,12,color,true);label.TextAlignment=TextAlignment.Center;
             var holder=new Border{Background=ink,BorderBrush=color,BorderThickness=new Thickness(.65),
@@ -346,22 +366,49 @@ namespace LaneCoach {
         return false;
     }
     void CampLabels(Canvas layer,List<Rect> used,int s,bool flip,bool detail){
+        if(!campDue.Any(t=>t>s))return;
+        // Dark labels must not cover other native icons in the next capture.
+        var avoid=new List<Rect>(used);
+        foreach(var location in jungle.Select(j=>j.At(flip)).Concat(
+            Enumerable.Range(0,slotSites.Length).Select(i=>SoloPosition(i,flip))))
+            avoid.Add(new Rect(location.X-6,location.Y-6,12,12));
+        int remaining=detail?8:mapSettings[8]==1?1:3;
         var recorded=Enumerable.Range(0,jungle.Length).Where(i=>CampCooling(i,s))
-            .OrderBy(i=>campDue[i]).Take(detail?8:mapSettings[8]==1?1:3);
+            .OrderBy(i=>estimatedCamp[i]).ThenByDescending(i=>s-campDue[i]+jungle[i].Cooldown<12)
+            .ThenBy(i=>campDue[i]);
         foreach(int i in recorded){
             var spot=jungle[i].At(flip);
             Brush color=campDue[i]-s<=30?gold:green;
-            if(MapLabel(layer,used,spot,Stamp(campDue[i]-s),color,43))Ring(layer,spot.X,spot.Y,7,color,1.65);
+            if(!MapLabel(layer,avoid,spot,Stamp(campDue[i]-s),color,43,true))continue;
+            used.Add(avoid[avoid.Count-1]);
+            // A full ring at a shared floor can cross a neighbouring vault.
+            bool close=slotSites.Any(site=>(site.Center-jungle[i].Position).Length<13);
+            if(close){
+                var dot=new System.Windows.Shapes.Ellipse{Width=5,Height=5,Fill=color};
+                Put(layer,dot,spot.X-2.5,spot.Y-2.5);
+            }else Ring(layer,spot.X,spot.Y,7,color,1.65);
+            if(--remaining==0)break;
         }
     }
+    void PaintDashboardCamps(int s){
+        bool clear=!DraftActive&&!MapSuspended&&IntelSafe&&mapSettings[7]==1&&
+            (clock.Manual||clock.Synced)&&(!MapLive||KnownOrientation&&guardVotes>=0);
+        int key=clear?2*s+(flipped?1:0):-2;
+        if(key!=lastDashboardTick){
+            lastDashboardTick=key;
+            var layer=Get<Canvas>("CampSites");layer.Children.Clear();
+            if(clear)CampLabels(layer,new List<Rect>(),s,flipped,true);
+        }
+        if(!DraftActive&&IntelSafe&&Now<campUntil)Txt("SlotStatus").Text=campMessage;
+    }
     void PaintCamps(int s,bool aligned){
-        bool clear=aligned&&IntelSafe&&mapSettings[7]==1&&KnownOrientation&&guardVotes>0&&ClockReady;
+        bool clear=aligned&&IntelSafe&&mapSettings[7]==1&&KnownOrientation&&guardVotes>=0&&ClockReady;
         int key=clear?4*s+2*mapSettings[8]+(flipped?1:0):-2;
         if(lastMapTick!=key){
             lastMapTick=key;campLayer.Children.Clear();
             if(clear)CampLabels(campLayer,new List<Rect>(),s,flipped,false);
         }
-        if(clear&&Now<campUntil){
+        if(IntelSafe&&ClockReady&&Now<campUntil){
             var feedback=(TextBlock)liveCard.FindName("Action");
             feedback.Text=campMessage;feedback.Foreground=green;
         }

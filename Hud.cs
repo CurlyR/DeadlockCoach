@@ -20,6 +20,8 @@ namespace LaneCoach {
     public int Height,Flip=-1,WaveMask,BridgeMask,Alignment;
     public D.Rectangle Client;
     public MapEvidence Intel;
+    public sbyte[] Camps;
+    public bool CampsFlipped;
     public bool AlternateChecked;
     public int AlternateAlignment;
     public D.PointF Me=new D.PointF(-1,-1);
@@ -46,7 +48,7 @@ namespace LaneCoach {
         try{using(var g=D.Graphics.FromImage(bmp))g.CopyFromScreen(x,y,0,0,bmp.Size);return bmp;}
         catch{bmp.Dispose();throw;}
     }
-    public static ViewFrame Frame(Region map,bool readWaves,bool preview=false,Region? other=null) {
+    public static ViewFrame Frame(Region map,bool readWaves,bool preview=false,Region? other=null,bool? campSide=null) {
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr win=ForegroundGame();
@@ -75,6 +77,10 @@ namespace LaneCoach {
                     frame.Others=Visitors.Find(crop);
                     frame.BridgeMask=BridgeReader.Find(crop);
                     frame.Intel=MapIntelReader.Read(crop);
+                    if(campSide.HasValue&&frame.Alignment>=0){
+                        frame.CampsFlipped=campSide.Value;
+                        frame.Camps=Coach.ReadCampIcons(crop,frame.CampsFlipped);
+                    }
                     if(readWaves)frame.WaveMask=Waves.Find(crop);
                 }
             }
@@ -100,8 +106,9 @@ namespace LaneCoach {
         frameBusy=true;
         nextFrame=now+((clock.Manual||clock.Game)?.23:.90);
         var version=framesVersion;Region radar=map;bool readWaves=returnOn;Region? other=OtherLayout(now);
+        bool? campSide=mapSettings[7]==1&&ClockMoving&&clock.Time(now)>=120?(bool?)flipped:null;
         ThreadPool.QueueUserWorkItem(delegate{
-            var data=GameClock.Frame(radar,readWaves,preview,other);
+            var data=GameClock.Frame(radar,readWaves,preview,other,campSide);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 frameBusy=false;
                 if(version!=framesVersion||data==null)return;
@@ -158,6 +165,7 @@ namespace LaneCoach {
         }
         ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);UpdateCampTimers(s);
         PaintIntel(Get<Canvas>("IntelSites"),s,MapAligned);
+        PaintDashboardCamps(s);
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);
         DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);PaintCounters();
@@ -236,7 +244,11 @@ namespace LaneCoach {
         Bind("CashZone",()=>{editExtra=0;editMoney=true;Modal("HudPane","보유 영혼 인식 영역");Calibrate(0,0,0);});
         var grid=Get<Grid>("MapArea");
         grid.MouseLeftButtonDown+=(o,e)=>{
-            if((System.Windows.Input.Keyboard.Modifiers&System.Windows.Input.ModifierKeys.Shift)!=0)return;
+            var keys=System.Windows.Input.Keyboard.Modifiers;
+            if(keys==(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift)){
+                e.Handled=true;MarkDashboardCamp(e.GetPosition(grid));return;
+            }
+            if((keys&System.Windows.Input.ModifierKeys.Shift)!=0)return;
             hidePins=false;manualPin=e.GetPosition(grid);currentDest="";DrawTarget(clock.Time(Now));
         };
         grid.MouseRightButtonDown+=(o,e)=>{manualPin=null;currentDest="";DrawTarget(clock.Time(Now));};

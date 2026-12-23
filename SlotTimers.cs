@@ -3,7 +3,7 @@ using System.Windows;
 
 namespace LaneCoach {
  partial class Coach {
-    // Manual records override single-machine estimates from MapIntel.
+    // Manual records override estimates from the visible minimap.
     const int SlotCooldown=300;
     readonly int[] slotDue=new int[slotSites.Length];
     int nextSlot=-1,nearSlot=-1,nearHits;
@@ -13,6 +13,9 @@ namespace LaneCoach {
     bool SlotsEnabled{get{return !hidePins&&slotDisplay!=SlotDisplay.Off;}}
     void ResetSlots(){
         Array.Clear(slotDue,0,slotDue.Length);
+        Array.Clear(editedSlotUntil,0,editedSlotUntil.Length);
+        Array.Clear(predictedSlot,0,predictedSlot.Length);
+        foreach(var watch in slotWatch)watch.Reset();
         nearStamp=feedbackUntil=lastSlotKey=-100;nextSlot=nearSlot=-1;
         nearHits=0;slotFeedback=slotNotice="";
     }
@@ -75,7 +78,10 @@ namespace LaneCoach {
         for(int i=0;i<slotDue.Length&&timed;i++){
             if(slotDue[i]==0)continue;
             int left=slotDue[i]-s;
-            if(left<=-6||left>SlotCooldown+2||s<480){slotDue[i]=0;continue;}
+            if(left<=-6||left>SlotCooldown+2||s<480){
+                if(left>SlotCooldown+2||s<480)slotWatch[i].Reset();
+                slotDue[i]=predictedSlot[i]=0;continue;
+            }
             if(left<=0){ready=slotSites[i].Name+" · 슬롯머신 재확인";continue;}
             if(nextSlot<0||slotDue[i]<slotDue[nextSlot])nextSlot=i;
         }
