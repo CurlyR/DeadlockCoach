@@ -70,7 +70,7 @@ namespace LaneCoach {
     }
     void UpdateHero(bool active,double now){
         heroSignal.Expire(now);
-        bool eligible=active&&autoHero&&hudOn&&(!Blocking||BrowsingBuilds)&&!Respawning&&!expandedMap;
+        bool eligible=active&&autoHero&&hudOn&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!expandedMap;
         BuildHotkey(eligible&&!Blocking&&CurrentHero!=null);
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;
@@ -82,7 +82,7 @@ namespace LaneCoach {
             if(closing)return;
             win.Dispatcher.BeginInvoke(new Action(delegate{
                 heroBusy=false;
-                if(closing||!autoHero||!hudOn||!foreground||(Blocking&&!BrowsingBuilds)||Respawning||expandedMap||
+                if(closing||!autoHero||!hudOn||!foreground||(Blocking&&!BrowsingBuilds&&!BrowsingDraft)||Respawning||expandedMap||
                    epoch!=heroEpoch||version!=framesVersion||gen!=clock.Generation||Now-now>1.1)return;
                 AcceptHero(id,now);
                 if(heroSignal.Id==0&&id>0)nextHeroScan=now+.48;

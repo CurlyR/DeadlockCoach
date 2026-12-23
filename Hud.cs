@@ -156,11 +156,11 @@ namespace LaneCoach {
             Txt("MainTip").Text=(n>=goalCost?"안전하면 첫 아이템을 사요":n>=0?"다음 병사와 영혼을 챙겨요":"첫 웨이브 뒤 잔액을 확인해요");
             Txt("Detail").Text=(n>=goalCost?"보유 영혼이 구매 목표에 도달했어요. 상점에 다녀온 뒤 먹을 수 있는 다음 병사를 확인해요.":n>=0?"상대가 장전할 때 짧게 압박해요. 우리 병사가 쓰러지면 상대의 공중 구슬을 쏴서 영혼을 뺏어요.":"보유 영혼이 목표에 도달했는지 직접 확인해요. 부족하면 다음 병사를 잡고 공중 구슬도 쏘세요.");
         }
-        ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);
+        ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);UpdateCampTimers(s);
         PaintIntel(Get<Canvas>("IntelSites"),s,MapAligned);
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);
-        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);
+        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);PaintCounters();
         if(previewCard!=null&&currentGoal>=0&&Blocking&&Get<StackPanel>("OverlayPane").Visibility==Visibility.Visible)
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }

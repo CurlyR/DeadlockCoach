@@ -18,11 +18,14 @@ if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
 if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs','WaveTests.cs','FarmingTests.cs','VitalsTests.cs','LootTests.cs','PlanTests.cs','ToolsTests.cs','MapGuardTests.cs','GuideTests.cs','AutoEventTests.cs','MapIntelTests.cs','ShopIntelTests.cs')}
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
+$lib+=@("/resource:patches.tsv,patches.tsv","/resource:draft-items.tsv,draft-items.tsv","/resource:draft-stats.tsv,draft-stats.tsv")
+if($Test){$lib+=@("MapLayoutTests.cs","CounterTests.cs","PatchNotesTests.cs","DraftTests.cs","DraftReaderTests.cs")}
 if($Test){$lib+=@("HeroTests.cs","StatsTests.cs","BrokerTimingTests.cs")}
 $lib+=@("/resource:broker.tsv,broker.tsv","/resource:stats.tsv,stats.tsv")
 $lib+=@("/resource:builds.tsv,builds.tsv","/resource:hero-signatures.tsv,hero-signatures.tsv")
 $lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
 $src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
+$src+=@('MapLayout.cs','PatchNotes.cs','CounterCoach.cs','DraftStats.cs','Draft.cs','DraftReader.cs','DraftLive.cs')
 $src+=@('CoachStats.cs','StatsFeed.cs','Broker.cs','BrokerTiming.cs')
 $src+=@('HeroBuilds.cs','FirstMatch.cs','HeroReader.cs','HeroCoach.cs')
 $src+=@('QuickBuy.cs','QuickSetting.cs','RiftReader.cs','Shop.cs','Rift.cs','SlotMachines.cs')

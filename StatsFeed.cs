@@ -10,7 +10,7 @@ using System.Text;
 using System.Xml;
 
 namespace LaneCoach {
-    internal static class StatsFeed {
+    internal static partial class StatsFeed {
         const string Api="https://api.deadlock-api.com/v1/analytics/";
         const long BrokerStart=1797976474L, BrokerEnd=1798272000L;
         static readonly CultureInfo Inv=CultureInfo.InvariantCulture;

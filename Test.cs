@@ -328,6 +328,7 @@ namespace LaneCoach{
         Shot("home");
         CheckBuildGuide();
         CheckStats();CheckBrokerTiming();
+        CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckUnifiedView();

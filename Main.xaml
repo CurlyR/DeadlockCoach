@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- WindowStyle="None" ResizeMode="NoResize" Title="데드락 코치 · 일반전" Width="1888" Height="944" Background="#0E1719"
+ WindowStyle="None" ResizeMode="NoResize" Title="데드락 코치 · 일반전과 길거리 난투" Width="1888" Height="944" Background="#0E1719"
  FontFamily="Segoe UI, Malgun Gothic" FontSize="15" Foreground="#F4F2E9" WindowStartupLocation="Manual" UseLayoutRounding="True">
  <Window.Resources>
   <SolidColorBrush x:Key="Mist" Color="#A9BBBC"/>
@@ -59,9 +59,10 @@
      </Viewbox>
      <TextBlock FontSize="23" FontWeight="Bold" Margin="13,0,0,1" VerticalAlignment="Center" Text="데드락 코치"/>
      <Border Width="1" Height="20" Background="#3B4E4E" Margin="18,2,18,0"/>
-     <TextBlock Text="일반전" Foreground="#BDCDCA" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
+     <Button x:Name="DraftBtn" Content="길거리 난투" Padding="12,8" Foreground="#F5CB93" Background="#3D3428" ToolTip="길거리 난투 전용 아이템 비교와 자동 인식 설정"/>
+     <Button x:Name="PatchBtn" Content="패치 노트" Margin="7,0,0,0" Padding="12,8" Background="#203338" ToolTip="한국어 패치 노트와 Steam 공지"/>
     </StackPanel>
-    <Border x:Name="Signal" ToolTip="시야에 잡힌 적의 이동을 추정해요. 모든 로밍을 감지하지는 못해요." Margin="335,0,0,0" Padding="21,10" CornerRadius="9" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#19272A"><TextBlock x:Name="Situation" MaxWidth="427" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16" Foreground="#C5DBD7"/></Border>
+    <Border x:Name="Signal" ToolTip="시야에 잡힌 적의 이동을 추정해요. 모든 로밍을 감지하지는 못해요." Margin="470,0,0,0" Padding="14,10" CornerRadius="9" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#19272A"><TextBlock x:Name="Situation" MaxWidth="319" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14" Foreground="#C5DBD7"/></Border>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,18,0">
      <Button x:Name="Guide" Content="자동 안내" Background="#28483D" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="자동 인식 설정과 팀 공유 문구"/>
      <Button x:Name="Tools" Content="경기 도구" Background="#203338" Foreground="{StaticResource Green}" Margin="0,0,6,0" ToolTip="보스·소생·집라인 기록과 체력·영혼 입력"/>
@@ -109,6 +110,7 @@
    <Grid Height="250" Margin="32,82,780,0" VerticalAlignment="Top">
     <Border x:Name="Sky" CornerRadius="16" Background="#182D2D" BorderThickness="1" BorderBrush="#354D4B"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,24,0">
+     <Button x:Name="CounterBtn" Content="카운터" Width="91" Height="37" Margin="0,0,9,0" Background="#EE16282D" Foreground="#F5CB93" BorderBrush="#776447" ToolTip="상대 영웅과 까다로운 상황별 대응 아이템"/>
      <Button x:Name="FirstMatch" Content="첫 판 길잡이" Width="129" Height="37" Padding="8,3" Background="#EE16282D" BorderBrush="#52736C" ToolTip="라인에 내리는 법부터 마지막 공격까지"/>
      <Button x:Name="Builds" Margin="9,0,0,0" Width="192" Height="37" Padding="9,3" Foreground="#A3F0CE" Background="#F122483E" BorderBrush="#699985" ToolTip="영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F">
       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,4,8,0"/><Viewbox MaxWidth="148" Height="24" StretchDirection="DownOnly"><TextBlock x:Name="BuildBadge" Text="영웅 빌드 번호"/></Viewbox></StackPanel>
@@ -179,9 +181,10 @@
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Height="40" VerticalAlignment="Top">
        <Button x:Name="Flip" FontSize="14" Foreground="{StaticResource Gold}" Padding="6,3" ToolTip="노란 라인이 어느 쪽인지 게임에 맞추세요" Content="노랑 왼쪽 ⇄"/>
+       <Button x:Name="MapLayoutBtn" FontSize="14" Padding="8,3" Foreground="{StaticResource Green}" Content="미니맵 설정" Background="#203B36"/>
        <Button x:Name="Tune" FontSize="14" Padding="9,3" Content="영역 조절"/>
       </StackPanel>
-      <Viewbox Margin="219,0,186,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
+      <Viewbox Margin="210,0,286,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
        <TextBlock x:Name="SlotStatus" Foreground="#DEBAFF" FontWeight="SemiBold" FontSize="15"/>
       </Viewbox>
       <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제">
@@ -268,6 +271,10 @@
        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
        <TextBlock x:Name="OverlaySaveError" Style="{StaticResource Sub}" Foreground="{StaticResource Gold}" Visibility="Collapsed" Text="표시 설정을 저장하지 못해 이번 실행에만 적용해요."/>
       </StackPanel>
+      <StackPanel x:Name="DraftPane" Visibility="Collapsed"/>
+      <StackPanel x:Name="MapLayoutPane" Visibility="Collapsed"/>
+      <StackPanel x:Name="CounterPane" Visibility="Collapsed"/>
+      <StackPanel x:Name="PatchPane" Visibility="Collapsed"/>
       <StackPanel x:Name="BrokerPane" Visibility="Collapsed">
        <Grid Height="46">
         <TextBlock x:Name="BrokerStamp" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontSize="15"/>

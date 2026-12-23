@@ -120,6 +120,7 @@ namespace LaneCoach {
         Render(true);
     }
     void HideOverlay(){
+        CampKey(false);ForgetShot();previousTab=false;
         if(overlay!=null&&overlay.IsVisible)overlay.Hide();
     }
     static Viewbox CreateCard(){
@@ -136,6 +137,8 @@ namespace LaneCoach {
         overlayIntel=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
         layers.Children.Add(overlayIntel);layers.Children.Add(overlayLoot);
         layers.Children.Add(overlaySlots);layers.Children.Add(overlayPins);
+        campLayer=new Canvas{Width=424,Height=424,ClipToBounds=true,IsHitTestVisible=false};
+        layers.Children.Add(campLayer);
         overlayMap=new Viewbox{Child=layers,Stretch=Stretch.Fill};
         overlayStage=new Canvas();
         overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
@@ -211,6 +214,10 @@ namespace LaneCoach {
             drawnTargets=targets;drewRisk=risk;drewPin=manualPin.HasValue;lastThreat=threat;
         }
         PaintCard(liveCard,seconds,risk,show,aligned);
+        bool compact=mapSettings[8]==1;
+        overlaySlots.Opacity=overlayIntel.Opacity=compact?0:1;
+        overlayLoot.Opacity=compact&&!LowHealth&&Now>=peekUntil?0:1;
+        PaintCamps(seconds,aligned);
     }
     void PaintCard(Viewbox card,int seconds,bool risk,bool show,bool aligned=true){
         bool stopped=clock.Manual?!clock.Running:clock.Paused;
@@ -285,12 +292,23 @@ namespace LaneCoach {
     }
     void UpdateOverlay(bool active,D.Rectangle client){
         bool regular=OverlayEnabled,notice=ShowBuildNotice;
-        if(!active||(!regular&&!notice)){HideOverlay();return;}
+        if(!active||DraftActive||(!regular&&!notice)){HideOverlay();return;}
         if(overlay==null)CreateOverlay();
         if(!overlay.IsVisible&&!PrepareOverlay()){HideOverlay();return;}
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
-        PositionOverlay(new OverlayLayout(client,map),src.CompositionTarget.TransformToDevice.M11,notice,regular);
+        double scale=src.CompositionTarget.TransformToDevice.M11;
+        CampKey(regular&&MapAligned&&ClockMoving&&mapSettings[7]==1&&IntelSafe&&last>=120);
+        if(regular&&expandedMap&&ShowTab(client,scale)){
+            if(!overlay.IsVisible)overlay.Show();
+            return;
+        }
+        if(!expandedMap){
+            if(previousTab){ForgetShot();previousTab=false;}
+            if(regular)Snapshot(client);else ForgetShot();
+        }else ForgetShot();
+        PositionOverlay(RegularLayout(client),scale,notice,regular);
+        liveCard.Opacity=mapSettings[4]/100.0;
         if(regular)PaintOverlay(last,MapAligned&&lastClient==client);
         if(!overlay.IsVisible)overlay.Show();
     }

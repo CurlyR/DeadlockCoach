@@ -83,7 +83,7 @@ namespace LaneCoach {
             if(Regex.IsMatch(s,"HEALINGAMPLIFIED|회복(량|효과)증가"))return "회복 증가 효과 확인";
             return "";
         }
-        OcrResult Recognize(Bitmap b){
+        internal OcrResult Recognize(Bitmap b){
             if(engine==null)engine=OcrEngine.TryCreateFromUserProfileLanguages();
             if(engine==null)return null;
             int w=b.Width,h=b.Height;
