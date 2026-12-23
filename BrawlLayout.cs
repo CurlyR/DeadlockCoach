@@ -75,10 +75,14 @@ namespace LaneCoach {
     FrameworkElement ChoiceHeader(DraftRead read,PickAdvice advice,int hero){
         var columns=Row(308,12,-1);columns.Width=read.Ids.Length*320-8;columns.Height=50;
         var item=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,8,0)};
-        bool covered=read.Covered>=0;
-        string label=covered?DraftPosition(read.Covered,true)+" 후보가 가려졌어요":advice.Reason;
+        string label=advice.Reason,choice=PickLine(advice,read.Ids,read.Arc);
+        if(read.Covered>=0){
+            label=DraftPosition(read.Covered,true)+(read.RetryTitle?" 후보 확인 중":" 후보가 가려졌어요");
+            choice=read.RetryTitle?String.Join("  ·  ",read.Ids.Select(id=>id==0?"?":draftItems[id].Name)):
+                "커서를 잠시 옮겨 주세요";
+        }
         item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+label,13,gold));
-        item.Children.Add(BrawlLine(covered?"커서를 잠시 옮겨 주세요":PickLine(advice,read.Ids,read.Arc),20,white));
+        item.Children.Add(BrawlLine(choice,read.RetryTitle?17:20,white));
         Add(columns,item,0);
         Add(columns,new Border{Width=1,Margin=new Thickness(0,8,0,8),Background=rule},1);
         var skills=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,12,0)};

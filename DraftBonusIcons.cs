@@ -87,7 +87,7 @@ namespace LaneCoach {
     }
     // Active items are circular. Compare only the fully visible cells,
     // centring and normalising both vectors over this same smaller area.
-    static int[] BonusInterior(){
+    static int[] RoundInterior(){
         var cells=new System.Collections.Generic.List<int>();
         int i=0;
         for(int y=0;y<12;y++)for(int x=0;x<12&&x-y<=6;x++){
@@ -96,16 +96,16 @@ namespace LaneCoach {
         }
         return cells.ToArray();
     }
-    static readonly int[] roundBonusCells=BonusInterior();
-    void RankRoundBonus(ref ShopItem best,ref double high,ref double second){
+    static readonly int[] roundCells=RoundInterior();
+    void RankRoundIcon(ShopItem[] catalog,ref ShopItem best,ref double high,ref double second){
         double sum=0,norm=0;
-        foreach(int i in roundBonusCells){sum+=vector[i];norm+=vector[i]*vector[i];}
-        int n=roundBonusCells.Length;
+        foreach(int i in roundCells){sum+=vector[i];norm+=vector[i]*vector[i];}
+        int n=roundCells.Length;
         norm-=sum*sum/n;
         if(norm<.02)return;
-        foreach(var item in ShopBook.All){
+        foreach(var item in catalog){
             double total=0,length=0,dot=0;
-            foreach(int i in roundBonusCells){
+            foreach(int i in roundCells){
                 double v=item.Features[i];
                 total+=v;length+=v*v;dot+=vector[i]*v;
             }
@@ -131,7 +131,7 @@ namespace LaneCoach {
         for(int dx=-2;dx<=2;dx+=2)for(int dy=-2;dy<=2;dy+=2)
         for(int extent=size-10;extent<=size;extent+=2){
             if(!Feature((x+dx)/160.0,(160-y-dy)/160.0,extent/160.0))continue;
-            if(circle)RankRoundBonus(ref best,ref high,ref second);
+            if(circle)RankRoundIcon(ShopBook.All,ref best,ref high,ref second);
             else Rank(ref best,ref high,ref second);
         }
         if(best!=null&&high>=.79&&high-second>=.09)uint.TryParse(best.Id,out bonus.Id);

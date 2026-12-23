@@ -2,6 +2,12 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 원형 아이콘과 브로커 후보 복구 · v1.12.4
+
+- 원형 아이콘의 네 모서리에 배경 장식이 섞일 수 있습니다. `DraftReader.cs`에서 기존 전체 비교가 불확실하면 `DraftBonusIcons.cs`의 안쪽 79칸을 같은 방식으로 정규화해 비교합니다. 주 아이템을 이 방법으로 복구할 때는 유사도 0.92 이상, 2순위와의 차이 0.10 이상을 요구합니다. 일반·전설과 브로커는 별도 목록을 사용합니다.
+- `DraftHeadings.cs`는 난투가 확인되었고 선택 문구와 서로 다른 아이콘 두 개가 보일 때만 제목 세 곳을 잘라 한 번에 읽습니다. 두 크기의 기존 판독과 설명창 확인을 먼저 시도합니다. 빠진 칸의 전체 이름과 다른 한 칸 이상의 아이콘·이름이 일치해야 하며, 충돌하는 판독이 있으면 추천하지 않습니다. 같은 프레임을 다시 읽어도 한 표로 계산합니다.
+- `RetryTitle`은 재판독 중인 칸과 나머지 두 이름을 안내합니다. 이 상태로 추천을 확정하거나 예전 후보를 되살리지 않습니다. `BrokerRecoveryTests.cs`는 원형 아이콘, 재판독 안내, 상점 제외, 모드 전환 방지와 3라운드 추천을 검사합니다. 선택 환경 변수 `COACH_BROKER_SAMPLE`은 새해 카운트다운·산타의 썰매·자정의 종소리가 있는 1920×1080 화면을 사용합니다. 원본을 배포하지 않습니다.
+
 ## 난투 설명창과 추가 아이템 · v1.12.3
 
 - `DraftHover.cs`는 난투가 확정된 뒤 원형 배치에만 사용합니다. 두 크기에서 모두 세 후보를 읽지 못하면 설명 문단이 겹친 칸과 남은 두 칸을 검사합니다. 기존 후보와 두 위치가 모두 맞으면 추천을 유지합니다. 처음부터 한 칸이 가려졌을 때는 위치 안내만 표시합니다. 일부만 읽은 화면으로 새 추천을 확정하지 않습니다. 보이는 위치·아이템이나 판독된 남은 리롤 횟수가 바뀌면 바로 해제합니다. 가려진 한 칸만 바뀌고 횟수를 못 읽었다면 커서를 옮긴 뒤에 확인할 수 있습니다.
@@ -283,16 +289,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.12.3` 다음 수정 버전을 `v1.12.4`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.4.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.12.4` 다음 수정 버전을 `v1.12.5`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.5.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.12.4"
+git commit -m "Release v1.12.5"
 git push origin main
-git tag -a v1.12.4 -m "Deadlock Coach v1.12.4"
-git push origin v1.12.4
+git tag -a v1.12.5 -m "Deadlock Coach v1.12.5"
+git push origin v1.12.5
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

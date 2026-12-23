@@ -133,7 +133,7 @@ namespace LaneCoach {
     void DisplayCovered(D.Rectangle client){
         var read=coveredDraft;
         int hero=DraftHeroId;
-        string key="covered/"+read.Covered+"/"+read.Broker+"/"+hero+"/"+RoundLabel;
+        string key="covered/"+read.Covered+"/"+read.Broker+"/"+hero+"/"+RoundLabel+"/"+read.RetryTitle+"/"+read.RewardKey();
         ShowDraftLayer(client,key,960,50,()=>ChoiceHeader(read,new PickAdvice(),hero),false,true);
     }
     void DisplayDraft(D.Rectangle client){

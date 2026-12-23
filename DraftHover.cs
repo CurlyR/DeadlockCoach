@@ -9,11 +9,12 @@ namespace LaneCoach {
     // A covered wheel is evidence of continuity only. It cannot vote for
     // a choice, enter Brawl mode, or be passed to the recommendation engine.
     public int Covered=-1,Rerolls=-1;
+    public bool RetryTitle; // A missing heading without a tooltip cannot preserve a prior pick.
     internal bool Rerolled(DraftRead prior){
         return prior!=null&&Rerolls>=0&&prior.Rerolls>=0&&prior.Rerolls!=Rerolls;
     }
     internal bool Continues(DraftRead prior){
-        if(Covered<0||prior==null||Rerolled(prior)||prior.Covered>=0||!prior.Arc||prior.Broker!=Broker||prior.Ids.Length!=3)return false;
+        if(RetryTitle||Covered<0||prior==null||Rerolled(prior)||prior.Covered>=0||!prior.Arc||prior.Broker!=Broker||prior.Ids.Length!=3)return false;
         for(int i=0;i<3;i++)if(i!=Covered&&Ids[i]!=prior.Ids[i])return false;
         return true;
     }
@@ -42,12 +43,15 @@ namespace LaneCoach {
         return rows.Length>=4&&rows.Any(p=>Math.Abs(p.Y-y)<.17)&&
             rows.Max(p=>p.Y)-rows.Min(p=>p.Y)>.105&&rows.Any(p=>p.Text.Length>=6);
     }
+    static bool WheelPrompt(Label[] parts,double step){
+        return parts.Any(p=>DraftAnchor.IsMatch(p.Text)||BrokerAnchor.IsMatch(p.Text)||
+            p.Y>.62&&Math.Abs(p.X-.5)<step*.42&&WheelButton.IsMatch(p.Text));
+    }
     internal static DraftRead CoveredWheel(Label[] parts,Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers){
         if(brokers==null||crop==null||parts.Length>130||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
         double step=426.0*crop.Height/(734*crop.Width);
         if(step<.17||step>.41)return null;
-        bool prompt=parts.Any(p=>DraftAnchor.IsMatch(p.Text)||BrokerAnchor.IsMatch(p.Text)||
-            p.Y>.62&&Math.Abs(p.X-.5)<step*.42&&WheelButton.IsMatch(p.Text));
+        bool prompt=WheelPrompt(parts,step);
         var titles=parts.Where(p=>p.H>=.015&&p.H<.091).Select(p=>Match(p,names)).Where(p=>p!=null).ToArray();
         for(int hidden=0;hidden<3;hidden++){
             if(!HasDescription(parts,.5+(hidden-1)*step,hidden==1?.30:.59,step))continue;

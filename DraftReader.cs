@@ -191,7 +191,8 @@ namespace LaneCoach {
             if(second!=null)return second;
         }
         if(primary.Any(p=>ShopAnchor.IsMatch(p.Text))||other!=null&&other.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
-        return CoveredWheel(primary,crop,names,brokers)??(other==null?null:CoveredWheel(other,crop,names,brokers));
+        return CoveredWheel(primary,crop,names,brokers)??(other==null?null:CoveredWheel(other,crop,names,brokers))??
+            RecoverHeadings(crop,names,brokers,primary,other);
     }
     DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers,out Label[] parts){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
@@ -220,18 +221,31 @@ namespace LaneCoach {
         }
     }
     uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker){
-        ShopItem best=null;double high=0,second=0;
-        for(int dx=-2;dx<=2;dx+=2)
-        for(int dy=-4;dy<=4;dy+=2)
-        for(int size=128;size<=140;size+=4){
-            if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
-            if(broker)RankBroker(ref best,ref high,ref second);
-            else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
+        // A circular active item can expose the animated background in
+        // all four corners. Keep full-tile matches first. Only retry a
+        // plausible but uncertain match, using stricter interior evidence.
+        for(int pass=0;pass<2;pass++){
+            ShopItem best=null;double high=0,second=0;
+            for(int dx=-2;dx<=2;dx+=2)
+            for(int dy=-4;dy<=4;dy+=2)
+            for(int size=128;size<=140;size+=4){
+                if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
+                if(pass==1){
+                    if(broker)RankRoundIcon(BrokerIndex.All,ref best,ref high,ref second);
+                    else{
+                        RankRoundIcon(ShopBook.All,ref best,ref high,ref second);
+                        RankRoundIcon(BrawlIndex.All,ref best,ref high,ref second);
+                    }
+                }else if(broker)RankBroker(ref best,ref high,ref second);
+                else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
+            }
+            if(best==null||high<.40)return 0;
+            double gap=pass==1?.10:!broker?.09:high>=.97?.08:high>=.90?.09:.12;
+            if(high<(pass==1?.92:.79)||high-second<gap)continue;
+            uint id;
+            return uint.TryParse(best.Id,out id)&&names.ContainsValue(id)?id:0;
         }
-        uint id;
-        double gap=!broker?.09:high>=.97?.08:high>=.90?.09:.12;
-        if(high<.79||high-second<gap||best==null||!uint.TryParse(best.Id,out id)||!names.ContainsValue(id))return 0;
-        return id;
+        return 0;
     }
  }
  static partial class GameClock {
