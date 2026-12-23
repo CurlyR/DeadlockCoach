@@ -11,16 +11,19 @@ namespace LaneCoach {
  internal sealed class DraftRead {
     public uint[] Ids;
     public bool[] Enhanced;
-    public bool Brawl,Specific,Arc;
+    public bool Brawl,Specific,Arc,Broker;
  }
 
  internal sealed class DraftReader {
     readonly CombatReader ocr=new CombatReader();
+    internal static string Key(string text){
+        return BuildHero.Normalize(text.Replace('’','\'').Trim().Trim('!','！',':','：','·'));
+    }
     internal sealed class Label {
         internal readonly double X,Y,H;
         internal readonly string Text;
         internal Label(string text,double x,double y,double height){
-            Text=BuildHero.Normalize(text.Replace('’','\'').Trim().Trim('!','！',':','：','·'));
+            Text=Key(text);
             X=x;Y=y;H=height;
         }
     }
@@ -52,7 +55,9 @@ namespace LaneCoach {
     static readonly Regex DraftAnchor=new Regex(
         @"^(?:길거리난투|streetbraw[li]|다시굴리기횟수사용|남은리롤[:：]?\d+회|아이템건너뛰기|[1-9]중[1-9]선택|cho[il1]ce[1-9il][o0]f[1-9il]|userero[li]{2}|\d+rero[li]{2}s?remaining|skipitem|라운드시작까지|roundbeginsin)[.…„]*$");
     static readonly Regex ShopAnchor=new Regex(
-        @"^(?:allitems|brows[e]?builds|builds|quickbuy|sellitems?|inventory|broker|thebroker|모든아이템|전체아이템|빌드탐색|빠른구매|아이템판매|보관함|브로커|암상인)$");
+        @"^(?:allitems|brows[e]?builds|builds|quickbuy|sellitems?|inventory|corruptanitem|모든아이템|전체아이템|빌드탐색|빠른구매|아이템판매|보관함|아이템타락)$");
+    static readonly Regex BrokerAnchor=new Regex(
+        @"^(?:(?:the)?broker(?:'?soffer)?|(?:브로커|암상인)(?:의제안)?)$");
     static bool IsBoost(string s){return s=="enhanced"||s=="강화";}
     static Candidate Match(Label title,Dictionary<string,uint> names){
         uint id;
@@ -76,10 +81,12 @@ namespace LaneCoach {
     internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names){
         return Parse(labels,names,null);
     }
-    internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names,Bitmap crop){
+    internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names,Bitmap crop,HashSet<uint> brokers=null){
         if(names==null||names.Count==0||labels==null)return null;
         var parts=labels.Where(l=>l.Text.Length>0&&l.H>=.010&&l.H<.18).Take(131).ToArray();
         if(parts.Length>130||parts.Any(l=>ShopAnchor.IsMatch(l.Text)))return null;
+        bool brokerTitle=parts.Any(l=>BrokerAnchor.IsMatch(l.Text));
+        if(brokerTitle&&brokers==null)return null;
         bool specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text));
         bool brawl=specific||parts.Any(l=>l.Text=="아이템선택"||l.Text=="selectitems");
         var picks=new List<Candidate>();
@@ -99,15 +106,26 @@ namespace LaneCoach {
         }
         // Three items sit in a triangle in the native client. A hover
         // tooltip can obscure one heading and repeat a DIFFERENT one.
-        var wheel=Wheel(crop,names,parts,picks,brawl,specific);
-        if(wheel!=null)return wheel;
+        // The holiday layout raises the outer cards and lowers the middle
+        // one. A Broker offer alone cannot distinguish Brawl from a shop.
+        if(brokers!=null&&(brokerTitle||picks.Count==0||picks.Any(p=>brokers.Contains(p.Id)))){
+            var special=Wheel(crop,names,parts,picks,false,false,brokers,true)??
+                Wheel(crop,names,parts,picks,false,false,brokers,false);
+            if(special!=null)return special;
+        }
+        if(!brokerTitle){
+            var wheel=Wheel(crop,names,parts,picks,brawl,specific,null,false);
+            if(wheel!=null&&(brokers==null||!wheel.Ids.Any(brokers.Contains)))return wheel;
+        }
         if(picks.Count<3||picks.Count>4||picks.Select(p=>p.Id).Distinct().Count()!=picks.Count)return null;
         var row=picks.OrderBy(p=>p.Title.X).ToArray();
+        bool broker=brokers!=null&&row.Length==3&&row.All(p=>brokers.Contains(p.Id));
+        if(!broker&&(brokerTitle||brokers!=null&&row.Length==3&&row.Any(p=>brokers.Contains(p.Id))))return null;
         double step=(row.Last().Title.X-row.First().Title.X)/(row.Length-1);
         double center=(row.Last().Title.X+row.First().Title.X)*.5;
         // Reject inventory grids, sidebars, isolated tooltip words and a
         // partial row of four. All coordinates refer to the central crop.
-        if(step<.12||step>.40||Math.Abs(center-.5)>Math.Min(.105,step*.43))return null;
+        if(step<(broker?.075:.12)||step>.40||Math.Abs(center-.5)>Math.Min(.105,step*.43))return null;
         if(row.Max(p=>p.Title.H)>row.Min(p=>p.Title.H)*1.95||
            row.Max(p=>p.Title.Y)-row.Min(p=>p.Title.Y)>.11)return null;
         for(int i=1;i<row.Length;i++)
@@ -117,10 +135,10 @@ namespace LaneCoach {
             if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-p.X)<step*.36&&
                 b.Y<p.Y+.07&&b.Y>p.Y-.30))pick.Enhanced=true;
         }
-        return new DraftRead{Brawl=brawl,Specific=specific,Ids=row.Select(p=>p.Id).ToArray(),
-            Enhanced=row.Select(p=>p.Enhanced).ToArray()};
+        return new DraftRead{Brawl=brawl&&!broker,Specific=specific&&!broker,Broker=broker,Ids=row.Select(p=>p.Id).ToArray(),
+            Enhanced=row.Select(p=>!broker&&p.Enhanced).ToArray()};
     }
-    static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific){
+    static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific,HashSet<uint> brokers,bool shifted){
         // Relative to the 16%-84% strip. In the 1080p layout the side
         // icons are 426 px either side of centre and 246 px below the top.
         double step=crop==null?.24:426.0*crop.Height/(734*crop.Width);
@@ -128,11 +146,12 @@ namespace LaneCoach {
         var ids=new uint[3];
         var enhanced=new bool[3];
         for(int i=0;i<3;i++){
-            double x=.5+(i-1)*step,y=i==1?.435:.77;
+            double x=.5+(i-1)*step,y=shifted?(i==1?.449:.688):(i==1?.435:.77);
             var labels=picks.Where(p=>Math.Abs(p.Title.X-x)<.039&&Math.Abs(p.Title.Y-y)<.06).ToArray();
             if(labels.Length>1)return null;
             if(labels.Length==1){
                 ids[i]=labels[0].Id;enhanced[i]=labels[0].Enhanced;
+                if(brokers!=null&&!brokers.Contains(ids[i]))return null;
             }
             if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-x)<step*.36&&b.Y<y+.04&&b.Y>y-.305))
                 enhanced[i]=true;
@@ -144,7 +163,7 @@ namespace LaneCoach {
             if(crop==null)return null;
             int confirmed=0;
             for(int i=0;i<3;i++){
-                uint icon=QuickBuy.DraftIcon(crop,i,names);
+                uint icon=QuickBuy.DraftIcon(crop,i,names,brokers!=null,shifted);
                 if(icon==0&&ids[i]==0)return null;
                 if(icon==0)continue;
                 if(ids[i]!=0&&ids[i]!=icon)return null;
@@ -153,51 +172,64 @@ namespace LaneCoach {
             if(confirmed<2||(!brawl&&titles<2&&confirmed<3))return null;
         }
         if(ids.Contains(0u)||ids.Distinct().Count()!=3)return null;
+        if(brokers!=null){
+            if(!ids.All(brokers.Contains))return null;
+            return new DraftRead{Broker=true,Ids=ids,Enhanced=new bool[3],Arc=true};
+        }
         return new DraftRead{Brawl=brawl,Specific=specific,Ids=ids,Enhanced=enhanced,Arc=true};
     }
-    internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names){
+    internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers=null){
         if(crop==null||crop.Width<400||crop.Height<200)return null;
         int width=Math.Min(1480,Math.Max(1140,crop.Width));
+        var first=ReadAt(crop,width,names,brokers);
+        if(first!=null||brokers==null||width==1140)return first;
+        // Korean OCR can miss an entire group of short titles at one scale.
+        // Retry on the same captured frame. This is still only one vote.
+        return ReadAt(crop,1140,names,brokers);
+    }
+    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
         using(var reduced=new Bitmap(crop,width,height)){
             var result=ocr.Recognize(reduced);
             // Without legible prompts all three icons can help an already
             // confirmed brawl. They cannot trigger a switch into brawl.
-            return Parse(result==null?Enumerable.Empty<Label>():Labels(result,width,height),names,crop);
+            return Parse(result==null?Enumerable.Empty<Label>():Labels(result,width,height),names,crop,brokers);
         }
     }
  }
  sealed partial class QuickBuy {
     // Reuse the built-in icon fingerprints. The active-item banner can
     // obscure the bottom edge, so tolerate a few pixels of vertical shift.
-    internal static uint DraftIcon(Bitmap crop,int slot,Dictionary<string,uint> names){
+    internal static uint DraftIcon(Bitmap crop,int slot,Dictionary<string,uint> names,bool broker=false,bool shifted=false){
         // Resample the icon alone rather than copying a full 4K draft.
         float scale=crop.Height/734f;
-        float x=crop.Width*.5f+(slot-1)*426*scale,y=(slot==1?220:466)*scale;
+        float x=crop.Width*.5f+(slot-1)*426*scale,y=(shifted?(slot==1?230:406):(slot==1?220:466))*scale;
         using(var tile=new Bitmap(160,160)){
             using(var g=Graphics.FromImage(tile)){
                 g.DrawImage(crop,new RectangleF(0,0,160,160),
                     new RectangleF(x-80*scale,y-80*scale,160*scale,160*scale),GraphicsUnit.Pixel);
             }
-            return new QuickBuy(tile,1080).RecognizeDraftIcon(names);
+            return new QuickBuy(tile,1080).RecognizeDraftIcon(names,broker);
         }
     }
-    uint RecognizeDraftIcon(Dictionary<string,uint> names){
+    uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker){
         ShopItem best=null;double high=0,second=0;
         for(int dx=-2;dx<=2;dx+=2)
         for(int dy=-4;dy<=4;dy+=2)
         for(int size=128;size<=140;size+=4){
-            if(Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))
-                Rank(ref best,ref high,ref second);
+            if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
+            if(broker)RankBroker(ref best,ref high,ref second);
+            else Rank(ref best,ref high,ref second);
         }
         uint id;
-        if(high<.79||high-second<.09||best==null||!uint.TryParse(best.Id,out id)||!names.ContainsValue(id))return 0;
+        double gap=!broker?.09:high>=.97?.08:high>=.90?.09:.12;
+        if(high<.79||high-second<gap||best==null||!uint.TryParse(best.Id,out id)||!names.ContainsValue(id))return 0;
         return id;
     }
  }
  static partial class GameClock {
     static readonly DraftReader draftOcr=new DraftReader();
-    internal static DraftRead ReadDraft(Dictionary<string,uint> names){
+    internal static DraftRead ReadDraft(Dictionary<string,uint> names,HashSet<uint> brokers){
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr game=ForegroundGame();
@@ -213,7 +245,7 @@ namespace LaneCoach {
             int top=(int)(rc.B*.16),height=(int)(rc.B*.84)-top;
             using(var crop=ReadPart(game,origin.X+(rc.R-width)/2,origin.Y+top,width,height)){
                 if(GetForegroundWindow()!=game)return null;
-                var result=draftOcr.Image(crop,names);
+                var result=draftOcr.Image(crop,names,brokers);
                 return GetForegroundWindow()==game?result:null;
             }
         }catch(Exception){return null;}

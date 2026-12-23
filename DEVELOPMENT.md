@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 난투 후보 갱신과 브로커 · v1.12.2
+
+- [시즌 선택 화면의 배치](https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/pak01_dir/panorama/styles/citadel_item_draft_panel.css)에서 좌우 아이콘은 1080p 기준 60px 위로, 중앙은 10px 아래로 이동합니다. `DraftReader.cs`는 난투 확인 후에만 브로커 전용 후보 세 개를 삼각형 또는 가로 배열로 확인합니다. 일반 상점 표시는 계속 제외합니다. 1차 OCR에 실패하면 같은 프레임을 폭 1140px로 다시 읽습니다. 다른 크기로 읽은 같은 화면을 중복 투표하지 않습니다.
+- `maintenance/broker-shape-index.py`는 [공개 아이템 자료](https://api.deadlock-api.com/v1/assets/items/by-type/upgrade?language=koreana)에서 `broker.tsv`의 67개 ID와 클래스명을 대조한 뒤 아이콘별 밝기 특징 129개를 `broker-shapes.tsv`로 만듭니다. Pillow와 NumPy를 사용합니다. `BrokerShapes.cs`는 이 자료를 난투 후보 확인에만 쓰며 일반 상점과 빠른 구매 목록은 그대로 둡니다.
+- `DraftLive.cs`는 아이템 순서·강화·배치·브로커 여부를 비교합니다. 후보가 바뀐 첫 판독에서 이전 자동 추천을 내리고, 두 번째 일치 때 새 추천으로 전환합니다. 라운드가 올라가면 진행 중인 이전 판독도 무효화합니다. 직접 편집한 후보는 원래 선택지가 그대로인 동안 유지하고 다른 선택지가 확인되면 교체합니다.
+- `BrokerDraftTests.cs`와 `DraftRefreshTests.cs`에서 일반 선택과 브로커 전환, 같은 아이템의 위치 변경, 창 복귀, 수동 비교, 시각 만료와 라운드 전환을 검사합니다. 한영 OCR 및 아이콘은 합성 화면을 사용했습니다. 실제 난투 브로커 화면과 패치별 배치는 별도 확인이 필요합니다.
+
 ## 난투 복귀와 추천 · v1.12.1
 
 - `MatchMode.cs`가 `BrawlHud.Round`로 화면 상단의 제목, 왕관과 양 팀 승점 배열을 먼저 확인합니다. 확인되면 양 팀 승수 합계에 1을 더합니다. 점수가 가렸을 때는 모드 문구와 라운드 제목을 확인합니다. 모드와 라운드 모두 두 번 일치해야 확정합니다. 게임에 복귀하면 두 표본을 새로 읽으며, 같은 프로세스의 창 핸들이 바뀌어도 경기 정보를 보존합니다. 일반전·랭크전 수동 고정과 모드 인식 끔은 우선합니다.
@@ -36,7 +43,7 @@
 - DraftLive.cs는 같은 ID와 강화 여부를 순서대로 두 번 확인하고 다시 굴리기, 포커스 변경, 오래된 프레임에서 게임 위 추천을 지웁니다. v1.11.0부터 난투 확인 뒤에는 후보가 사라져도 난투 화면을 유지하며 일반전과 랭크전의 목표 안내를 멈춥니다. 난투 고정은 재시작하면 해제하고 인식 끔만 draft-detect.txt에 저장합니다.
 - DraftStats.cs는 [일반 아이템 자료](https://api.deadlock-api.com/v1/assets/items/by-type/upgrade?language=koreana)와 난투 전설의 이름·ID 및 직접 정리한 사용 팁 172개를 담은 draft-items.tsv와 broker.tsv의 67개를 사용합니다. 내장 draft-stats.tsv는 2026년 12월 23일 12시 KST 직전 24시간의 표본입니다. D1 머리글에 종료 시각, 다음 행부터 영웅 ID·아이템 ID·강화 여부·경기 수·승리 수를 저장합니다.
 - 통계 요청은 /v1/analytics/item-stats에 game_mode=street_brawl, match_mode=unranked, bucket=hero, min_matches=1, corrupted_items=include, enhanced_items=exclude 또는 only를 지정합니다. 두 요청이 함께 성공하고 모든 영웅을 검증한 뒤에만 street-v1.tsv를 교체합니다. 난투 창을 열거나 새 후보를 감지하면 6시간 간격으로 확인합니다. 최근 자료가 없을 때는 내장 자료를 사용합니다.
-- 난투 등급은 같은 영웅·단계·강화 여부 안에서 Figure.Rank를 사용합니다. 전설과 브로커는 각각 별도 집단입니다. 50건 미만은 평가를 보류합니다. CounterFit이 가장 높은 후보를 우선하고 동점이면 통계 점수를 비교합니다. 서로 비교할 근거가 부족하거나 점수까지 같으면 단독 추천을 생략합니다. 승률은 보정 전 값입니다.
+- 난투 등급은 같은 영웅·단계·강화 여부 안에서 Figure.Rank를 사용합니다. 전설과 브로커는 각각 별도 집단입니다. 50건 미만은 평가를 보류합니다. CounterFit이 가장 높은 후보를 우선하고 동점이면 통계 점수를 비교합니다. 비교 표본이 부족하거나 점수가 같으면 역할에 맞는 분류, 강화 여부와 획득 수를 참고하고 그 이유를 표시합니다. 승률은 보정 전 값입니다.
 - DraftTests.cs와 DraftReaderTests.cs는 일반 상점 제외, 글자 배치, 기본·강화형, 3개와 4개 후보, 알트탭과 재선택, 위협 우선순위와 통계 오류를 점검합니다. 실제 게임에서 HUD 배율별 후보 줄의 인식률과 가림 여부를 별도로 확인하세요.
 
 ### 미니맵 설정과 정글 캠프 자동 타이머 · v1.12.1
@@ -268,16 +275,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.12.1` 다음 수정 버전을 `v1.12.2`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.2.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.12.2` 다음 수정 버전을 `v1.12.3`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.3.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.12.2"
+git commit -m "Release v1.12.3"
 git push origin main
-git tag -a v1.12.2 -m "Deadlock Coach v1.12.2"
-git push origin v1.12.2
+git tag -a v1.12.3 -m "Deadlock Coach v1.12.3"
+git push origin v1.12.3
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

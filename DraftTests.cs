@@ -37,7 +37,7 @@ namespace LaneCoach {
         c.Shot("draft-four");c.ChangeDraft(toxic);c.ClearLiveDraft();
         Assert(c.draftEditing&&c.draftChoices.Count==3,"manual choice preserved on signal loss");
         c.draftMode.SelectedIndex=1;sample.Brawl=false;c.AcceptDraft(sample,6);c.AcceptDraft(sample,7);
-        Assert(c.liveDraft!=null&&!c.draftChoices.Contains(toxic),"explicit brawl and preserve manual change");
+        Assert(c.liveDraft!=null&&!c.draftEditing&&c.draftChoices.Contains(toxic),"new offers supersede earlier manual comparison");
         c.draftMode.SelectedIndex=2;Assert(!c.DraftActive&&c.liveDraft==null,"normal mode resumes");
         c.ResetDraft();c.ResetCounters();
         Assert(!c.draftEditing&&c.draftChoices.Count==0&&c.DraftHeroId==0,"match reset");

@@ -65,7 +65,7 @@ namespace LaneCoach {
             "no unconfirmed picks in persistent layout after tab");
         c.BreakWindowReads(true);c.nextDraft=300;c.SetOverlay(false);c.UpdateDraft(true,D.Rectangle.Empty,210);
         c.AcceptDraft(sampleDraft,210.1);c.AcceptDraft(null,210.8);
-        Assert(c.draftHeld&&c.liveDraft==null&&c.draftChoices.Count==3,"return waits for new evidence");
+        Assert(!c.draftHeld&&c.liveDraft==null&&c.draftChoices.Count==0,"return discards stale offers");
         c.AcceptDraft(sampleDraft,211);c.AcceptDraft(sampleDraft,211.5);
         Assert(!c.draftHeld&&c.liveDraft!=null&&c.DraftHeroId==13,"same offers confirmed again");
         c.skillsUntil=-100;c.ClearLiveDraft();

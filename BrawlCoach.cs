@@ -62,7 +62,10 @@ namespace LaneCoach {
         bool changed=observedRound>0;
         observedRound=value;
         if(value>manualRound)manualRound=0;
-        if(changed&&draftHeld&&!draftEditing)ApplyDraft(null);
+        if(changed){
+            // A slow OCR job from the previous round cannot revive its picks.
+            DropDraftSignal();draftEditing=false;ApplyDraft(null);
+        }
         ShowSkillReminder(24);
         if(BrowsingDraft)PaintDraft();
     }

@@ -17,20 +17,22 @@ namespace LaneCoach {
         var full=CurrentUpgrades(hero,false);
         return compact||full.Length>34?CurrentUpgrades(hero,true):full;
     }
+    bool CheckingOffers{get{return draftEditing&&reviewManual||pendingDraft!=null&&liveDraft==null&&
+        (!draftEditing||!SameDraft(sourceDraft,pendingDraft));}}
     string ItemPrompt(){
+        if(CheckingOffers)return "새 후보 확인 중";
         if(draftEditing)return "비교할 후보를 더 골라 주세요";
         if(!hudOn)return "화면 인식 꺼짐 · 코치에서 직접 비교";
-        if(pendingDraft!=null&&liveDraft==null)return "새 후보 확인 중";
         return "선택 화면 대기";
     }
     // Live choices always come from two matching reads. A manual comparison
     // can be shown separately but must not inherit the wheel's positions.
     DraftRead ManualComparison(){
-        return !draftEditing||draftHeld||draftChoices.Count<2?null:
+        return CheckingOffers||!draftEditing||draftHeld||draftChoices.Count<2?null:
             new DraftRead{Ids=draftChoices.ToArray(),Enhanced=draftChoices.Select(draftUp.Contains).ToArray()};
     }
     string ChoiceText(DraftRead read,int hero,bool manual){
-        if(read==null)return manual||!draftEditing?ItemPrompt():"선택 화면 대기";
+        if(read==null)return ItemPrompt();
         var pick=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
         if(pick.Id==0)return ItemPrompt();
         string value=PickLine(pick,read.Ids,!manual&&read.Arc);
@@ -67,12 +69,12 @@ namespace LaneCoach {
         string key="strip/"+hero+"/"+RoundLabel+"/"+small+"/"+draftEditing+"/"+ItemPrompt()+"/"+
             BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
             (draftEditing?String.Join(",",draftChoices.Select(id=>id+(draftUp.Contains(id)?"+":""))):"");
-        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,ManualComparison(),draftEditing,small),true);
+        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,ManualComparison(),draftEditing&&!CheckingOffers,small),true);
     }
     FrameworkElement ChoiceHeader(DraftRead read,PickAdvice advice,int hero){
         var columns=Row(308,12,-1);columns.Width=read.Ids.Length*320-8;columns.Height=50;
         var item=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,8,0)};
-        item.Children.Add(BrawlLine("아이템 선택   ·   "+advice.Reason,13,gold));
+        item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+advice.Reason,13,gold));
         int index=Array.IndexOf(read.Ids,advice.Id);
         item.Children.Add(BrawlLine(PickLine(advice,read.Ids,read.Arc)+(index>=0&&read.Enhanced[index]?"  강화":""),20,white));
         Add(columns,item,0);
