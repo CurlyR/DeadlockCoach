@@ -47,7 +47,9 @@ namespace LaneCoach {
  partial class Coach {
     const string BuildPost="https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435";
     readonly List<BuildHero> builds=new List<BuildHero>();
-    BuildHero pickedHero;
+    BuildHero pickedHero,displayHero;
+    int buildSort;
+    static readonly string[] SortNames={"가나다순","종합 티어","승률순","픽률순"};
     bool followHero;
     int panelHeroId;
     bool BrowsingBuilds{get{return Blocking&&Get<StackPanel>("BuildPane").Visibility==Visibility.Visible;}}
@@ -60,6 +62,12 @@ namespace LaneCoach {
         }
         Bind("FirstMatch",FirstMatch);
         Bind("Builds",OpenBuilds);
+        Txt("BuildFormula").ToolTip=GradeHelp;
+        Bind("BuildSort",delegate{
+            buildSort=(buildSort+1)%SortNames.Length;
+            Btn("BuildSort").Content="정렬  ·  "+SortNames[buildSort];
+            ShowHeroes(displayHero);
+        });
         Bind("ClearBuild",delegate{
             var box=Get<TextBox>("BuildQuery");box.Clear();box.Focus();
         });
@@ -76,26 +84,45 @@ namespace LaneCoach {
         followHero=true;panelHeroId=heroSignal.Id;
         ShowHeroes(CurrentHero??pickedHero);
         box.Focus();
+        RefreshStats(false);
+    }
+    static Border GradeBadge(Figure figure){
+        var color=GradeBrush(figure);
+        var label=Text(figure==null?"—":figure.Grade,figure==null||figure.Score<0?12:16,color,true);
+        label.HorizontalAlignment=HorizontalAlignment.Center;
+        return new Border{Width=figure!=null&&figure.Score<0?38:26,Height=23,CornerRadius=new CornerRadius(5),
+            Background=B("112125"),Child=label,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
     }
     void ShowHeroes(BuildHero picked) {
         var query=Get<TextBox>("BuildQuery").Text;
         Txt("BuildHint").Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;
         string key=BuildHero.Normalize(query);
         var list=builds.Where(x=>x.Matches(key)).ToList();
+        if(buildSort!=0)list=list.OrderByDescending(h=>{
+            var f=stats.Heroes[h.Id];
+            return buildSort==1?f.Score:buildSort==2?f.Win:f.Share;
+        }).ToList();
         var active=list.Count==1?list[0]:list.Contains(picked)?picked:null;
+        displayHero=active;
         if(active!=null&&active!=CurrentHero)pickedHero=active;
         var grid=Get<WrapPanel>("BuildHeroes");grid.Children.Clear();
         Txt("BuildCount").Text=key==""?"영웅 "+builds.Count+"명   ·   빌드 "+builds.Sum(h=>h.Choices.Length)+"개":"검색 결과  "+list.Count+"명";
         foreach(var h in list) {
             bool on=h==active;
-            var tile=new StackPanel();
-            tile.Children.Add(Text(h.Korean,h.Korean.Length>6?13:15,on?green:B("ECEFE9"),true));
-            var id=Text(h.Featured(key).Id,14,on?green:grey);
-            id.HorizontalAlignment=HorizontalAlignment.Center;
-            tile.Children.Add(id);
-            var b=new Button{Content=tile,Width=106,Height=48,Padding=new Thickness(1),Margin=new Thickness(3),
+            var f=stats.Heroes[h.Id];
+            var tile=new StackPanel{Width=150};
+            var title=Row(120,30);
+            Add(title,Text(h.Korean,h.Korean.Length>6?15:16,on?green:B("F4F2E9"),true),0);
+            Add(title,GradeBadge(f),1);
+            tile.Children.Add(title);
+            tile.Children.Add(Text(h.Featured(key).Id,14,on?green:B("A2C5C4")));
+            var rates=Row(77,73);
+            Add(rates,Text("승률 "+f.Rate,14,green,true),0);
+            Add(rates,Text("픽률 "+f.Pick,14,B("CADAD9")),1);
+            tile.Children.Add(rates);
+            var b=new Button{Content=tile,Width=168,Height=66,Padding=new Thickness(1),Margin=new Thickness(3),
                 Background=B(on?"244E43":"203438"),BorderBrush=B(on?"7BD6B0":"2D4446"),
-                ToolTip=h.English+"  ·  빌드 "+h.Choices.Length+"개 보기"};
+                ToolTip=h.English+"  ·  빌드 "+h.Choices.Length+"개 보기\n"+f.Tooltip+"\n영웅 픽률은 전체 일반전 중 이 영웅이 등장한 비율이에요."};
             b.Click+=delegate{followHero=false;ShowHeroes(h);};
             grid.Children.Add(b);
         }
@@ -107,19 +134,26 @@ namespace LaneCoach {
                 "영웅을 누르면 원문 순서대로 빌드 번호가 나와요.";
             return;
         }
-        Txt("BuildName").Text=active.Korean+"   ·   "+active.English+(active==CurrentHero?"     자동 인식":"");
-        Txt("BuildResult").Text="번호를 누르면 숫자만 복사하고 이 창을 닫아요. 구매 예약은 그대로 유지돼요.";
+        var hero=stats.Heroes[active.Id];
+        Txt("BuildName").Text=active.Korean+"   ·   "+active.English+(active==CurrentHero?"     자동 인식":"")+
+            "      "+hero.Grade+" 티어     승률 "+hero.Rate+"     픽률 "+hero.Pick+"     "+hero.Count.ToString("N0")+"경기";
+        Txt("BuildResult").Text="빌드 픽률은 이 영웅의 시작 빌드가 확인된 경기 기준이에요.  번호를 누르면 숫자만 복사하고 창이 닫혀요.";
         var featured=active.Featured(key);
         foreach(var item in active.Choices.OrderByDescending(x=>x==featured)){
-            var card=new StackPanel();
-            var line=Row(118,57);
-            var code=Text(item.Id,23,green,true);code.FontFamily=new FontFamily("Bahnschrift");
-            Add(line,code,0);Add(line,Text("복사",14,green,true),1);
-            card.Children.Add(line);
-            card.Children.Add(Text(item.Author,14,grey));
-            if(item.Style!="")card.Children.Add(Text(item.Style,14,gold,true));
-            var b=new Button{Width=208,Height=92,Margin=new Thickness(3),Padding=new Thickness(4),
-                Background=B("203B36"),BorderBrush=B("416859"),Content=card,ToolTip=active.Korean+" "+item.Id+" 복사"};
+            var f=stats.Build(active.Id,item.Id);
+            var card=new StackPanel{Width=416};
+            var line=Row(125,226,65);
+            var code=Text(item.Id,24,green,true);code.FontFamily=new FontFamily("Bahnschrift");
+            Add(line,code,0);Add(line,Text("번호 복사",14,green,true),2);
+            var tag=GradeBadge(f);tag.HorizontalAlignment=HorizontalAlignment.Left;
+            Add(line,tag,1);card.Children.Add(line);
+            var info=Text(item.Author+(item.Style==""?"":"     ·     "+item.Style),15,grey);
+            info.Margin=new Thickness(0,2,0,5);card.Children.Add(info);
+            card.Children.Add(Text(f==null?"집계된 경기 없음":
+                "승률  "+f.Rate+"       픽률  "+f.Pick+"       "+f.Count.ToString("N0")+"경기",16,B("F4F2E9"),true));
+            var b=new Button{Width=448,Height=98,Margin=new Thickness(3),Padding=new Thickness(4),
+                Background=B("203B36"),BorderBrush=B("416859"),Content=card,ToolTip=active.Korean+" "+item.Id+" 복사"+
+                (f==null?"":"\n"+f.Tooltip+"\n티어는 추천 빌드 전체에서 비교해요.")};
             b.Click+=delegate{CopyBuild(active,item,Clipboard.SetText);};
             options.Children.Add(b);
         }

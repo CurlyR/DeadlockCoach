@@ -238,7 +238,8 @@ namespace LaneCoach {
         left.Foreground=remaining<=30?mark:grey;
         bool announce=ClockReady&&rift.Inline(seconds,next.Time);
         if(announce){left.Text=rift.Prefix(seconds);left.Foreground=gold;}
-        ((TextBlock)card.FindName("Goal")).Text=announce?rift.Caption(seconds):next.Label;
+        var goalLabel=(TextBlock)card.FindName("Goal");
+        goalLabel.Text=announce?rift.Caption(seconds):next.Label;
         if(ClockReady&&rift.Near(seconds)&&!risk&&!pinned&&!stopped)action.Text="균열이 표시된 다리와 아군 확인";
         if(aligned&&!risk&&returning>=0){
             action.Text=ReturnGuide(returning,seconds);action.Foreground=mark;
@@ -252,6 +253,7 @@ namespace LaneCoach {
             var advice=PersonalAction(seconds,aligned);
             if(advice!=""){action.Text=advice;action.Foreground=LowHealth||Shortfall>0?danger:green;}
         }
+        if(!announce&&!risk&&!defend&&!pinned&&remaining>30)PaintBrokerGoal(seconds,left,goalLabel);
         int until;
         string objective=objectives.Nearest(seconds,out until);
         if(ClockReady&&!announce&&!risk&&returning<0&&objective!=""&&until<=30&&until<=remaining){

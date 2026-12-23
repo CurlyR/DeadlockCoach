@@ -1,0 +1,67 @@
+upgrade_icicle_rounds	1	무기	고드름탄	Icicle Rounds	다음 탄이 적을 관통해 마법 피해를 주고 이동을 늦춰요	병사 뒤에 선 적까지 일직선으로 노려요	총기	조건부	547493558
+upgrade_lump_of_coal	1	무기	석탄 한 덩이	Lump of Coal	첫 적의 총탄 저항을 깎고 무작위 스킬과 아이템의 쿨을 늘려요	총을 쏘기 전에 석탄부터 맞혀요	총기	사용	1761002877
+upgrade_hand_warmers	1	무기	손난로	Hand Warmers	연사 속도 감소에 면역이 되고 계속 쏠수록 빨라져요	탄창이 크고 오래 쏘는 영웅에게 좋아요	총기	지속	3600916897
+upgrade_stocking_stuffer	1	무기	양말 속 선물	Stocking Stuffer	처치 뒤 재장전하면 더 강한 탄환이 앞에 채워져요	남은 강화탄은 다시 장전하면 사라져요	총기	조건부	1941450526
+upgrade_christmas_cracker	1	무기	크리스마스 크래커	Christmas Cracker	아군과 같이 쏜 적이 폭발하고 둘 다 연사와 무한탄을 얻어요	옆 아군이 쏘는 영웅을 함께 노려요	총기	조건부	382309054
+upgrade_snow_boots	1	활력	방한 부츠	Snow Boots	적이 밀거나 띄우거나 당겨도 덜 휘둘려요	갈고리나 밀치기에 자주 끊길 때 골라요	생존	지속	2278225876
+upgrade_no_peeking	1	활력	엿보기 금지	No Peeking	지도 표시에서 웅크려 숨긴 선물이 무사하면 영구 강화를 얻어요	적이 먼저 깨면 보상을 놓쳐요	성장	조건부	2102154635
+upgrade_charity_kettle	1	활력	자선냄비	Charity Kettle	사냥 수입 일부를 모아 아군에게 주면 내 최대 체력이 늘어요	내 아이템 구매가 늦어질 수 있어요	지원	지속	1868703531
+upgrade_gingerbread_man	1	활력	진저브레드 맨	Gingerbread Man	적 영웅에게 맞으면 잠시 빨라지고 활력이 더 빨리 차요	맞자마자 대시로 벽 뒤에 숨어요	기동	조건부	2238059955
+upgrade_jack_in_the_box	1	정신력	깜짝 상자	Jack-in-the-Box	선물 함정이 적을 띄워 드러내고 마법 저항을 낮춰요	준비 시간이 있어요. 좁은 길목에 미리 던져요	스킬	사용	3071536463
+upgrade_sugar_cookie	1	정신력	슈거 쿠키	Sugar Cookie	체력 재생과 마력, 활력 회복이 올랐다가 마력이 떨어져요	교전 직전에 먹고 효과가 끝나면 빠져요	스킬	사용	1883017096
+upgrade_wind_up_toy	1	정신력	태엽 장난감	Wind-Up Toy	태엽이 다 감기면 다음 스킬의 마력과 범위, 지속 시간이 늘어요	스킬을 아꼈다가 강력한 기술로 교전을 열어요	스킬	조건부	2581589262
+upgrade_peppermint	1	정신력	페퍼민트	Peppermint	스킬로 적 영웅에게 피해를 주면 활력 한 칸을 뺏어 채워요	추격할 때 먼저 스킬을 맞혀요	기동	조건부	3165371247
+upgrade_snow_day	1	정신력	폭설 휴업	Snow Day	양 팀의 구조물을 잠시 얼려 공격을 멈추게 하고 저항을 바꿔요	패트론은 제외돼요. 우리 건물도 멈춰요	지원	사용	2506409938
+upgrade_snow_shovel	2	무기	눈삽	Snow Shovel	강한 근접 공격을 하면 전방에 눈을 뿌려 적을 늦춰요	주먹에 맞은 적은 눈 피해를 또 받지 않아요	범용	조건부	2868007498
+upgrade_gift_of_the_magi	2	무기	동방박사의 선물	Gift of the Magi	아군에게 약한 근접 공격을 하면 내 화력 일부를 빌려줘요	그 아군이 적을 처치하면 영구 보너스를 받아요	지원	조건부	3091091464
+upgrade_boxing_day	2	무기	박싱 데이	Boxing Day	강한 근접으로 뽑은 선물을 깨면 영혼과 근접 강화가 나와요	막히면 내 선물을 뺏길 수 있어요	성장	조건부	3218191344
+upgrade_snowblind	2	무기	설맹	Snowblind	헤드샷으로 적의 시야를 가리고 이동과 대시를 늦춰요	추격하기 전에 머리를 노려요	총기	조건부	1621939436
+upgrade_yule_log	2	무기	성탄 장작	Yule Log	장작 근처 아군의 연사와 총탄 흡혈, 둔화 저항이 올라요	아군이 머물 엄폐물 옆에 던져요	지원	사용	3083953864
+upgrade_sleigh_bell	2	무기	썰매 방울	Sleigh Bell	연속 헤드샷 후 적이 드러나고 움직인 거리만큼 피해를 입어요	도주하는 적의 위치를 아군과 공유해요	총기	조건부	2579383466
+upgrade_dash_away_all	2	활력	모두 대시!	Dash Away All	주변 아군이 활력 소모 없이 점프하고 더 빠르게 대시해요	팀이 함께 진입하거나 빠질 때 써요	기동	사용	2414127321
+upgrade_return_to_sender	2	활력	발송인에게 반송	Return To Sender	강한 근접 공격이나 방어 중에 맞은 총탄을 쏜 적에게 돌려줘요	방어 키를 길게 눌러 반사 시간을 늘려요	생존	조건부	3850116880
+upgrade_gift_exchange	2	활력	선물 교환	Gift Exchange	아군과 자리를 바꾸고 둘 다 방벽과 이동 속도를 얻어요	위험한 아군을 구할 때 내 퇴로도 확인해요	지원	사용	2970038317
+upgrade_spiked_eggnog	2	활력	술 탄 에그노그	Spiked Eggnog	저항과 체력 재생, 이동 속도가 오르지만 비틀거릴 수 있어요	명중률도 떨어져요. 도망칠 때 마셔요	생존	사용	4278293532
+upgrade_christmas_morning	2	활력	크리스마스 아침	Christmas Morning	상자와 조각상 보상 확률이 오르고 보상이 나오면 회복해요	속도도 빨라져요. 안전한 샛길에서 챙겨요	성장	조건부	2350313356
+upgrade_icicle_drop	2	정신력	고드름 낙하	Icicle Drop	고드름이 적을 느리게 하고 한가운데 맞은 적은 움직이지 못해요	늦게 떨어져요. 적이 갈 길 앞에 써요	스킬	사용	528063619
+upgrade_wish_you_were_here	2	정신력	너도 여기 있으면 좋을 텐데	Wish You Were Here	먼 적에게 마법 피해를 더 주고 적의 이동과 연사를 늦춰요	먼 거리에서 스킬로 견제할 때 좋아요	스킬	조건부	401807582
+upgrade_advent_calendar	2	정신력	대림절 달력	Advent Calendar	지정 스킬로 적 영웅을 맞혀 마력을 쌓고 완성하면 쿨이 줄어요	자주 맞히는 스킬을 지정하세요	성장	조건부	3339604099
+upgrade_santas_workshop	2	정신력	산타의 작업장	Santa's Workshop	사용 아이템을 쓰면 그 등급에 따라 잠시 마력이 올라요	아이템을 먼저 쓰고 공격 스킬을 이어 가요	스킬	조건부	4236831017
+upgrade_six_geese_a_laying	2	정신력	알 낳는 거위 여섯 마리	Six Geese A-Laying	알을 부화시키면 쌓인 영혼과 영구 강화를 팀에 나눠요	기다리면 영혼이 쌓이지만 큰 소리가 나요	성장	사용	1708849286
+upgrade_naughty_list	3	무기	말썽꾸러기 명단	Naughty List	나 또는 근처 아군을 처치한 적에게 총탄 피해와 흡혈이 늘어요	명단에 오른 적은 가까우면 벽 너머로 보여요	총기	조건부	323884032
+upgrade_secret_santa	3	무기	비밀 산타	Secret Santa	가장 부유한 적이 내가 고른 3티어 선물을 먼저 사야 해요	받기 전엔 나도 해당 아이템과 상위품을 못 사요	성장	조건부	471745408
+upgrade_two_turtle_doves	3	무기	산비둘기 한 쌍	Two Turtle Doves	보조 사격이 강해지고 비둘기 두 마리가 주변 적을 느리게 해요	기존 확대와 보조 사격을 대체하고 탄을 더 써요	총기	조건부	1395618134
+upgrade_new_years_countdown	3	무기	새해 카운트다운	New Year's Countdown	헤드샷 후 계속 쏴 숫자를 0으로 만들면 적이 기절하며 폭발해요	아군 총탄도 집계돼요. 한 명을 같이 쏴요	총기	조건부	1248317188
+upgrade_scrooges_ledger	3	무기	스크루지의 장부	Scrooge's Ledger	총탄으로 빚을 채우면 적의 총탄 저항이 줄고 영혼 일부를 뺏어요	빚이 천천히 쌓여요. 한 명을 오래 쏴요	성장	조건부	4279740251
+upgrade_nutcracker	3	무기	호두까기 인형	Nutcracker	지정 스킬이 총기 위력으로 강해지고 총탄 효과도 발동해요	총기 위주라면 여러 적을 맞히는 스킬에 써요	총기	조건부	4163013390
+upgrade_snow_angel	3	활력	눈의 천사	Snow Angel	내가 쓰러진 자리에 남은 천사가 주변 아군의 체력 재생을 높여요	아군이 곁에 있어야 효과를 받아요	지원	조건부	2397995982
+upgrade_warm_mittens	3	활력	따뜻한 벙어리장갑	Warm Mittens	아군을 근접으로 쳐 속박과 둔화를 풀고 방벽과 연사 강화를 줘요	강하게 치면 아군이 앞으로 밀려나요	지원	조건부	1162400897
+upgrade_santas_sleigh	3	활력	산타의 썰매	Santa's Sleigh	뒤에서 달려온 썰매가 닿은 아군을 태우고 방벽을 줘요	대시하면 중간에 내릴 수 있어요	기동	사용	732324797
+upgrade_jolly_old_elf	3	활력	유쾌한 늙은 요정	Jolly Old Elf	가장 다친 아군을 내 최대 체력에 비례해 주기적으로 치료해요	체력이 높고 아군 곁에 오래 있을 때 좋아요	지원	지속	743563447
+upgrade_static_sweater	3	활력	정전기 스웨터	Static Sweater	총탄 피해가 한꺼번에 몰리면 쏜 적을 감전시켜 사격을 막아요	총격에 순식간에 쓰러질 때 좋아요	생존	조건부	350509971
+upgrade_home_for_christmas	3	활력	크리스마스는 집에서	Home for Christmas	가만히 집중하면 아군 기지로 순간이동해요	적 영웅에게 맞으면 처음부터 다시 집중해요	기동	사용	463867210
+upgrade_christmas_miracle	3	활력	크리스마스의 기적	Christmas Miracle	치명상을 버티며 회복하고 무작위 스킬 하나가 바로 준비돼요	어느 스킬이 돌아왔는지 보고 빠져요	생존	조건부	3254119279
+upgrade_rolling_snowball	3	정신력	굴러가는 눈덩이	Rolling Snowball	구르며 커지는 눈덩이가 적을 느리게 하고 멀리 밀어내요	긴 직선 길목에서 굴려 적을 떼어내요	스킬	사용	2731697713
+upgrade_not_a_snowman	3	정신력	눈사람 아님	Not A Snowman	눈사람 셋 중 하나에 숨어 있는 동안 마력과 마법 저항이 쌓여요	행동하면 나와요. 적 근접 공격을 조심해요	생존	사용	71008798
+upgrade_north_wind	3	정신력	북풍	North Wind	바람 방향에 따라 이동 속도가 바뀌고 적 총탄 일부가 빗나가요	아군도 영향을 받아요. 퇴로 쪽으로 불어요	지원	사용	984486224
+upgrade_white_elephant	3	정신력	애물단지	White Elephant	적의 가장 비싼 사용 아이템을 잠시 가져와 바로 쓸 수 있어요	행사 아이템은 제외돼요. 죽으면 바로 돌려줘요	범용	사용	155791679
+upgrade_stroke_of_midnight	3	정신력	자정의 종소리	Stroke of Midnight	경기 5분마다 체력을 회복하고 스킬과 아이템 쿨이 초기화돼요	째깍 소리가 나면 쿨이 긴 스킬을 먼저 써요	범용	조건부	143512191
+upgrade_christmas_snare	3	정신력	크리스마스 올가미	Christmas Snare	적의 이동기를 막고 근처에 다른 적이 있으면 둘을 묶어요	도주기가 많은 적이나 붙어 있는 둘을 노려요	스킬	사용	1897522810
+upgrade_popgun	4	무기	딱총	Popgun	앞의 적을 밀치고 발밑에 쏘면 내가 튀어 올라요	공중에서 쏘면 뒤로 밀려나며 대시가 회복돼요	기동	사용	1941842657
+upgrade_to_all_a_good_night	4	무기	모두가 잠드는 밤	To All A Good Night	근처 모두의 연사와 이동을 높인 뒤 나까지 깊이 잠들어요	적군도 빨라져요. 아군과 먼저 맞춰요	지원	사용	40510815
+upgrade_ghost_of_christmas_yet_to_come	4	무기	미래 크리스마스의 유령	Ghost of Christmas Yet To Come	표시 구역에서 적이 치유받지 못하고 제한 시간까지 남으면 죽어요	미니맵의 안전 구역으로 가는 길을 막아요	범용	사용	3842681306
+upgrade_candy_cane_hook	4	무기	사탕 지팡이 갈고리	Candy Cane Hook	벽이나 적에게 걸면 내가 날아가며 경로에 근접 피해를 줘요	적진에 깊이 들어가면 점프로 줄을 놓아요	기동	사용	2096857420
+upgrade_deep_freeze_rounds	4	무기	초저온 냉동탄	Deep Freeze Rounds	총탄을 계속 맞히면 적이 얼고 녹는 동안에도 느려져요	연사로 한 명을 집중해서 묶어요	총기	조건부	3387869212
+upgrade_mistletoe	4	활력	겨우살이	Mistletoe	연결한 아군과 가까우면 치유를 나누고 치명상 때 둘 다 살아요	함께 움직일 동료에게 걸고 붙어 다녀요	지원	사용	1234648014
+upgrade_ghost_of_christmas_past	4	활력	과거 크리스마스의 유령	Ghost of Christmas Past	위치와 체력, 활력을 몇 초 전으로 돌리고 이후 약화를 지워요	들어가기 전 안전한 위치를 기억해 둬요	생존	사용	4100490041
+upgrade_long_winters_nap	4	활력	긴 겨울잠	Long Winter's Nap	자는 동안 피해가 줄고 깨어날 때 체력과 활력을 회복해요	한 번 더 쓰면 더 오래 자고 많이 회복해요	생존	사용	380694629
+upgrade_ugly_sweater	4	활력	못난이 스웨터	Ugly Sweater	주변 적이 나를 향해 쏘게 하고 내 저항을 높여요	시전 중 느리게만 움직여요. 아군 앞에서 써요	생존	사용	4064595550
+upgrade_santas_suit	4	활력	산타복	Santa's Suit	마법 피해를 무시하고 밀기와 띄우기, 당기기에 강해져요	몸이 무거워져요. 공중 이동 전에 주의해요	생존	사용	2606535388
+upgrade_eight_maids_a_milking	4	활력	우유 짜는 여인 여덟 명	Eight Maids a-Milking	최대 체력을 넘긴 치유량이 방벽으로 쌓여요	자연 재생은 제외돼요. 치유가 많을 때 골라요	생존	지속	1084122747
+upgrade_christmas_truce	4	활력	크리스마스 휴전	Christmas Truce	양 팀 모두 잠시 피해를 주지도 받지도 못하게 해요	아군이 적을 마무리할 때는 아껴요	지원	사용	4134140617
+upgrade_star_of_wonder	4	정신력	경이의 별	Star of Wonder	빛이 적을 뒤쫓아 피해를 주고 처치 후 다음 적에게 옮겨 가요	적이 뭉친 곳의 체력 낮은 적부터 노려요	스킬	사용	3923763717
+upgrade_letter_to_santa	4	정신력	산타에게 보내는 편지	Letter to Santa	고른 전설 아이템이 6분 뒤 편지 대신 들어와요	변경할 수 없어요. 경기가 곧 끝나면 피하세요	성장	조건부	2873104323
+upgrade_shake_the_globe	4	정신력	스노 글로브 흔들기	Shake The Globe	전원이 떴다 흩어지며 아군은 회복하고 적은 피해를 입어요	아군 위치도 바뀌어요. 연계 중엔 아껴요	지원	사용	2090559952
+upgrade_krampusnacht	4	정신력	크람푸스의 밤	Krampusnacht	주변 적을 공포에 빠뜨리고 저항을 깎아 치유 일부를 빼앗아요	포위됐을 때 써서 탈출할 틈을 만들어요	스킬	사용	4054195768
+upgrade_second_helpings	4	정신력	한 접시 더	Second Helpings	두 처치에 연달아 관여하면 궁극기 쿨이 줄고 마력이 늘어요	적이 죽기 직전에 피해를 넣어야 해요	스킬	조건부	829663967
+upgrade_ghost_of_christmas_present	4	정신력	현재 크리스마스의 유령	Ghost of Christmas Present	지정한 일반 스킬을 쓰면 유령이 잠시 뒤 한 번 더 써요	궁극기는 제외돼요. 후속 조준도 신경 써요	스킬	조건부	2547577593

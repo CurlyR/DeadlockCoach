@@ -150,6 +150,7 @@
     <Border Style="{StaticResource Card}">
      <Grid>
       <TextBlock Style="{StaticResource Heading}" VerticalAlignment="Top" Margin="0,2,0,0" Text="다가오는 목표"/>
+      <Button x:Name="BrokerBtn" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,111,0" Width="156" Padding="4,6" FontSize="14" Background="#203B36" Foreground="{StaticResource Green}" Content="브로커 가이드"/>
       <Button x:Name="Schedule" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-8,0" Padding="9,6" FontSize="14" Foreground="{StaticResource Mist}"><StackPanel Orientation="Horizontal"><TextBlock Text="전체 시간표"/><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76C;" FontSize="11" Margin="6,6,0,0"/></StackPanel></Button>
       <StackPanel x:Name="Upcoming" Margin="0,49,0,0"/>
      </Grid>
@@ -267,15 +268,29 @@
        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
        <TextBlock x:Name="OverlaySaveError" Style="{StaticResource Sub}" Foreground="{StaticResource Gold}" Visibility="Collapsed" Text="표시 설정을 저장하지 못해 이번 실행에만 적용해요."/>
       </StackPanel>
+      <StackPanel x:Name="BrokerPane" Visibility="Collapsed">
+       <Grid Height="46">
+        <TextBlock x:Name="BrokerStamp" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontSize="15"/>
+        <Button x:Name="BrokerRefresh" HorizontalAlignment="Right" Margin="0,0,124,0" Width="112" Background="#263C3F" Content="통계 갱신"/>
+        <Button x:Name="BrokerAlerts" HorizontalAlignment="Right" Width="114" Background="#263C3F" Content="알림 자동"/>
+       </Grid>
+       <StackPanel x:Name="BrokerBody"/>
+      </StackPanel>
       <StackPanel x:Name="BuildPane" Margin="0,10,0,0">
        <Grid Height="46">
-        <TextBox x:Name="BuildQuery" Style="{StaticResource Field}" Margin="0,0,80,0" MaxLength="48" AutomationProperties.Name="영웅 이름, 초성 또는 빌드 번호"/>
-        <TextBlock x:Name="BuildHint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="#92A9A8" Margin="13,0,84,0" Text="영웅 이름, 초성 또는 번호 검색     예)  헤이즈  ·  ㅎㅇㅈ  ·  Haze"/>
-        <Button x:Name="ClearBuild" Width="70" Padding="4,3" HorizontalAlignment="Right" Content="전체" ToolTip="검색어 지우기" Background="#263C3F"/>
+        <TextBox x:Name="BuildQuery" Style="{StaticResource Field}" Margin="0,0,500,0" MaxLength="48" AutomationProperties.Name="영웅 이름, 초성 또는 빌드 번호"/>
+        <TextBlock x:Name="BuildHint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="#92A9A8" Margin="13,0,504,0" Text="영웅 이름, 초성 또는 번호 검색     예)  헤이즈  ·  ㅎㅇㅈ  ·  Haze"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+         <Button x:Name="ClearBuild" Width="70" Content="전체" ToolTip="검색어 지우기" Background="#263C3F"/>
+         <Button x:Name="BuildSort" Width="154" Margin="10,0,0,0" Content="정렬  ·  가나다순" ToolTip="누르면 가나다 → 종합 티어 → 승률 → 픽률 순으로 바뀌어요." Background="#263C3F"/>
+         <Button x:Name="StatsRefresh" Width="112" Margin="10,0,0,0" Background="#263C3F" Content="통계 갱신"/>
+         <Button x:Name="BuildBroker" Width="124" Margin="10,0,0,0" Background="#40372C" Foreground="{StaticResource Gold}" Content="브로커  →" ToolTip="선택한 영웅으로 브로커 아이템 비교"/>
+        </StackPanel>
        </Grid>
        <Grid Height="42">
         <TextBlock x:Name="BuildCount" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Green}"/>
-        <TextBlock Text="영웅을 선택하면 다른 번호와 유형도 볼 수 있어요" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontSize="14"/>
+        <TextBlock x:Name="StatsStamp" VerticalAlignment="Center" Margin="230,0,0,0" HorizontalAlignment="Left" Foreground="{StaticResource Mist}"/>
+        <TextBlock x:Name="BuildFormula" Text="코치 티어  ·  보정 승률 80% + 픽률 20%  ·  100경기 미만 보류" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Gold}" FontSize="15"/>
        </Grid>
        <WrapPanel x:Name="BuildHeroes" Margin="-3,0,-3,0"/>
        <Border Background="#101E21" CornerRadius="10" Padding="15,12" Margin="0,13,0,0">
@@ -285,9 +300,9 @@
          <TextBlock x:Name="BuildResult" TextWrapping="Wrap" LineHeight="24" Foreground="{StaticResource Green}" FontSize="15" Margin="0,6,0,0"/>
         </StackPanel>
        </Border>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,12,0,2" Text="게임에서 같은 영웅을 선택하고 빌드 탐색 → 공개 → 검색창에 번호를 붙여넣으세요."/>
-       <Grid>
+       <Grid Height="38" Margin="0,5,0,0">
         <TextBlock x:Name="BuildDate" Foreground="{StaticResource Mist}" VerticalAlignment="Center" FontSize="14"/>
+        <TextBlock HorizontalAlignment="Right" Margin="0,0,128,0" VerticalAlignment="Center" Foreground="{StaticResource Mist}" FontSize="15" Text="게임에서 같은 영웅 선택  →  빌드 탐색  →  공개  →  검색창에 번호 붙여넣기"/>
         <Button x:Name="BuildSource" Content="원문 열기 ↗" HorizontalAlignment="Right" Foreground="{StaticResource Gold}" FontSize="14" Padding="6,6"/>
        </Grid>
       </StackPanel>

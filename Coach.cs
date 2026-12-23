@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 시간별 행동 안내")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -227,7 +227,7 @@ namespace LaneCoach {
                 bool firstLock=!clock.Synced;
                 clock.Observe(result,then,game,Now);
                 if(firstLock&&clock.Synced&&clock.Time(Now)<20&&CurrentHero!=null)heroNoticeUntil=Now+18;
-                if(before>clock.Time(Now)+60){ResetHud();ResetSlots();ResetTools();lastRing=-1;rift.Reset();}
+                if(before>clock.Time(Now)+60){ResetHud();ResetSlots();ResetBroker();ResetTools();lastRing=-1;rift.Reset();}
                 Render();
             }));
         });
@@ -236,12 +236,13 @@ namespace LaneCoach {
     void Modal(string name,string title){
         // Keep the search field in place while the number of matching heroes changes.
         var card=Get<Border>("ModalCard");
+        card.Width=name=="BuildPane"||name=="BrokerPane"?1460:740;
         card.VerticalAlignment=name=="BuildPane"?VerticalAlignment.Top:VerticalAlignment.Center;
         card.Margin=name=="BuildPane"?new Thickness(0,22,0,0):new Thickness(0);
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
         Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","FirstPane","OverlayPane"})
+        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","FirstPane","OverlayPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         Btn("Dismiss").Focus();
     }
@@ -274,7 +275,7 @@ namespace LaneCoach {
         if(Blocking) return;
         clock.Toggle(Now);Render(true);
     }
-    void Reset(){ResetHud();ResetSlots();ResetTools();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
+    void Reset(){ResetHud();ResetSlots();ResetBroker();ResetTools();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
     double Scale{get{var src=HwndSource.FromHwnd(hwnd);return src!=null&&src.CompositionTarget!=null?src.CompositionTarget.TransformToDevice.M11:1.0;}}
     Forms.Screen Current {get{return Forms.Screen.FromHandle(hwnd);}}
     void Place(Forms.Screen screen,bool expand) {
@@ -338,6 +339,7 @@ namespace LaneCoach {
         Txt("UpdateLabel").Text=Updater.Label;
         InitHud();
         InitShop();InitPlan();InitShopIntel();InitTools();InitGuide();InitBuilds();
+        InitBroker();InitStats();InitBrokerTiming();
         Bind("Rift",MarkRift);
         InitOverlaySetting();
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;

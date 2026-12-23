@@ -327,6 +327,7 @@ namespace LaneCoach{
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
         CheckBuildGuide();
+        CheckStats();CheckBrokerTiming();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckUnifiedView();

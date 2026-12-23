@@ -160,7 +160,7 @@ namespace LaneCoach {
         PaintIntel(Get<Canvas>("IntelSites"),s,MapAligned);
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);
-        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);
+        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);
         if(previewCard!=null&&currentGoal>=0&&Blocking&&Get<StackPanel>("OverlayPane").Visibility==Visibility.Visible)
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }

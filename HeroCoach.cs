@@ -58,7 +58,8 @@ namespace LaneCoach {
         var hero=CurrentHero;
         if(followHero&&BrowsingBuilds&&panelHeroId!=heroSignal.Id){
             panelHeroId=heroSignal.Id;
-            ShowHeroes(hero);
+            // Let someone reading on the desktop keep the detail panel after HUD expiry.
+            ShowHeroes(hero??displayHero);
         }
         var label=Txt("BuildBadge");
         string next=hero==null?"영웅 빌드 번호":hero.Korean+" · "+hero.Choices[0].Id;

@@ -69,6 +69,8 @@ namespace LaneCoach {
         Assert(Txt("BuildName").Text.Contains("비밥")&&Txt("BuildName").Text.Contains("자동 인식"),"select detected hero");
         AcceptHero(2,Now-.55);AcceptHero(2,Now);
         Assert(Txt("BuildName").Text.Contains("세븐"),"open build selector follows hero");
+        RefreshHeroBadge(Now+23);
+        Assert(CurrentHero==null&&Txt("BuildName").Text.Contains("세븐")&&!Txt("BuildName").Text.Contains("자동 인식"),"stale HUD keeps open details without live badge");
         Get<TextBox>("BuildQuery").Text="Haze";
         AcceptHero(15,Now-.55);AcceptHero(15,Now);
         Assert(Txt("BuildName").Text.Contains("헤이즈"),"manual search can override selection");
