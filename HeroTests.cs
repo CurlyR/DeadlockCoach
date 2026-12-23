@@ -8,6 +8,54 @@ using D=System.Drawing;
 
 namespace LaneCoach {
  partial class Coach {
+    void CheckSpectatorStrip(D.Bitmap strip,int id){
+        foreach(int h in new[]{720,1080,1440,2160}){
+            int w=h*16/9;
+            double scale=h/1080.0;
+            int banner=-1;
+            Func<D.Rectangle,D.Bitmap> capture=box=>{
+                var part=new D.Bitmap(box.Width,box.Height);
+                using(var g=D.Graphics.FromImage(part)){
+                    if(box.Y==(int)Math.Round(912*scale)){
+                        g.DrawImage(strip,new D.Rectangle(0,0,part.Width,part.Height));
+                    }else if(box.Y==(int)Math.Round(banner*scale)){
+                        g.ScaleTransform((float)scale,(float)scale);
+                        int top=banner==16?4:48;
+                        g.Clear(D.Color.DimGray);
+                        g.FillRectangle(D.Brushes.Red,0,top,200,50);
+                        g.FillRectangle(D.Brushes.Black,200,top,100,50);
+                        g.FillRectangle(D.Brushes.White,247,top+13,6,24);
+                    }
+                }
+                return part;
+            };
+            Assert(HeroReader.ReadPlayer(w,h,capture)==id,"live ability strip at "+h);
+            foreach(int y in new[]{755,16}){
+                banner=y;
+                Assert(HeroReader.ReadPlayer(w,h,capture)==0,"spectator strip at "+h+" banner "+y);
+            }
+        }
+    }
+    void CheckPlayerScreens(){
+        // Public HUD stills are optional. The two death screens also carry
+        // recognizable ability icons, which must not identify our hero.
+        int checkedFrames=0;
+        var files=new[]{"3860245950","3860253921","3860275398","3860275900","3860308969",
+            "3860313141","3860331472","3860335744","slots-1080","slots-1440"};
+        var expected=new[]{0,15,64,64,19,79,0,81,2,52};
+        for(int i=0;i<files.Length;i++){
+            string path=files[i]+".jpg";
+            if(!files[i].StartsWith("slots-"))path=Path.Combine("eventtest",path);
+            if(!File.Exists(path))continue;
+            using(var image=new D.Bitmap(path)){
+                int result=HeroReader.ReadPlayer(image.Width,image.Height,
+                    box=>image.Clone(box,D.Imaging.PixelFormat.Format32bppRgb));
+                Assert(result==expected[i],"player ability strip "+files[i]+" read "+result);
+                checkedFrames++;
+            }
+        }
+        Console.WriteLine("Local hero and spectator checks passed, {0} optional HUD samples",checkedFrames);
+    }
     // Exercise geometry, polarity and catalog alignment independently of live capture.
     void CheckSignatures(){
         var ids=builds.Select(b=>b.Id).ToList();
@@ -31,6 +79,7 @@ namespace LaneCoach {
                         if(slot==0)Assert(HeroReader.Read(image,265,168,1)==0,"one ability insufficient");
                     }
                     Assert(HeroReader.Read(image,265,168,1)==id,"four skills for "+id);
+                    if(id==15)CheckSpectatorStrip(image,id);
                 }
             }
         }
@@ -40,7 +89,7 @@ namespace LaneCoach {
         }
     }
     void CheckHeroCoach(OverlayLayout pos){
-        CheckSignatures();
+        CheckSignatures();CheckPlayerScreens();
         var s=new HeroSignal();
         Assert(!s.Observe(13,0)&&!s.Observe(0,.4)&&!s.Observe(13,.9),"missing frame breaks streak");
         s.BreakSequence();

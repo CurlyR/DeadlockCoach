@@ -80,7 +80,7 @@ namespace LaneCoach {
         Modal("BuildPane","영웅별 추천 빌드");
         var box=Get<TextBox>("BuildQuery");
         if(box.Text.Length!=0)box.Clear();
-        followHero=true;panelHeroId=heroSignal.Id;
+        followHero=true;panelHeroId=EffectiveHeroId;
         ShowHeroes(CurrentHero??pickedHero);
         box.Focus();
         RefreshStats(false);

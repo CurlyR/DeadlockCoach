@@ -10,7 +10,8 @@ namespace LaneCoach {
     bool modeBusy,boardOpen;
     int modeEpoch;
     double nextMode;
-    IntPtr modeWindow;
+    uint modeProcess;
+    bool CanCheckMode{get{return hudOn&&(AutoMode||DraftActive);}}
     string badgeKey="";
     bool AutoMode{get{return hudOn&&draftMode!=null&&draftMode.SelectedIndex==0;}}
     PlayMode CurrentMode{get{
@@ -36,7 +37,7 @@ namespace LaneCoach {
             case ModeCue.Queue:return mode+(matchMode.InMatch?" · 매치 찾기에서 확인":" · 매치 찾기 확인");
             case ModeCue.Live:return mode+" · 매치 진행 화면 확인";
             case ModeCue.Brawl:return mode+" · 라운드 또는 아이템 선택 화면 확인";
-            default:return clock.Synced?"일반전·랭크전 공통 안내 · 구분할 수 있는 표시를 기다려요.":"자동 구분 · 매치 찾기 또는 경기 화면을 기다려요.";
+            default:return clock.Synced?"경기 시계 연결 · 난투 표식과 매치 문구를 확인 중이에요.":"자동 구분 · 매치 찾기 또는 경기 화면을 기다려요.";
         }
     }
     void InitMode(){
@@ -77,11 +78,12 @@ namespace LaneCoach {
             Get<Grid>("RegularBody").Visibility=brawl?Visibility.Collapsed:Visibility.Visible;
             foreach(string id in new[]{"Signal","Tools","LootFilter","PreviewOverlay","SmPlay"})
                 Get<FrameworkElement>(id).Visibility=brawl?Visibility.Collapsed:Visibility.Visible;
-            if(brawl){HideOverlay();PaintDraft();RefreshDraft(false);}
-            else {last=-1;Txt("Status").Text="";HideDraftLayer();}
+            if(brawl){HideOverlay();ShowSkillReminder(20);PaintDraft();RefreshDraft(false);}
+            else {ResetBrawlPlan();last=-1;Txt("Status").Text="";HideDraftLayer();}
+            RefreshHeroBadge(Now);
         }
         string label=CurrentMode==PlayMode.Unknown?
-            (draftMode.SelectedIndex==2?"모드 인식 끔":!hudOn?"HUD 꺼짐":clock.Synced?"일반·랭크": "모드 자동"):
+            (draftMode.SelectedIndex==2?"모드 인식 끔":!hudOn?"HUD 꺼짐":clock.Synced?"모드 확인 중": "모드 자동"):
             (brawl?"난투":ModeName(CurrentMode))+(AutoMode?" · 자동":" · 고정");
         string info=Evidence();
         if(badgeKey!=label+info){
@@ -94,8 +96,8 @@ namespace LaneCoach {
         if(!brawl)return;
         Txt("BrawlStatus").Text=info+"     ·     난투 중에는 라인과 정글 안내를 쉬어요.";
         Txt("SmTime").Text="4v4";Txt("SmStatus").Text="길거리 난투";
-        Txt("SmTip").Text=DraftWho(DraftHeroId)+"  ·  아이템 선택";
-        Txt("SmNext").Text="큰 창에서 추천 확인   Ctrl + F9";
+        Txt("SmTip").Text=miniRecommendation!=""?miniRecommendation:DraftWho(DraftHeroId)+"  ·  "+RoundLabel;
+        Txt("SmNext").Text=SkillSummary(DraftHeroId);
     }
     void PregameHint(){
         if(clock.Synced||clock.Manual)return;
@@ -113,14 +115,14 @@ namespace LaneCoach {
         BreakModeReads();matchMode.Clear();badgeKey="";
         DropDraftSignal();
         if(!draftEditing)ApplyDraft(null);
-        if(boardOpen&&!DraftActive)clock.Reset();
+        if(boardOpen&&!DraftActive){clock.Reset();ForgetHero();}
         Render(true);
     }
     void ChangeModeSetting(){
         bool was=boardOpen;
         BreakModeReads();matchMode.Clear();
         DropDraftSignal();
-        if(was!=DraftActive)ResetLaneReaders();
+        if(was!=DraftActive){if(was)ForgetHero();ResetLaneReaders();}
         Render(true);
     }
     void ResetLaneReaders(){
@@ -131,10 +133,15 @@ namespace LaneCoach {
     void ModeChanged(PlayMode prior,bool playing){
         var cue=matchMode.Cue;
         bool end=cue==ModeCue.End||cue==ModeCue.Menu;
+        if(DraftActive&&cue==ModeCue.Queue)ForgetHero();
         bool newQueue=cue==ModeCue.Queue&&(playing||clock.Synced)||cue==ModeCue.Pregame&&clock.Synced;
         bool different=prior!=PlayMode.Unknown&&prior!=CurrentMode;
         bool laneToBrawl=DraftActive&&(clock.Synced||clock.Manual);
-        if(end||newQueue||different||laneToBrawl){
+        if(laneToBrawl&&!end&&!newQueue&&prior==PlayMode.Unknown){
+            // An ordinary clock may have been read before the Brawl scoreboard.
+            // Keep the player's hero and any explicit counter/draft choices.
+            ResetLaneReaders();
+        }else if(end||newQueue||different||laneToBrawl){
             if(playing||clock.Synced||prior!=PlayMode.Unknown){
                 clock.Reset();ResetMatchData();
             }else ResetLaneReaders();
@@ -148,25 +155,33 @@ namespace LaneCoach {
         if(matchMode.Confirm(new ModeRead(PlayMode.Brawl,ModeCue.Brawl)))ModeChanged(prior,started);
     }
     void ModeSample(ModeRead sample,double at,int laneSeconds){
-        if(!AutoMode)return;
+        if(!CanCheckMode)return;
         PlayMode prior=CurrentMode;bool started=matchMode.InMatch;
-        if(matchMode.Vote(sample,at,clock.Synced)||(DraftActive&&matchMode.LaneReturn(laneSeconds,at))){
-            ModeChanged(prior,started);
+        bool voted=matchMode.Vote(sample,at,clock.Synced);
+        if(AutoMode){
+            if(voted||(DraftActive&&matchMode.LaneReturn(laneSeconds,at)))ModeChanged(prior,started);
+        }else if(voted&&(sample.Cue==ModeCue.End||sample.Cue==ModeCue.Menu||sample.Cue==ModeCue.Queue)){
+            ResetMatchData();Render(true);
         }
-        if(matchMode.Pending)nextMode=at+.65;
+        if(matchMode.Pending)nextMode=at+.60;
+        if(sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at);
+        else roundVote=0;
     }
     void PollMode(bool active,double now){
-        if(!active||!AutoMode||modeBusy||now<nextMode)return;
+        if(!active||!CanCheckMode||modeBusy||now<nextMode)return;
         IntPtr handle=GameClock.GameHandle();
         if(handle==IntPtr.Zero)return;
-        if(modeWindow!=IntPtr.Zero&&modeWindow!=handle){
+        uint pid=GameClock.ProcessOf(handle);
+        if(pid==0)return;
+        if(modeProcess!=0&&modeProcess!=pid){
             clock.Reset();ResetMatchData();ResetAutoMode();
         }
-        modeWindow=handle;
+        modeProcess=pid;
         bool probe=DraftActive&&!expandedMap;Region crop=map;
         int gen=modeEpoch,version=framesVersion;
         // Keep scanning across the end of each draft, even in the mini window.
-        nextMode=now+(liveDraft!=null?5.0:DraftActive?2.8:clock.FreshAt(now)?6.0:1.8);
+        nextMode=now+(DraftActive?(observedRound==0||liveDraft!=null?1.4:2.6):
+            CurrentMode==PlayMode.Unknown?1.55:clock.FreshAt(now)?5.0:1.8);
         modeBusy=true;
         ThreadPool.QueueUserWorkItem(delegate{
             int s;
@@ -174,7 +189,7 @@ namespace LaneCoach {
             if(closing)return;
             win.Dispatcher.BeginInvoke(new Action(delegate{
                 modeBusy=false;
-                if(closing||!foreground||!AutoMode||gen!=modeEpoch||version!=framesVersion||
+                if(closing||!foreground||!CanCheckMode||gen!=modeEpoch||version!=framesVersion||
                    Now-now>1.65||GameClock.GameHandle()!=handle)return;
                 ModeSample(result,now,s);
             }));

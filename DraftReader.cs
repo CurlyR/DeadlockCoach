@@ -6,12 +6,12 @@ using System.Text.RegularExpressions;
 using Windows.Media.Ocr;
 
 namespace LaneCoach {
- // A sample contains only normalized catalog IDs in left-to-right order.
+ // Ordering is left, top, right on the wheel and left-to-right on a strip.
  // The caller confirms a second independent sample before showing advice.
  internal sealed class DraftRead {
     public uint[] Ids;
     public bool[] Enhanced;
-    public bool Brawl,Specific;
+    public bool Brawl,Specific,Arc;
  }
 
  internal sealed class DraftReader {
@@ -50,7 +50,7 @@ namespace LaneCoach {
         }
     }
     static readonly Regex DraftAnchor=new Regex(
-        @"^(?:길거리난투|streetbrawl|다시굴리기횟수사용|남은리롤[:：]?\d+회|아이템건너뛰기|아이템선택|[1-9]중[1-9]선택|selectitems|choice[1-9]of[1-9]|userero(?:ll|ii)|\d+rero(?:ll|ii)s?remaining|skipitem|라운드시작까지|roundbeginsin)$");
+        @"^(?:길거리난투|streetbraw[li]|다시굴리기횟수사용|남은리롤[:：]?\d+회|아이템건너뛰기|[1-9]중[1-9]선택|cho[il1]ce[1-9il][o0]f[1-9il]|userero[li]{2}|\d+rero[li]{2}s?remaining|skipitem|라운드시작까지|roundbeginsin)[.…„]*$");
     static readonly Regex ShopAnchor=new Regex(
         @"^(?:allitems|brows[e]?builds|builds|quickbuy|sellitems?|inventory|broker|thebroker|모든아이템|전체아이템|빌드탐색|빠른구매|아이템판매|보관함|브로커|암상인)$");
     static bool IsBoost(string s){return s=="enhanced"||s=="강화";}
@@ -62,6 +62,8 @@ namespace LaneCoach {
         // Try this one glyph substitution only against a complete name.
         if(key.Contains("ii")&&names.TryGetValue(key.Replace("ii","ll"),out id))
             return new Candidate{Id=id,Title=title};
+        if(key.StartsWith("l",StringComparison.Ordinal)&&names.TryGetValue("i"+key.Substring(1),out id))
+            return new Candidate{Id=id,Title=title};
         // Exact names take precedence: 강화 탄창 is an ordinary item name.
         foreach(string prefix in new[]{"enhanced","강화"}){
             if(key.StartsWith(prefix,StringComparison.Ordinal)&&names.TryGetValue(key.Substring(prefix.Length),out id))
@@ -72,10 +74,14 @@ namespace LaneCoach {
         return null;
     }
     internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names){
+        return Parse(labels,names,null);
+    }
+    internal static DraftRead Parse(IEnumerable<Label> labels,Dictionary<string,uint> names,Bitmap crop){
         if(names==null||names.Count==0||labels==null)return null;
         var parts=labels.Where(l=>l.Text.Length>0&&l.H>=.010&&l.H<.18).Take(131).ToArray();
         if(parts.Length>130||parts.Any(l=>ShopAnchor.IsMatch(l.Text)))return null;
-        bool brawl=parts.Any(l=>DraftAnchor.IsMatch(l.Text));
+        bool specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text));
+        bool brawl=specific||parts.Any(l=>l.Text=="아이템선택"||l.Text=="selectitems");
         var picks=new List<Candidate>();
         foreach(var p in parts){
             if(p.X<.035||p.X>.965||p.Y<.12||p.Y>.89||p.H<.015||p.H>.091)continue;
@@ -91,6 +97,10 @@ namespace LaneCoach {
             }
             if(hit!=null&&hit.Id!=0)picks.Add(hit);
         }
+        // Three items sit in a triangle in the native client. A hover
+        // tooltip can obscure one heading and repeat a DIFFERENT one.
+        var wheel=Wheel(crop,names,parts,picks,brawl,specific);
+        if(wheel!=null)return wheel;
         if(picks.Count<3||picks.Count>4||picks.Select(p=>p.Id).Distinct().Count()!=picks.Count)return null;
         var row=picks.OrderBy(p=>p.Title.X).ToArray();
         double step=(row.Last().Title.X-row.First().Title.X)/(row.Length-1);
@@ -107,8 +117,43 @@ namespace LaneCoach {
             if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-p.X)<step*.36&&
                 b.Y<p.Y+.07&&b.Y>p.Y-.30))pick.Enhanced=true;
         }
-        return new DraftRead{Brawl=brawl,Specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text)&&l.Text!="아이템선택"&&l.Text!="selectitems"),Ids=row.Select(p=>p.Id).ToArray(),
+        return new DraftRead{Brawl=brawl,Specific=specific,Ids=row.Select(p=>p.Id).ToArray(),
             Enhanced=row.Select(p=>p.Enhanced).ToArray()};
+    }
+    static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific){
+        // Relative to the 16%-84% strip. In the 1080p layout the side
+        // icons are 426 px either side of centre and 246 px below the top.
+        double step=crop==null?.24:426.0*crop.Height/(734*crop.Width);
+        if(step<.17||step>.41)return null;
+        var ids=new uint[3];
+        var enhanced=new bool[3];
+        for(int i=0;i<3;i++){
+            double x=.5+(i-1)*step,y=i==1?.435:.77;
+            var labels=picks.Where(p=>Math.Abs(p.Title.X-x)<.039&&Math.Abs(p.Title.Y-y)<.06).ToArray();
+            if(labels.Length>1)return null;
+            if(labels.Length==1){
+                ids[i]=labels[0].Id;enhanced[i]=labels[0].Enhanced;
+            }
+            if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-x)<step*.36&&b.Y<y+.04&&b.Y>y-.305))
+                enhanced[i]=true;
+        }
+        int titles=ids.Count(id=>id!=0);
+        if(titles<3){
+            // For a missing heading require a complete icon match, never
+            // substitute an item named in the tooltip or a bonus card.
+            if(crop==null)return null;
+            int confirmed=0;
+            for(int i=0;i<3;i++){
+                uint icon=QuickBuy.DraftIcon(crop,i,names);
+                if(icon==0&&ids[i]==0)return null;
+                if(icon==0)continue;
+                if(ids[i]!=0&&ids[i]!=icon)return null;
+                ids[i]=icon;confirmed++;
+            }
+            if(confirmed<2||(!brawl&&titles<2&&confirmed<3))return null;
+        }
+        if(ids.Contains(0u)||ids.Distinct().Count()!=3)return null;
+        return new DraftRead{Brawl=brawl,Specific=specific,Ids=ids,Enhanced=enhanced,Arc=true};
     }
     internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names){
         if(crop==null||crop.Width<400||crop.Height<200)return null;
@@ -116,8 +161,38 @@ namespace LaneCoach {
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
         using(var reduced=new Bitmap(crop,width,height)){
             var result=ocr.Recognize(reduced);
-            return result==null?null:Parse(Labels(result,width,height),names);
+            // Without legible prompts all three icons can help an already
+            // confirmed brawl. They cannot trigger a switch into brawl.
+            return Parse(result==null?Enumerable.Empty<Label>():Labels(result,width,height),names,crop);
         }
+    }
+ }
+ sealed partial class QuickBuy {
+    // Reuse the built-in icon fingerprints. The active-item banner can
+    // obscure the bottom edge, so tolerate a few pixels of vertical shift.
+    internal static uint DraftIcon(Bitmap crop,int slot,Dictionary<string,uint> names){
+        // Resample the icon alone rather than copying a full 4K draft.
+        float scale=crop.Height/734f;
+        float x=crop.Width*.5f+(slot-1)*426*scale,y=(slot==1?220:466)*scale;
+        using(var tile=new Bitmap(160,160)){
+            using(var g=Graphics.FromImage(tile)){
+                g.DrawImage(crop,new RectangleF(0,0,160,160),
+                    new RectangleF(x-80*scale,y-80*scale,160*scale,160*scale),GraphicsUnit.Pixel);
+            }
+            return new QuickBuy(tile,1080).RecognizeDraftIcon(names);
+        }
+    }
+    uint RecognizeDraftIcon(Dictionary<string,uint> names){
+        ShopItem best=null;double high=0,second=0;
+        for(int dx=-2;dx<=2;dx+=2)
+        for(int dy=-4;dy<=4;dy+=2)
+        for(int size=128;size<=140;size+=4){
+            if(Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))
+                Rank(ref best,ref high,ref second);
+        }
+        uint id;
+        if(high<.79||high-second<.09||best==null||!uint.TryParse(best.Id,out id)||!names.ContainsValue(id))return 0;
+        return id;
     }
  }
  static partial class GameClock {
@@ -130,9 +205,11 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point origin=new Point();
             if(!GetClientRect(game,out rc)||!ClientToScreen(game,ref origin)||rc.R<rc.B||rc.B<720||rc.B>4320)return null;
-            // Leave the top score strip, lower inventory and the coach's
-            // own draft advice outside the OCR crop, also on ultrawide.
-            int width=Math.Min((int)(rc.R*.94),(int)(rc.B*1.53));
+            // Exclude the score strip and inventory. The advice strip ends
+            // above the item-title search area, including on ultrawide.
+            // Keep the left-hand "Choice n of 3" and right-hand round
+            // labels. Cutting either edge can erase the only brawl cue.
+            int width=Math.Min(rc.R,(int)(rc.B*1.78));
             int top=(int)(rc.B*.16),height=(int)(rc.B*.84)-top;
             using(var crop=ReadPart(game,origin.X+(rc.R-width)/2,origin.Y+top,width,height)){
                 if(GetForegroundWindow()!=game)return null;

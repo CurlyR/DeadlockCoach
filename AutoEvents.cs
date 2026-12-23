@@ -69,8 +69,11 @@ namespace LaneCoach {
             if(!new Rectangle(0,0,w,h).Contains(box))return null;
             return capture(box);
         };
-        using(var normal=part(w/2,-150,755,300,175))r.Death=DeathSeconds(normal);
-        if(r.Death<0)using(var shop=part(0,20,16,300,60))r.Death=DeathSeconds(shop);
+        var bounds=new Rectangle(0,0,w,h);
+        var normal=DeathArea(w,h,false);
+        var shop=DeathArea(w,h,true);
+        if(bounds.Contains(normal))using(var panel=capture(normal))r.Death=DeathSeconds(panel);
+        if(r.Death<0&&bounds.Contains(shop))using(var panel=capture(shop))r.Death=DeathSeconds(panel);
         if(!clocked)return r;
         using(var top=part(w/2,-107,84,139,62)){
             // Only the friendly (left) charge panel. Never read the enemy
@@ -101,8 +104,16 @@ namespace LaneCoach {
     static bool Red(Color c){return c.R>=200&&c.G<=125&&c.B<=125&&c.R-c.G>=100&&Math.Abs(c.B-c.G)<33;}
     static bool White(Color c){return c.G>=155&&Math.Abs(c.R-c.G)<32&&Math.Abs(c.B-c.G)<32;}
     static bool Black(Color c){return Math.Max(c.R,Math.Max(c.G,c.B))<55;}
-    internal int DeathSeconds(Bitmap panel){
-        if(panel==null)return -1;
+    internal static Rectangle DeathArea(int w,int h,bool shop){
+        double scale=h/1080.0;
+        Func<int,int> px=value=>(int)Math.Round(value*scale);
+        return shop?new Rectangle(px(20),px(16),px(300),px(60)):
+            new Rectangle(w/2-px(150),px(755),px(300),px(175));
+    }
+    // A spectator can see someone else's ability bar even without a match
+    // clock. Checking the banner shape does not require the OCR engine.
+    internal static Rectangle DeathDigits(Bitmap panel){
+        if(panel==null)return Rectangle.Empty;
         // Validate the red respawn banner and the adjoining black number
         // panel, also when the open shop has moved the banner to top-left.
         int start=-1,last=-1,good=0;
@@ -118,10 +129,15 @@ namespace LaneCoach {
             if(start<0)start=y;
             last=y;good++;
         }
-        if(start<0||good<13*scale||last-start>55*scale)return -1;
+        if(start<0||good<13*scale||last-start>55*scale)return Rectangle.Empty;
         var area=new Rectangle((int)(218*scale),start,(int)(80*scale),last-start+1);
         var digits=Ink(panel,area,White);
-        if(digits.Height<16*scale||digits.Height>34*scale||digits.Width>64*scale)return -1;
+        if(digits.Height<16*scale||digits.Height>34*scale||digits.Width>64*scale)return Rectangle.Empty;
+        return digits;
+    }
+    internal int DeathSeconds(Bitmap panel){
+        var digits=DeathDigits(panel);
+        if(digits.IsEmpty)return -1;
         int value=ReadNumber(panel,digits);
         return value>0&&value<=150?value:-1;
     }

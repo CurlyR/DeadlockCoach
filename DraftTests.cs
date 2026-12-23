@@ -30,7 +30,7 @@ namespace LaneCoach {
         Assert(!c.draftHeld&&c.liveDraft!=null,"refresh after focus change");
         c.counterFocus=(int)Threat.Heal;c.PaintDraft();c.Shot("draft");
         Assert(c.BestDraft(c.draftChoices,c.draftUp.Contains,13)==toxic&&c.Get<StackPanel>("DraftPane").ActualHeight<785,"counterfit preferred and layout fits");
-        var preview=c.DraftLayer(sample,13);c.RenderShot(preview,960,99,"draft-overlay");
+        var preview=c.DraftLayer(sample,13);c.RenderShot(preview,960,128,"draft-overlay");
         var more=new DraftRead{Ids=new[]{toxic,burst,spirit,c.brokerItems[0].Id},Enhanced=new[]{false,false,false,false},Brawl=true,Specific=true};
         c.AcceptDraft(more,4.4);Assert(c.liveDraft==null&&c.draftChoices.Count==0,"reroll removes old hints immediately");
         c.AcceptDraft(more,5.2);Assert(c.draftChoices.Count==4&&!c.draftUp.Contains(burst),"four offer refresh");

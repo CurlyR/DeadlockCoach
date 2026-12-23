@@ -30,6 +30,9 @@ namespace LaneCoach {
         Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("Round 4",.32),ModeLine("First to 3 wins",.40)),"English brawl round");
         Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("아이템 선택",.17),ModeLine("남은 리롤: 1회",.72)),"draft without item names");
         Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("Choice 1 of 3",.19),ModeLine("Use Re-Roll",.71)),"English brawl reroll");
+        Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("SELECT ITEMS",.19,.12),ModeLine("Cholce 3 0f 3",.27,.09)),"wheel draft title and ordinal");
+        Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("아이템 선택",.19,.12),ModeLine("라운드 시작까지...",.17,.86)),"wheel left and right captions");
+        Assert(NoMode(ModeLine("아이템 선택",.19,.12),ModeLine("다시 굴리기",.88,.12)),"broker still ambiguous");
         Assert(ReadsMode(PlayMode.Unknown,ModeCue.End,ModeLine("점수판"),ModeLine("다시 플레이",.91)),"postmatch");
         Assert(ReadsMode(PlayMode.Unknown,ModeCue.Menu,ModeLine("Play"),ModeLine("Heroes"),ModeLine("Watch")),"idle menu");
         Assert(ReadsMode(PlayMode.Brawl,ModeCue.Brawl,ModeLine("총 라운드 시간"),ModeLine("4 라운드",.56)),"mid-round scoreboard");

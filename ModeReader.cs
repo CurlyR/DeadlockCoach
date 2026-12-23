@@ -16,9 +16,20 @@ namespace LaneCoach {
         @"^(?:press[a-z0-9]{0,10}tochangehero|영웅을변경하려면[a-z0-9가-힣]{0,10}키를누르세요|cannotchangeheroagain|영웅을다시변경할수없습니다|\d{1,2}초동안영웅변경불가능|cannotchangeherofor\d{1,2}seconds?)$");
     static readonly Regex Cancel=new Regex(
         @"^(?:(?:hold)?[a-z0-9]{0,8}tocancelsearch|cancelsearch|[a-z0-9]{0,8}(?:길게눌러)?검색취소)$");
-    static readonly Regex Round=new Regex(@"^(?:[1-5]라운드|round[1-5])$");
+    static readonly Regex Round=new Regex(@"^(?:([1-5])라운드|라운드([1-5])|round([1-5]))(?:3선승제|firstto3wins)?$");
+    static int RoundNumber(IEnumerable<Label> labels){
+        int result=0;
+        foreach(var a in labels.Where(Middle)){
+            var match=Round.Match(Clean(a.Text));
+            if(!match.Success)continue;
+            int n=int.Parse(match.Groups[1].Value+match.Groups[2].Value+match.Groups[3].Value);
+            if(result!=0&&result!=n)return 0;
+            result=n;
+        }
+        return result;
+    }
     static readonly Regex Rerolls=new Regex(@"^(?:남은리롤\d{1,2}회|\d{1,2}rero(?:ll|ii)s?remaining)$");
-    static readonly Regex Choice=new Regex("^(?:[1-9]중[1-9]선택|choice[1-9]of[1-9])$");
+    static readonly Regex Choice=new Regex("^(?:[1-9]중[1-9]선택|cho[il1]ce[1-9il][o0]f[1-9il])$");
 
     static PlayMode FromName(string s){
         switch(s){
@@ -48,7 +59,7 @@ namespace LaneCoach {
         return text=="ranked"||text=="랭크"||text=="랭크배정"||text=="placement"||
             text=="standard"||text=="일반"||text=="street"||text=="길거리";
     }
-    internal static ModeRead Parse(IEnumerable<Label> labels){
+    internal static ModeRead Parse(IEnumerable<Label> labels,bool alreadyBrawl=false){
         if(labels==null)return null;
         var all=labels.Where(a=>a!=null&&a.X>=0&&a.X<=1&&a.Y>=0&&a.Y<=1&&a.H>=.01&&a.H<=.19&&
             a.Text.Length>0&&a.Text.Length<80).Take(241).ToArray();
@@ -63,6 +74,7 @@ namespace LaneCoach {
         var active=new HashSet<PlayMode>();
         bool searching=false,playing=false,ranked=false,round=false;
         bool items=false,choice=false,roll=false,remaining=false,skip=false;
+        bool draftTitle=false,draftOrdinal=false,roundStarts=false;
         foreach(var a in ui){
             string t=Clean(a.Text);
             bool cancel=Cancel.IsMatch(t);
@@ -75,6 +87,14 @@ namespace LaneCoach {
             // ranked queues. Only "Finding Match" explicitly names Standard.
             if(!status)queues.Add(Status(a.Text,Queue));
             active.Add(Status(a.Text,Progress));
+            // In the wheel layout the heading and pick number are on the
+            // left and the round countdown caption sits on the far right.
+            if(a.X<.28&&a.Y>.10&&a.Y<.39){
+                draftTitle|=t=="아이템선택"||t=="selectitems";
+                draftOrdinal|=Choice.IsMatch(t);
+            }
+            if(a.X>.70&&a.Y>.10&&a.Y<.36)
+                roundStarts|=t=="라운드시작까지"||t=="roundbeginsin";
             if(Middle(a)){
                 ranked|=ChangeHero.IsMatch(t);
                 round|=Regex.IsMatch(t,"^(?:[1-5]라운드3선승제|round[1-5]firstto3wins)$");
@@ -110,7 +130,8 @@ namespace LaneCoach {
         queues.Remove(PlayMode.Unknown);
         active.Remove(PlayMode.Unknown);
         bool scoreboard=ui.Any(a=>Round.IsMatch(a.Text))&&words.Overlaps(new[]{"총라운드시간","totalroundtime"});
-        bool brawl=round||scoreboard||new[]{items,choice,roll,remaining,skip}.Count(v=>v)>=2;
+        bool brawl=round||scoreboard||draftOrdinal&&(draftTitle||roundStarts)||
+            draftTitle&&roundStarts||new[]{items,choice,roll,remaining,skip}.Count(v=>v)>=2;
         if(archive&&queues.Count==0)return null;
         bool result=words.Overlaps(new[]{"victory","defeat","victorious","defeated","승리","패배","매치승리","매치패배","wonmatch","lostmatch"});
         bool again=words.Contains("playagain")||words.Contains("다시플레이");
@@ -121,11 +142,12 @@ namespace LaneCoach {
         if(queues.Count==1)return new ModeRead(queues.First(),ModeCue.Queue);
         if(active.Count==1)return new ModeRead(active.First(),ModeCue.Live);
         if(ranked)return new ModeRead(PlayMode.Ranked,ModeCue.Pregame);
-        if(brawl)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl);
+        if(brawl)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,RoundNumber(ui));
         if(searching||playing)return null;
         if((words.Contains("플레이")||words.Contains("play"))&&(words.Contains("관전")||words.Contains("watch"))&&
             words.Overlaps(new[]{"영웅","heroes","소식","news","프로필","profile"}))return new ModeRead(PlayMode.Unknown,ModeCue.Menu);
-        return null;
+        int number=alreadyBrawl?RoundNumber(ui):0;
+        return number>0?new ModeRead(PlayMode.Brawl,ModeCue.None,number):null;
     }
  }
 }

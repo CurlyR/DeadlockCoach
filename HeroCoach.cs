@@ -32,7 +32,16 @@ namespace LaneCoach {
     double nextHeroScan,heroNoticeUntil,copyMessageUntil;
     string copyMessage="";
     HeroSignal heroSignal=new HeroSignal();
+    // A Brawl spectator can show a full teammate skill bar. Once we know
+    // our own hero, only explicit re-selection or a match boundary may change it.
+    bool BrawlLocked{get{return DraftActive&&heroSignal.Id!=0;}}
+    int BrawlSelection{get{return draftHero==null?-1:draftHero.SelectedIndex;}}
+    int EffectiveHeroId{get{
+        if(DraftActive&&BrawlSelection>0)return BrawlSelection<=builds.Count?builds[BrawlSelection-1].Id:0;
+        return heroSignal.Id;
+    }}
     BuildHero CurrentHero {get{
+        if(DraftActive&&BrawlSelection>0)return BrawlSelection<=builds.Count?builds[BrawlSelection-1]:null;
         if(!hudOn||!autoHero||heroSignal.Id==0)return null;
         return builds.FirstOrDefault(h=>h.Id==heroSignal.Id);
     }}
@@ -43,34 +52,38 @@ namespace LaneCoach {
         RefreshHeroBadge(Now);
     }
     void AcceptHero(int id,double stamp){
+        if(BrawlLocked||DraftActive&&(BrawlSelection>0||matchMode.Cue==ModeCue.Queue))return;
         int previous=heroSignal.Id;
         bool found=heroSignal.Observe(id,stamp);
         if(previous!=heroSignal.Id){
             copiedUntil=copyMessageUntil=heroNoticeUntil=0;
-            if(found&&CurrentHero!=null)heroNoticeUntil=Now+18;
+            if(found&&CurrentHero!=null){
+                heroNoticeUntil=Now+18;
+                if(DraftActive)ShowSkillReminder(24);
+            }
             RefreshHeroBadge(Now);
         }
     }
     void RefreshHeroBadge(double now){
-        heroSignal.Expire(now);
+        if(!BrawlLocked)heroSignal.Expire(now);
         if(now<copiedUntil)return;
         copiedUntil=0;
         var hero=CurrentHero;
-        if(followHero&&BrowsingBuilds&&panelHeroId!=heroSignal.Id){
-            panelHeroId=heroSignal.Id;
+        if(followHero&&BrowsingBuilds&&panelHeroId!=EffectiveHeroId){
+            panelHeroId=EffectiveHeroId;
             // Let someone reading on the desktop keep the detail panel after HUD expiry.
             ShowHeroes(hero??displayHero);
         }
         var label=Txt("BuildBadge");
-        string next=hero==null?"영웅 빌드 번호":hero.Korean+" · "+hero.Choices[0].Id;
+        string next=DraftActive?(hero==null?"난투 영웅 가이드":hero.Korean+" · 스킬"):hero==null?"영웅 빌드 번호":hero.Korean+" · "+hero.Choices[0].Id;
         if(label.Text!=next)label.Text=next;
-        string tip=hero==null?"영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F":
+        string tip=DraftActive?"난투 영웅과 스킬 확인 · 빌드 번호는 일반전 기준":hero==null?"영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F":
             hero.Korean+" 자동 인식 · 클릭해서 다른 빌드 보기"+(hotBuild?" · 게임에서 Ctrl + F11로 첫 번호 복사":"");
         if((string)Btn("Builds").ToolTip!=tip)Btn("Builds").ToolTip=tip;
     }
     void UpdateHero(bool active,double now){
-        heroSignal.Expire(now);
-        bool eligible=active&&autoHero&&hudOn&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!expandedMap;
+        if(!BrawlLocked)heroSignal.Expire(now);
+        bool eligible=active&&autoHero&&hudOn&&!BrawlLocked&&(!DraftActive||BrawlSelection==0&&matchMode.Cue!=ModeCue.Queue)&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!expandedMap;
         BuildHotkey(eligible&&!Blocking&&!DraftActive&&CurrentHero!=null);
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;
@@ -97,7 +110,7 @@ namespace LaneCoach {
     }
     void CopyCurrentBuild(){
         System.Drawing.Rectangle client;
-        if(!foreground||Blocking||Respawning||!GameClock.ActiveClient(out client))return;
+        if(!foreground||Blocking||DraftActive||Respawning||!GameClock.ActiveClient(out client))return;
         var hero=CurrentHero;
         if(hero==null)return;
         string id=hero.Choices[0].Id;

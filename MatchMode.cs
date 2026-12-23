@@ -7,7 +7,8 @@ namespace LaneCoach {
  internal sealed class ModeRead {
     internal readonly PlayMode Mode;
     internal readonly ModeCue Cue;
-    internal ModeRead(PlayMode mode,ModeCue cue){Mode=mode;Cue=cue;}
+    internal readonly int Round;
+    internal ModeRead(PlayMode mode,ModeCue cue,int round=0){Mode=mode;Cue=cue;Round=round;}
  }
 
  // Clock and three-lane evidence can rule out a brawl. Neither says whether
@@ -61,13 +62,17 @@ namespace LaneCoach {
 
  static partial class GameClock {
     static readonly CombatReader modeOcr=new CombatReader();
-    internal static ModeRead MatchScreen(Bitmap image){
+    internal static ModeRead MatchScreen(Bitmap image,bool alreadyBrawl=false){
         // Sample only the current game's client. Return enum values, never raw text.
+        // Score geometry is visible during combat even if the opening prompt
+        // was missed while another window had focus. It does not require OCR.
+        int round=BrawlHud.Round(image);
+        if(round>0)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round);
         int width=Math.Max(1440,Math.Min(1750,image.Width));
         int height=(int)Math.Round(image.Height*(double)width/image.Width);
         using(var scaled=new Bitmap(image,width,height)){
             var ocr=modeOcr.Recognize(scaled);
-            return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height));
+            return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height),alreadyBrawl);
         }
     }
     internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,out int seconds){
@@ -81,7 +86,7 @@ namespace LaneCoach {
                rc.B>4320||rc.R<rc.B||rc.R>rc.B*4||rc.R>8192)return null;
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){
                 if(GetForegroundWindow()!=expected)return null;
-                var result=MatchScreen(full);
+                var result=MatchScreen(full,checkReturn);
                 if(result==null&&checkReturn){
                     int side=(int)Math.Round(rc.B*.49);
                     var r=radar.Box(rc.B);r.Offset(rc.R-side,rc.B-side);
@@ -97,6 +102,10 @@ namespace LaneCoach {
             }
         }catch(Exception){seconds=-1;return null;}
         finally{if(prev!=IntPtr.Zero)SetThreadDpiAwarenessContext(prev);}
+    }
+    internal static uint ProcessOf(IntPtr handle){
+        uint pid;
+        return GetWindowThreadProcessId(handle,out pid)==0?0:pid;
     }
     internal static IntPtr GameHandle(){
         try{return ForegroundGame();}catch(Exception){return IntPtr.Zero;}

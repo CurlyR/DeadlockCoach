@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: AssemblyVersion("1.12.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -197,7 +197,7 @@ namespace LaneCoach {
         double then=Now;
         if(clock.SetFocused(active,then))nextSample=0;
         if(foreground!=active){
-            heroSignal.BreakSequence();nextHeroScan=0;BreakModeReads();
+            BreakWindowReads(active);
             RememberCounterCash(active,then);
             if(!active)awayAt=then;
             foreground=active;nextSample=nextFrame=0;
@@ -211,7 +211,7 @@ namespace LaneCoach {
         UpdateDraft(active,client,then);
         if(DraftActive){
             EventKeys(false);SlotHotkey(false);HideOverlay();BuildHotkey(false);
-            PaintMode();return;
+            RefreshHeroBadge(then);PaintMode();return;
         }
         Render();
         EventKeys(active&&!Blocking);

@@ -73,11 +73,11 @@ namespace LaneCoach {
         var enemies=CounterButton("카운터 설정  →",OpenCounters);enemies.Height=40;enemies.Foreground=gold;Add(top,enemies,4);
         draftStamp=Text("",15,grey);draftStamp.HorizontalAlignment=HorizontalAlignment.Right;draftStamp.Margin=new Thickness(0,0,12,0);
         Add(top,draftStamp,5);draftRefresh=CounterButton("",()=>RefreshDraft(true));draftRefresh.Height=40;Add(top,draftRefresh,6);
-        pane.Children.Add(top);
+        pane.Children.Add(top);InitBrawlPlan(pane);
         var label=Row(-1,164,131);label.Height=50;
         draftHeading=Text("",18,white,true);Add(label,draftHeading,0);
         Add(label,CounterButton("화면으로 돌아가기",delegate{draftEditing=false;ApplyDraft(liveDraft);}),1);
-        Add(label,CounterButton("후보 지우기",delegate{draftEditing=true;ApplyDraft(null);}),2);
+        Add(label,CounterButton("후보 지우기",delegate{draftEditing=false;DropDraftSignal();ApplyDraft(null);}),2);
         pane.Children.Add(label);
         draftCards=new WrapPanel{Height=222};pane.Children.Add(draftCards);
         draftHint=Text("",15,gold);draftHint.Height=39;pane.Children.Add(draftHint);
@@ -96,13 +96,17 @@ namespace LaneCoach {
         }
         Add(bar,tabs,3);draftCount=Text("",15,grey);draftCount.HorizontalAlignment=HorizontalAlignment.Right;Add(bar,draftCount,4);pane.Children.Add(bar);
         draftList=new WrapPanel();
-        draftScroll=new ScrollViewer{Content=draftList,Height=264,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+        draftScroll=new ScrollViewer{Content=draftList,Height=173,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false};
         pane.Children.Add(draftScroll);
-        var footer=Text("카운터 적합도 우선  ·  같은 종류와 강화 여부별 보정 승률 80% + 획득 비중 20%  ·  50건 미만 등급 보류  ·  제안 횟수는 알 수 없어요.",15,grey);
+        var footer=Text("카운터 적합도 우선  ·  보정 승률 80% + 획득 비중 20%   ·   영웅별 표본이 부족하면 전체 난투 자료로 비교해요.   ·   50건 미만 등급 보류",15,grey);
         footer.Height=38;footer.ToolTip=GradeHelp;pane.Children.Add(footer);
         draftQuery.TextChanged+=delegate{draftScroll.ScrollToTop();PaintDraftList();};
-        draftHero.SelectionChanged+=delegate{PaintDraft();draftOverlayKey="";};
+        draftHero.SelectionChanged+=delegate{
+            heroEpoch++;
+            if(DraftActive&&draftHero.SelectedIndex==0)ForgetHero();
+            ShowSkillReminder(24);RefreshHeroBadge(Now);PaintDraft();
+        };
         draftMode.SelectionChanged+=delegate{
             SaveDraftPref();ChangeModeSetting();
             if(!draftEditing)ApplyDraft(null);else PaintDraft();
@@ -116,19 +120,19 @@ namespace LaneCoach {
         PaintDraft();RefreshDraft(false);
     }
     void ResetDraft(){
-        DropDraftSignal();draftEditing=false;
+        DropDraftSignal();draftEditing=false;ResetBrawlPlan();
         draftHero.SelectedIndex=0;
-        ApplyDraft(null);
+        ApplyDraft(null);miniRecommendation="";
     }
     void ChangeDraft(uint id){
         if(!draftChoices.Remove(id)){
             if(draftChoices.Count>=4){draftHint.Text="기존 후보 하나를 눌러 제외한 뒤 추가하세요. 최대 4개까지 비교할 수 있어요.";return;}
             draftChoices.Add(id);
         }else draftUp.Remove(id);
-        draftEditing=draftChoices.Count>0;draftHeld=false;PaintDraft();
+        draftEditing=draftChoices.Count>0;draftHeld=draftArc=false;PaintDraft();
     }
     void ApplyDraft(DraftRead read){
-        draftHeld=false;draftChoices.Clear();draftUp.Clear();
+        draftHeld=false;draftArc=read!=null&&read.Arc;draftChoices.Clear();draftUp.Clear();
         if(read!=null)for(int i=0;i<read.Ids.Length;i++){
             draftChoices.Add(read.Ids[i]);if(read.Enhanced[i])draftUp.Add(read.Ids[i]);
         }
@@ -137,27 +141,25 @@ namespace LaneCoach {
     Figure DraftFigure(uint id,bool up,int hero){
         return draftStats.Stat(hero,id,up)??draftStats.Stat(0,id,up);
     }
-    uint BestDraft(IList<uint> ids,Func<uint,bool> enhanced,int hero){
-        if(ids.Count<2)return 0;
-        int bestFit=ids.Max(id=>CounterFit(id));
-        var pool=ids.Where(id=>CounterFit(id)==bestFit).ToArray();
-        if(bestFit>0&&pool.Length==1)return pool[0];
-        // Do not rank a missing or small hero sample using a global score.
-        var scores=pool.Select(id=>draftStats.Stat(hero,id,enhanced(id))).ToArray();
-        if(scores.Any(f=>f==null||f.Score<0))return 0;
-        double first=scores.Max(f=>f.Score);
-        if(scores.Count(f=>Math.Abs(f.Score-first)<.001)!=1)return 0;
-        return pool[Array.FindIndex(scores,f=>f.Score==first)];
-    }
     string DraftWho(int hero){return hero==0?"전체 영웅":builds.First(h=>h.Id==hero).Korean;}
     void PaintDraft(){
         int hero=draftHeroId=DraftHeroId;
+        PaintSkills(hero);
         DraftStamp();
         string source=draftEditing?"직접 선택":draftHeld?"직전 후보":liveDraft!=null?"화면 확인":"선택 대기";
         draftHeading.Text=DraftWho(hero)+"     ·     "+source+"    "+draftChoices.Count+" / 4     ·     "+
             (counterFocus>=0?"상황  "+threatNames[counterFocus]:counterEnemies.Count>0?"상대  "+String.Join(" · ",counterEnemies.Select(DraftWho)):"상대를 고르면 대응 효과를 우선해요");
         draftCards.Children.Clear();
-        uint best=BestDraft(draftChoices,draftUp.Contains,hero);
+        var advice=PickDraft(draftChoices,draftUp.Contains,hero);
+        uint best=advice.Id;
+        string choice=PickLine(advice,draftChoices,draftArc);
+        miniRecommendation=choice==""||draftHeld?"":"추천   "+choice;
+        if(choice!=""){
+            draftHeading.Text=(draftHeld?"직전 후보":draftEditing?"직접 비교":"추천")+"     "+choice+"       ·       "+advice.Reason+
+                "       ·       "+draftItems[best].Tip;
+            draftHeading.Foreground=draftHeld?grey:green;
+        }else draftHeading.Foreground=white;
+        draftHeading.TextTrimming=TextTrimming.CharacterEllipsis;draftHeading.ToolTip=draftHeading.Text;
         int count=Math.Max(3,draftChoices.Count);
         for(int i=0;i<count;i++){
             uint id=i<draftChoices.Count?draftChoices[i]:0;
@@ -170,12 +172,13 @@ namespace LaneCoach {
                 help.HorizontalAlignment=HorizontalAlignment.Center;body.Children.Add(help);
             }else{
                 bool up=draftUp.Contains(id);
-                var item=draftItems[id];var f=DraftFigure(id,up,hero);
-                bool fallback=hero>0&&draftStats.Stat(hero,id,up)==null&&f!=null;
+                var item=draftItems[id];var f=DraftFigure(id,up,advice.Cohort);
+                bool fallback=advice.Cohort==0&&f!=null;
                 var heading=Row(-1,77);heading.Height=34;
-                Add(heading,Text((i+1)+"   "+item.Name, item.Name.Length>11?16:19,white,true),0);
+                var title=Text(DraftPosition(i,draftArc)+"   "+item.Name,item.Name.Length>11?16:19,white,true);
+                Add(heading,new Viewbox{HorizontalAlignment=HorizontalAlignment.Left,StretchDirection=StretchDirection.DownOnly,Child=title},0);
                 string grade=f==null?"—":f.Grade;
-                var rank=Text((best==id?"추천    ":"")+grade,18,best==id?green:GradeBrush(f),true);
+                var rank=Text((best==id?(draftHeld?"직전  ":"추천  "):"")+grade,18,best==id?green:GradeBrush(f),true);
                 rank.HorizontalAlignment=HorizontalAlignment.Right;rank.ToolTip=f==null?"집계 없음":f.Tooltip;
                 Add(heading,rank,1);body.Children.Add(heading);
                 var numbers=Text(f==null?"이 유형의 난투 자료 없음":(fallback?"전체  ":"")+"승 "+f.Rate+"   비중 "+f.Pick+"   ·   "+f.Count.ToString("N0")+"건",count==4?14:16,green,true);
@@ -198,13 +201,13 @@ namespace LaneCoach {
                 BorderBrush=id!=0&&id==best?green:rule,Child=body});
         }
         draftHint.Text=draftPrefError?"인식 설정을 저장하지 못해 이번 실행에만 적용해요.":
-            draftHeld&&!draftEditing?"전환 직전 후보예요. 게임으로 돌아가면 새로 확인해요.":
+            draftHeld&&!draftEditing?"창을 바꾸기 전의 후보입니다. 새 후보를 확인하면 자동으로 교체합니다.":
             draftEditing?"직접 선택한 후보를 유지하고 있어요. 화면으로 돌아가기를 누르면 다시 자동으로 바뀝니다.":
             !hudOn?"화면 인식이 꺼져 있어요. 아래에서 직접 후보를 고르세요.":
             draftMode.SelectedIndex==2?"모드 인식 끔  ·  아래에서 직접 비교할 수 있어요.":
             draftMode.SelectedIndex>=3?"일반전·랭크전 고정 중  ·  난투를 시작하려면 자동 구분으로 바꾸세요.":
-            draftMode.SelectedIndex==1?"난투 고정 중  ·  일반전 안내가 멈춰요. 난투가 끝나면 자동 구분으로 바꾸세요.":
-            liveDraft!=null?"게임 화면의 왼쪽부터 표시해요. 강화 여부와 아이템 이름이 맞는지 확인하세요.":
+            liveDraft!=null?(draftArc?"게임 화면의 왼쪽 · 위쪽 · 오른쪽 순서예요.":"왼쪽부터 순서대로 표시해요."):
+            draftMode.SelectedIndex==1?"난투 고정 중  ·  난투를 마치면 자동 구분으로 돌려주세요.":
             "난투에서 아이템 후보 3~4개를 읽으면 순서대로 비교해요. 읽히지 않으면 아래에서 직접 골라보세요.";
         PaintDraftList();
     }

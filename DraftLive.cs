@@ -17,7 +17,7 @@ namespace LaneCoach {
     Window draftOverlay;
     string draftOverlayKey="";
     static bool SameDraft(DraftRead a,DraftRead b){
-        return a!=null&&b!=null&&a.Ids.SequenceEqual(b.Ids)&&a.Enhanced.SequenceEqual(b.Enhanced);
+        return a!=null&&b!=null&&a.Arc==b.Arc&&a.Ids.SequenceEqual(b.Ids)&&a.Enhanced.SequenceEqual(b.Enhanced);
     }
     void DropDraftSignal(){
         pendingDraft=liveDraft=null;draftSeen=pendingAt=-100;
@@ -26,15 +26,16 @@ namespace LaneCoach {
     }
     void ClearLiveDraft(){
         if(liveDraft==null&&pendingDraft==null)return;
+        if(DraftActive&&liveDraft!=null)ShowSkillReminder(18);
         DropDraftSignal();
-        if(!draftEditing)ApplyDraft(null);
+        if(!draftEditing&&!draftHeld)ApplyDraft(null);
     }
     void AcceptDraft(DraftRead read,double at){
         if(read==null||draftMode.SelectedIndex>=2||(!DraftActive&&(!AutoMode||!read.Brawl||!read.Specific))){
             ClearLiveDraft();return;
         }
         if(!SameDraft(read,pendingDraft)||at-pendingAt>2.8||at<=pendingAt){
-            ClearLiveDraft();pendingDraft=read;pendingAt=at;nextDraft=at+.52;return;
+            ClearLiveDraft();pendingDraft=read;pendingAt=at;nextDraft=at+.38;return;
         }
         if(at-pendingAt<.24)return;
         bool changed=!SameDraft(liveDraft,read);
@@ -43,28 +44,35 @@ namespace LaneCoach {
         if(read.Specific&&pendingDraft.Specific)ConfirmDraft();
         pendingDraft=liveDraft=read;pendingAt=draftSeen=at;
         if(!changed)return;
+        ShowSkillReminder(25);
         if(!draftEditing)ApplyDraft(read);
         RefreshDraft(false);
     }
+    void BreakWindowReads(bool active){
+        heroSignal.BreakSequence();roundVote=0;nextHeroScan=nextDraft=0;BreakModeReads();
+        if(active&&DraftActive)ShowSkillReminder(12);
+    }
     void UpdateDraft(bool active,D.Rectangle client,double now){
-        if(!active&&liveDraft!=null&&!draftEditing&&BrowsingDraft){
-            DropDraftSignal();draftHeld=true;PaintDraft();
+        // Tab may be seen one tick before focus changes. Preserve the last
+        // comparison on the board only. Never restore an unverified live pick.
+        if((!active||expandedMap||Blocking&&!BrowsingDraft)&&liveDraft!=null&&!draftEditing&&DraftActive){
+            DropDraftSignal();draftHeld=true;miniRecommendation="";
+            if(BrowsingDraft)PaintDraft();
         }
-        if(active&&draftHeld&&!draftEditing)ApplyDraft(null);
         if(BrowsingDraft&&DraftHeroId!=draftHeroId)PaintDraft();
-        bool eligible=active&&hudOn&&!mini&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!expandedMap;
+        bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!expandedMap;
         if(!eligible||now-draftSeen>2.3&&liveDraft!=null)ClearLiveDraft();
         if(eligible&&!draftBusy&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
-            nextDraft=now+(pendingDraft!=null?.71:DraftActive?1.3:clock.FreshAt(now)?5.0:2.0);
+            nextDraft=now+(pendingDraft!=null?.62:DraftActive?.92:clock.FreshAt(now)?3.0:1.7);
             ThreadPool.QueueUserWorkItem(delegate{
                 var sample=GameClock.ReadDraft(draftNames);
                 if(closing)return;
                 win.Dispatcher.BeginInvoke(new Action(delegate{
                     draftBusy=false;
                     if(closing||gen!=clock.Generation||epoch!=draftEpoch||version!=framesVersion||
-                       !hudOn||!foreground||mini||expandedMap||(Blocking&&!BrowsingDraft)||Now-now>1.6)return;
+                       !hudOn||!foreground||expandedMap||(Blocking&&!BrowsingDraft)||Now-now>1.6)return;
                     AcceptDraft(sample,now);
                 }));
             });
@@ -72,6 +80,8 @@ namespace LaneCoach {
         // Counter hints can be consulted on Tab even before a map snapshot is available.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         if(canDraw&&eligible&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
+        else if(canDraw&&DraftActive&&!expandedMap&&DraftHeroId!=0&&pendingDraft==null&&
+                (now<skillsUntil||GetAsyncKeyState(0x12)<0))DisplaySkills(client);
         else if(canDraw&&expandedMap&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
             var hints=CounterHints(0);
@@ -87,19 +97,20 @@ namespace LaneCoach {
     void DisplayDraft(D.Rectangle client){
         var read=liveDraft;
         int hero=DraftHeroId;
-        string key=hero+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
+        string key=hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
             String.Join(",",read.Ids.Select((id,i)=>id+(read.Enhanced[i]?"+":"")));
-        ShowDraftLayer(client,key,read.Ids.Length*320,99,()=>DraftLayer(read,hero));
+        ShowDraftLayer(client,key,read.Ids.Length*320,128,()=>DraftLayer(read,hero),false,true);
     }
     FrameworkElement DraftLayer(DraftRead read,int hero){
         var row=new StackPanel{Orientation=Orientation.Horizontal};
-        uint best=BestDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
+        var advice=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
+        uint best=advice.Id;
         for(int i=0;i<read.Ids.Length;i++){
             uint id=read.Ids[i];var item=draftItems[id];bool up=read.Enhanced[i],on=id==best;
-            var f=DraftFigure(id,up,hero);
-            string who=draftStats.Stat(hero,id,up)==null?"전체":DraftWho(hero);
+            var f=DraftFigure(id,up,advice.Cohort);
+            string who=advice.Cohort==0?"전체":DraftWho(hero);
             var lines=new StackPanel();
-            var subject=(i+1)+"   "+item.Name+(up?"  강화":"")+(on?"    추천":"");
+            var subject=DraftPosition(i,read.Arc)+"   "+item.Name+(up?"  강화":"")+(on?"    추천":"");
             var values=who+"   ·   "+(f==null?"집계 없음":f.Grade+"    승률 "+f.Rate+"    "+f.Count.ToString("N0")+"건");
             string reason=CounterKind(id);
             if(reason!="")reason+=" · "+item.Tip;
@@ -110,9 +121,16 @@ namespace LaneCoach {
                 Background=B(on?"FA183D35":"FA132326"),BorderBrush=on?green:grey,BorderThickness=new Thickness(1),
                 CornerRadius=new CornerRadius(9),Child=lines});
         }
-        return row;
+        var panel=new StackPanel();
+        string headline="추천   "+PickLine(advice,read.Ids,read.Arc)+"      ·      "+advice.Reason;
+        if(hero!=0)headline+="       /       "+SkillSummary(hero);
+        panel.Children.Add(new Border{Height=29,Background=B("FA102024"),CornerRadius=new CornerRadius(6),
+            Margin=new Thickness(4,0,4,0),Padding=new Thickness(10,1,10,1),Child=new Viewbox{StretchDirection=StretchDirection.DownOnly,
+            Child=Text(headline,17,green,true)}});
+        panel.Children.Add(row);
+        return panel;
     }
-    void ShowDraftLayer(D.Rectangle client,string key,int width,int height,Func<FrameworkElement> make){
+    void ShowDraftLayer(D.Rectangle client,string key,int width,int height,Func<FrameworkElement> make,bool skill=false,bool items=false){
         if(draftOverlay==null){
             draftOverlay=new Window{Title="데드락 코치 · 아이템 안내",WindowStyle=WindowStyle.None,
                 WindowStartupLocation=WindowStartupLocation.Manual,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,
@@ -132,8 +150,11 @@ namespace LaneCoach {
         double scale=src.CompositionTarget.TransformToDevice.M11;
         double factor=Math.Min(client.Height/1080.0,client.Width*.93/width);
         draftOverlay.Width=width*factor/scale;draftOverlay.Height=height*factor/scale;
-        draftOverlay.Left=(client.Left+(client.Width-width*factor)/2)/scale;
-        draftOverlay.Top=(client.Bottom-client.Height*.04-height*factor)/scale;
+        draftOverlay.Left=(skill?client.Right-client.Width*.025-width*factor:client.Left+(client.Width-width*factor)/2)/scale;
+        // Keep item advice above the wheel and the player's ability strip.
+        double top=skill?client.Top+client.Height*.095:items?client.Top+client.Height*.106:
+            client.Bottom-client.Height*.04-height*factor;
+        draftOverlay.Top=top/scale;
         if(!draftOverlay.IsVisible)draftOverlay.Show();
     }
  }

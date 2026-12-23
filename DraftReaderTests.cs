@@ -32,10 +32,40 @@ namespace LaneCoach {
             new Label("Enhanced Toxic Bullets",.39,.46,.035),new Label("강화 탄창",.61,.45,.036),
             new Label("Titanic",.83,.46,.034),new Label("Magazine",.83,.505,.033)};
         var a=DraftReader.Parse(four,names);
-        Assert(a!=null&&a.Brawl&&a.Ids.SequenceEqual(new uint[]{1,2,4,6})&&
+        Assert(a!=null&&!a.Arc&&a.Brawl&&a.Ids.SequenceEqual(new uint[]{1,2,4,6})&&
             a.Enhanced.SequenceEqual(new[]{false,true,false,false}),"four drafts, exact Korean name, wrapped English");
         Assert(DraftReader.Parse(four.Take(4),names)==null,"miscentred partial row");
+        var arc=new[]{
+            new Label("3 중 1 선택",.09,.18,.04),new Label("강화",.5,.21,.037),
+            new Label("대형 탄창",.722,.77,.038),new Label("독성탄",.50,.433,.04),
+            new Label("급속 사격",.278,.77,.04)};
+        var wheel=DraftReader.Parse(arc,names);
+        Assert(wheel!=null&&wheel.Arc&&wheel.Brawl&&wheel.Specific&&wheel.Ids.SequenceEqual(new uint[]{1,2,6})&&
+            wheel.Enhanced.SequenceEqual(new[]{false,true,false}),"brawl wheel left, top, right");
+        arc[0]=new Label("Cholce 3 0f 3",.09,.18,.04);
+        Assert(DraftReader.Parse(arc,names).Specific,"OCR variants of Choice 3 of 3");
+        arc[0]=new Label("Select Items",.16,.07,.07);
+        Assert(!DraftReader.Parse(arc,names).Specific,"generic header cannot switch mode");
+        Assert(DraftReader.Parse(arc.Take(4),names)==null,"incomplete wheel");
+        Assert(DraftReader.Parse(arc.Concat(new[]{new Label("브로커",.8,.35,.04)}),names)==null,"reject Broker");
+        Assert(DraftReader.Parse(arc.Concat(new[]{new Label("마법 저항",.5,.43,.038)}),names)==null,"ambiguous wheel title");
+        CheckWheelIcons();
         if(Environment.GetEnvironmentVariable("COACH_OCR_TESTS")=="1"){
+            using(var image=new D.Bitmap(3840,1468)){
+                using(var g=D.Graphics.FromImage(image))
+                using(var font=new D.Font("Malgun Gothic",64,D.FontStyle.Bold,D.GraphicsUnit.Pixel))
+                using(var center=new D.StringFormat{Alignment=D.StringAlignment.Center}){
+                    g.Clear(D.Color.FromArgb(26,38,43));
+                    g.DrawString("3 중 2 선택",font,D.Brushes.White,348,220,center);
+                    g.DrawString("급속 사격",font,D.Brushes.White,1068,1090,center);
+                    g.DrawString("독성탄",font,D.Brushes.White,1920,598,center);
+                    g.DrawString("대형 탄창",font,D.Brushes.White,2772,1090,center);
+                    g.DrawString("다시 굴리기 횟수 사용",font,D.Brushes.White,1920,1035,center);
+                }
+                var draft=reader.Image(image,draftNames);
+                Assert(draft!=null&&draft.Arc&&draft.Specific&&draft.Ids.SequenceEqual(new uint[]{2739107182,3696726732,2356412290}),
+                    "4K Korean draft wheel OCR");
+            }
             using(var image=new D.Bitmap(1440,660)){
                 using(var g=D.Graphics.FromImage(image))
                 using(var font=new D.Font("Arial",36,D.FontStyle.Bold,D.GraphicsUnit.Pixel))
@@ -67,6 +97,23 @@ namespace LaneCoach {
             Console.WriteLine("Windows OCR Korean and English draft rows passed");
         }
         Console.WriteLine("Draft headings, anchors, alignment, enhancement and ambiguity checks passed");
+    }
+    void CheckWheelIcons(){
+        var ids=new uint[]{1113837674,3812615317,2226497419};
+        var labels=new[]{new Label("Round begins in...",.88,.05,.03),
+            new Label("Silencer",.278,.77,.04),new Label("Spiritual Overflow",.448,.478,.035)};
+        using(var crop=new D.Bitmap(1920,734)){
+            ShapeFixture(crop,ShopBook.ById[ids[0].ToString()],534,466,132);
+            ShapeFixture(crop,ShopBook.ById[ids[2].ToString()],1386,466,132);
+            Assert(DraftReader.Parse(labels,draftNames,crop)==null,"hover tooltip cannot replace hidden item");
+            ShapeFixture(crop,ShopBook.ById[ids[1].ToString()],960,220,132);
+            var read=DraftReader.Parse(labels,draftNames,crop);
+            Assert(read!=null&&read.Arc&&read.Specific&&read.Ids.SequenceEqual(ids),"wheel fallback under a tooltip");
+            var silent=DraftReader.Parse(new Label[0],draftNames,crop);
+            Assert(silent!=null&&!silent.Specific&&!silent.Brawl&&silent.Ids.SequenceEqual(ids),"unanchored icons require prior brawl confirmation");
+            labels[1]=new Label("급속 사격",.278,.77,.04);
+            Assert(DraftReader.Parse(labels,draftNames,crop)==null,"conflicting wheel icon and label");
+        }
     }
  }
 }

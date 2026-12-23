@@ -103,6 +103,27 @@ namespace LaneCoach {
         }
         return votes>=2&&best-runner>=.40?catalog[index].Id:0;
     }
+    internal static int ReadPlayer(int w,int h,Func<Rectangle,Bitmap> capture){
+        if(h<720||w<h)return 0;
+        double scale=h/1080.0;
+        Func<int,int> px=value=>(int)Math.Round(value*scale);
+        int cx=px(265),bottom=h-px(912);
+        int id;
+        using(var strip=capture(new Rectangle(w/2-cx,px(912),px(530),px(148)))){
+            if(strip==null)return 0;
+            id=Read(strip,cx,bottom,scale);
+            // In the shop the ability strip can be enlarged to 150%.
+            if(id==0)id=Read(strip,cx,bottom,scale*1.5);
+        }
+        if(id<=0)return 0;
+        // Reject a spectated player's icons immediately, including in Brawl
+        // and when the match clock or death advice is turned off.
+        using(var normal=capture(EventHud.DeathArea(w,h,false)))
+            if(normal==null||!EventHud.DeathDigits(normal).IsEmpty)return 0;
+        using(var shop=capture(EventHud.DeathArea(w,h,true)))
+            if(shop==null||!EventHud.DeathDigits(shop).IsEmpty)return 0;
+        return id;
+    }
  }
 
  static partial class GameClock {
@@ -114,15 +135,8 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point origin=new Point();
             if(!GetClientRect(win,out rc)||!ClientToScreen(win,ref origin)||rc.R<rc.B||rc.B<720)return 0;
-            double scale=rc.B/1080.0;
-            // In the shop the ability strip can be enlarged to 150%.
-            using(var crop=ReadHudPart(win,origin,rc.R/2,scale,-265,912,530,148)){
-                if(GetForegroundWindow()!=win)return 0;
-                int cx=(int)Math.Round(265*scale),bottom=rc.B-(int)Math.Round(912*scale);
-                int id=HeroReader.Read(crop,cx,bottom,scale);
-                if(id==0)id=HeroReader.Read(crop,cx,bottom,scale*1.5);
-                return GetForegroundWindow()==win?id:0;
-            }
+            int id=HeroReader.ReadPlayer(rc.R,rc.B,box=>ReadPart(win,origin.X+box.X,origin.Y+box.Y,box.Width,box.Height));
+            return GetForegroundWindow()==win?id:0;
         }catch(Exception){return 0;}
         finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
     }
