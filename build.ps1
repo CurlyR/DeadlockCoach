@@ -19,6 +19,8 @@ if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTe
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
 $lib+="/resource:brawl-skills.tsv,brawl-skills.tsv"
+$lib+="/resource:brawl-shapes.tsv,brawl-shapes.tsv"
+if($Test){$lib+=@("DraftEnhancedTests.cs","DraftBonusIconTests.cs","DraftRewardTests.cs","DraftHoverTests.cs")}
 $lib+=@("/resource:patches.tsv,patches.tsv","/resource:draft-items.tsv,draft-items.tsv","/resource:draft-stats.tsv,draft-stats.tsv")
 if($Test){$lib+=@("HeroGuideTests.cs","ModeReaderTests.cs","MatchModeTests.cs","MapLayoutTests.cs","CounterTests.cs","PatchNotesTests.cs","DraftTests.cs","DraftReaderTests.cs","BrokerDraftTests.cs","DraftRefreshTests.cs","BrawlTests.cs","BrawlHudTests.cs")}
 if($Test){$lib+=@("HeroTests.cs","StatsTests.cs","BrokerTimingTests.cs")}
@@ -27,6 +29,7 @@ $lib+=@("/resource:hero-guide.tsv,hero-guide.tsv","/resource:role-guide.tsv,role
 $lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
 $src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
 $src+=@('MatchMode.cs','ModeReader.cs','ModeCoach.cs','MapLayout.cs','PatchNotes.cs','CounterCoach.cs','DraftStats.cs','Draft.cs','DraftReader.cs','BrokerShapes.cs','DraftLive.cs','BrawlCoach.cs','BrawlLayout.cs','BrawlItems.cs','BrawlHud.cs')
+$src+=@('BrawlShapes.cs','DraftEnhanced.cs','DraftBonusIcons.cs','DraftRewards.cs','DraftHover.cs')
 $src+=@('CoachStats.cs','StatsFeed.cs','Broker.cs','BrokerTiming.cs')
 $src+=@('HeroBuilds.cs','HeroGuide.cs','FirstMatch.cs','HeroReader.cs','HeroCoach.cs')
 $src+=@('QuickBuy.cs','QuickSetting.cs','RiftReader.cs','Shop.cs','Rift.cs','SlotMachines.cs')

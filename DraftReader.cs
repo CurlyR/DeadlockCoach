@@ -8,13 +8,13 @@ using Windows.Media.Ocr;
 namespace LaneCoach {
  // Ordering is left, top, right on the wheel and left-to-right on a strip.
  // The caller confirms a second independent sample before showing advice.
- internal sealed class DraftRead {
+ internal sealed partial class DraftRead {
     public uint[] Ids;
     public bool[] Enhanced;
     public bool Brawl,Specific,Arc,Broker;
  }
 
- internal sealed class DraftReader {
+ internal sealed partial class DraftReader {
     readonly CombatReader ocr=new CombatReader();
     internal static string Key(string text){
         return BuildHero.Normalize(text.Replace('’','\'').Trim().Trim('!','！',':','：','·'));
@@ -58,7 +58,6 @@ namespace LaneCoach {
         @"^(?:allitems|brows[e]?builds|builds|quickbuy|sellitems?|inventory|corruptanitem|모든아이템|전체아이템|빌드탐색|빠른구매|아이템판매|보관함|아이템타락)$");
     static readonly Regex BrokerAnchor=new Regex(
         @"^(?:(?:the)?broker(?:'?soffer)?|(?:브로커|암상인)(?:의제안)?)$");
-    static bool IsBoost(string s){return s=="enhanced"||s=="강화";}
     static Candidate Match(Label title,Dictionary<string,uint> names){
         uint id;
         string key=title.Text;
@@ -130,13 +129,10 @@ namespace LaneCoach {
            row.Max(p=>p.Title.Y)-row.Min(p=>p.Title.Y)>.11)return null;
         for(int i=1;i<row.Length;i++)
             if(Math.Abs(row[i].Title.X-row[i-1].Title.X-step)>step*.32)return null;
-        foreach(var pick in row){
-            var p=pick.Title;
-            if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-p.X)<step*.36&&
-                b.Y<p.Y+.07&&b.Y>p.Y-.30))pick.Enhanced=true;
-        }
-        return new DraftRead{Brawl=brawl&&!broker,Specific=specific&&!broker,Broker=broker,Ids=row.Select(p=>p.Id).ToArray(),
+        var result=new DraftRead{Brawl=brawl&&!broker,Specific=specific&&!broker,Broker=broker,Ids=row.Select(p=>p.Id).ToArray(),
             Enhanced=row.Select(p=>!broker&&p.Enhanced).ToArray()};
+        for(int i=0;i<row.Length;i++)ReadRewards(result,parts,crop,names,i,row[i].Title.X,row[i].Title.Y,step);
+        return result;
     }
     static DraftRead Wheel(Bitmap crop,Dictionary<string,uint> names,Label[] parts,List<Candidate> picks,bool brawl,bool specific,HashSet<uint> brokers,bool shifted){
         // Relative to the 16%-84% strip. In the 1080p layout the side
@@ -150,11 +146,13 @@ namespace LaneCoach {
             var labels=picks.Where(p=>Math.Abs(p.Title.X-x)<.039&&Math.Abs(p.Title.Y-y)<.06).ToArray();
             if(labels.Length>1)return null;
             if(labels.Length==1){
+                // A line of tooltip stats (e.g. Spirit Resilience) can be
+                // an exact item name. Require the icon within dense text.
+                if(crop!=null&&HasDescription(parts,x,i==1?.30:.59,step)&&
+                    QuickBuy.DraftIcon(crop,i,names,brokers!=null,shifted)!=labels[0].Id)return null;
                 ids[i]=labels[0].Id;enhanced[i]=labels[0].Enhanced;
                 if(brokers!=null&&!brokers.Contains(ids[i]))return null;
             }
-            if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-x)<step*.36&&b.Y<y+.04&&b.Y>y-.305))
-                enhanced[i]=true;
         }
         int titles=ids.Count(id=>id!=0);
         if(titles<3){
@@ -176,24 +174,33 @@ namespace LaneCoach {
             if(!ids.All(brokers.Contains))return null;
             return new DraftRead{Broker=true,Ids=ids,Enhanced=new bool[3],Arc=true};
         }
-        return new DraftRead{Brawl=brawl,Specific=specific,Ids=ids,Enhanced=enhanced,Arc=true};
+        var result=new DraftRead{Brawl=brawl,Specific=specific,Ids=ids,Enhanced=enhanced,Arc=true};
+        for(int i=0;i<3;i++)ReadRewards(result,parts,crop,names,i,.5+(i-1)*step,i==1?.435:.77,step);
+        return result;
     }
     internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers=null){
         if(crop==null||crop.Width<400||crop.Height<200)return null;
         int width=Math.Min(1480,Math.Max(1140,crop.Width));
-        var first=ReadAt(crop,width,names,brokers);
-        if(first!=null||brokers==null||width==1140)return first;
-        // Korean OCR can miss an entire group of short titles at one scale.
-        // Retry on the same captured frame. This is still only one vote.
-        return ReadAt(crop,1140,names,brokers);
+        Label[] primary,other=null;
+        var first=ReadAt(crop,width,names,brokers,out primary);
+        if(first!=null||brokers==null)return first;
+        // Prefer all three items at either scale over a partial observation.
+        // Two reads of the same captured frame are still only one vote.
+        if(width!=1140){
+            var second=ReadAt(crop,1140,names,brokers,out other);
+            if(second!=null)return second;
+        }
+        if(primary.Any(p=>ShopAnchor.IsMatch(p.Text))||other!=null&&other.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
+        return CoveredWheel(primary,crop,names,brokers)??(other==null?null:CoveredWheel(other,crop,names,brokers));
     }
-    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers){
+    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers,out Label[] parts){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
         using(var reduced=new Bitmap(crop,width,height)){
             var result=ocr.Recognize(reduced);
             // Without legible prompts all three icons can help an already
             // confirmed brawl. They cannot trigger a switch into brawl.
-            return Parse(result==null?Enumerable.Empty<Label>():Labels(result,width,height),names,crop,brokers);
+            parts=result==null?new Label[0]:Labels(result,width,height).ToArray();
+            return WithRollCount(Parse(parts,names,crop,brokers),parts);
         }
     }
  }
@@ -219,7 +226,7 @@ namespace LaneCoach {
         for(int size=128;size<=140;size+=4){
             if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
             if(broker)RankBroker(ref best,ref high,ref second);
-            else Rank(ref best,ref high,ref second);
+            else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
         }
         uint id;
         double gap=!broker?.09:high>=.97?.08:high>=.90?.09:.12;

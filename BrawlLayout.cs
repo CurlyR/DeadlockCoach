@@ -29,14 +29,14 @@ namespace LaneCoach {
     // can be shown separately but must not inherit the wheel's positions.
     DraftRead ManualComparison(){
         return CheckingOffers||!draftEditing||draftHeld||draftChoices.Count<2?null:
-            new DraftRead{Ids=draftChoices.ToArray(),Enhanced=draftChoices.Select(draftUp.Contains).ToArray()};
+            new DraftRead{Ids=draftChoices.ToArray(),Enhanced=draftChoices.Select(draftUp.Contains).ToArray(),
+                Bonuses=draftChoices.Select(id=>Bundle(sourceDraft,id)).ToArray()};
     }
     string ChoiceText(DraftRead read,int hero,bool manual){
         if(read==null)return ItemPrompt();
-        var pick=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
+        var pick=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero,read);
         if(pick.Id==0)return ItemPrompt();
-        string value=PickLine(pick,read.Ids,!manual&&read.Arc);
-        return value+(read.Enhanced[Array.IndexOf(read.Ids,pick.Id)]?"  강화":"");
+        return PickLine(pick,read.Ids,!manual&&read.Arc);
     }
     FrameworkElement BrawlStrip(int hero,DraftRead read,bool manual,bool small=false){
         var body=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -66,17 +66,19 @@ namespace LaneCoach {
     void DisplayBrawlStrip(D.Rectangle client,double now){
         int hero=DraftHeroId;
         bool small=now>=skillsUntil&&GetAsyncKeyState(0x12)>=0;
+        var manual=ManualComparison();
         string key="strip/"+hero+"/"+RoundLabel+"/"+small+"/"+draftEditing+"/"+ItemPrompt()+"/"+
             BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
-            (draftEditing?String.Join(",",draftChoices.Select(id=>id+(draftUp.Contains(id)?"+":""))):"");
-        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,ManualComparison(),draftEditing&&!CheckingOffers,small),true);
+            (manual==null?"":manual.RewardKey());
+        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,manual,draftEditing&&!CheckingOffers,small),true);
     }
     FrameworkElement ChoiceHeader(DraftRead read,PickAdvice advice,int hero){
         var columns=Row(308,12,-1);columns.Width=read.Ids.Length*320-8;columns.Height=50;
         var item=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,8,0)};
-        item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+advice.Reason,13,gold));
-        int index=Array.IndexOf(read.Ids,advice.Id);
-        item.Children.Add(BrawlLine(PickLine(advice,read.Ids,read.Arc)+(index>=0&&read.Enhanced[index]?"  강화":""),20,white));
+        bool covered=read.Covered>=0;
+        string label=covered?DraftPosition(read.Covered,true)+" 후보가 가려졌어요":advice.Reason;
+        item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+label,13,gold));
+        item.Children.Add(BrawlLine(covered?"커서를 잠시 옮겨 주세요":PickLine(advice,read.Ids,read.Arc),20,white));
         Add(columns,item,0);
         Add(columns,new Border{Width=1,Margin=new Thickness(0,8,0,8),Background=rule},1);
         var skills=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,12,0)};

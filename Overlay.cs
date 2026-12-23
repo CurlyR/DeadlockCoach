@@ -121,7 +121,9 @@ namespace LaneCoach {
             Get<Border>("ModalCard").Width=1072;
             int hero=DraftHeroId==0?13:DraftHeroId;
             var sample=new DraftRead{Ids=new uint[]{2739107182,3696726732,2163598980},
-                Enhanced=new bool[3],Arc=true,Brawl=true,Specific=true};
+                Enhanced=new[]{false,true,false},Arc=true,Brawl=true,Specific=true,
+                Bonuses=new[]{new[]{new DraftBonus{Id=1548066885}},DraftBonus.None,
+                    new[]{new DraftBonus{Id=3633614685},new DraftBonus{Id=4139877411}}}};
             Get<Border>("BrawlWaitingPreview").Child=BrawlStrip(hero,null,false);
             Get<Border>("BrawlPickPreview").Child=BrawlStrip(hero,sample,true);
             Get<Border>("BrawlChoicesPreview").Child=DraftLayer(sample,hero);

@@ -10,22 +10,25 @@ using D=System.Drawing;
 
 namespace LaneCoach {
  partial class Coach {
-    DraftRead pendingDraft,liveDraft,sourceDraft;
+    DraftRead pendingDraft,liveDraft,sourceDraft,coveredDraft;
     bool draftBusy,reviewManual;
     int draftEpoch;
     double nextDraft,lastDraftResponse=-100,pendingAt=-100;
     Window draftOverlay;
     string draftOverlayKey="";
+    static bool SameChoices(DraftRead a,DraftRead b){
+        return a!=null&&b!=null&&a.Arc==b.Arc&&a.Broker==b.Broker&&a.Ids.SequenceEqual(b.Ids);
+    }
     static bool SameDraft(DraftRead a,DraftRead b){
-        return a!=null&&b!=null&&a.Arc==b.Arc&&a.Broker==b.Broker&&a.Ids.SequenceEqual(b.Ids)&&a.Enhanced.SequenceEqual(b.Enhanced);
+        return SameChoices(a,b)&&a.RewardKey()==b.RewardKey();
     }
     void DropDraftSignal(){
-        pendingDraft=liveDraft=null;pendingAt=-100;
+        pendingDraft=liveDraft=coveredDraft=null;pendingAt=-100;
         draftEpoch++;nextDraft=0;
         if(draftOverlay!=null&&draftOverlay.IsVisible)draftOverlay.Hide();
     }
     void ClearLiveDraft(){
-        if(liveDraft==null&&pendingDraft==null)return;
+        if(liveDraft==null&&pendingDraft==null&&coveredDraft==null)return;
         if(DraftActive&&liveDraft!=null)ShowSkillReminder(18);
         DropDraftSignal();
         if(!draftEditing&&!draftHeld)ApplyDraft(null);
@@ -39,7 +42,25 @@ namespace LaneCoach {
         // OCR may take longer than one poll. Votes use capture time, while
         // the pending read expires from its arrival, not the start of OCR.
         lastDraftResponse=Math.Max(at,received);
-        if(!SameDraft(read,pendingDraft)||at-pendingAt>2.8||at<=pendingAt){
+        if(read.Covered>=0){
+            if(read.Continues(liveDraft)){
+                // Keep exactly the last confirmed set. A tooltip doesn't
+                // count as another vote for pending badge or item changes.
+                pendingDraft=liveDraft;pendingAt=at;
+            }else if(liveDraft!=null||pendingDraft!=null){
+                if(draftEditing&&sourceDraft!=null&&!read.Continues(sourceDraft))reviewManual=true;
+                ClearLiveDraft();
+            }
+            coveredDraft=read;nextDraft=at+.4;return;
+        }
+        coveredDraft=null;
+        if(SameChoices(read,liveDraft)&&read.Rerolls<0)read.Rerolls=liveDraft.Rerolls;
+        if(!SameDraft(read,pendingDraft)||read.Rerolled(pendingDraft)||at-pendingAt>2.8||at<=pendingAt){
+            // The bonus and Enhanced badges can animate in after the names.
+            // Don't flash a blank panel while validating a badge-only change.
+            if(SameChoices(read,liveDraft)&&!read.Rerolled(liveDraft)){
+                pendingDraft=read;pendingAt=at;nextDraft=at+.28;return;
+            }
             // Hide the old pick on the first changed sample. Never keep a
             // manual comparison pinned over a newly confirmed set of offers.
             if(draftEditing&&!SameDraft(sourceDraft,read))reviewManual=true;
@@ -75,7 +96,7 @@ namespace LaneCoach {
         if(BrowsingDraft&&DraftHeroId!=draftHeroId)PaintDraft();
         bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!expandedMap;
         if(eligible&&draftHeld&&!draftEditing)ApplyDraft(null);
-        if(!eligible||pendingDraft!=null&&now-lastDraftResponse>1.8)ClearLiveDraft();
+        if(!eligible||(pendingDraft!=null||coveredDraft!=null)&&now-lastDraftResponse>1.8)ClearLiveDraft();
         if(eligible&&!draftBusy&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
@@ -95,6 +116,7 @@ namespace LaneCoach {
         // Counter hints can be consulted on Tab even before a map snapshot is available.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         if(canDraw&&eligible&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
+        else if(canDraw&&eligible&&coveredDraft!=null&&BrawlStripAllowed&&!draftEditing)DisplayCovered(client);
         else if(canDraw&&BrawlStripAllowed)DisplayBrawlStrip(client,now);
         else if(canDraw&&expandedMap&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
@@ -108,16 +130,22 @@ namespace LaneCoach {
         }else HideDraftLayer();
     }
     void HideDraftLayer(){if(draftOverlay!=null&&draftOverlay.IsVisible)draftOverlay.Hide();}
+    void DisplayCovered(D.Rectangle client){
+        var read=coveredDraft;
+        int hero=DraftHeroId;
+        string key="covered/"+read.Covered+"/"+read.Broker+"/"+hero+"/"+RoundLabel;
+        ShowDraftLayer(client,key,960,50,()=>ChoiceHeader(read,new PickAdvice(),hero),false,true);
+    }
     void DisplayDraft(D.Rectangle client){
         var read=liveDraft;
         int hero=DraftHeroId;
         string key="pick/"+autoHero+"/"+BrawlSelection+"/"+hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
-            String.Join(",",read.Ids.Select((id,i)=>id+(read.Enhanced[i]?"+":"")));
+            read.RewardKey();
         ShowDraftLayer(client,key,read.Ids.Length*320,128,()=>DraftLayer(read,hero),false,true);
     }
     FrameworkElement DraftLayer(DraftRead read,int hero){
         var row=new StackPanel{Orientation=Orientation.Horizontal};
-        var advice=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero);
+        var advice=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero,read);
         uint best=advice.Id;
         for(int i=0;i<read.Ids.Length;i++){
             uint id=read.Ids[i];var item=draftItems[id];bool up=read.Enhanced[i],on=id==best;
@@ -128,9 +156,11 @@ namespace LaneCoach {
             var values=who+"   ·   "+(f==null?"집계 없음":f.Grade+"    승률 "+f.Rate+"    "+f.Count.ToString("N0")+"건");
             string reason=CounterKind(id);
             if(reason!="")reason+=" · "+item.Tip;
-            foreach(var line in new[]{Text(subject,17,on?green:white,true),Text(values,14,grey),Text(reason==""?item.Tip:reason,reason.Length>23?13:14,gold)}){
-                line.Height=21;line.TextTrimming=TextTrimming.CharacterEllipsis;lines.Children.Add(line);
-            }
+            var extras=read.Extras(i);
+            string detail=extras.Length>0?BonusLine(extras):reason==""?item.Tip:reason;
+            var title=BrawlLine(subject,17,on?green:white);title.Height=21;lines.Children.Add(title);
+            var stats=Text(values,14,grey);stats.Height=21;stats.TextTrimming=TextTrimming.CharacterEllipsis;lines.Children.Add(stats);
+            var note=BrawlLine(detail,detail.Length>23?13:14,extras.Length>0?green:gold);note.Height=21;lines.Children.Add(note);
             row.Children.Add(new Border{Width=312,Height=72,Margin=new Thickness(4,4,4,2),Padding=new Thickness(11,3,11,3),
                 Background=B(on?"FA183D35":"FA132326"),BorderBrush=on?green:grey,BorderThickness=new Thickness(1),
                 CornerRadius=new CornerRadius(9),Child=lines});
@@ -160,7 +190,14 @@ namespace LaneCoach {
         double scale=src.CompositionTarget.TransformToDevice.M11;
         double factor=Math.Min(client.Height/1080.0,client.Width*.93/width);
         draftOverlay.Width=width*factor/scale;draftOverlay.Height=height*factor/scale;
-        draftOverlay.Left=(skill?client.Right-client.Width*.025-width*factor:client.Left+(client.Width-width*factor)/2)/scale;
+        double left=skill?client.Right-client.Width*.025-width*factor:client.Left+(client.Width-width*factor)/2;
+        // The tall side tooltip can start above the item wheel. Keep the
+        // header clear of its title without covering the round indicators.
+        if(items&&height>50&&coveredDraft!=null&&coveredDraft.Covered!=1){
+            double shift=Math.Min(290*factor,Math.Max(0,(client.Width*.95-width*factor)*.5));
+            left+=(1-coveredDraft.Covered)*shift;
+        }
+        draftOverlay.Left=left/scale;
         // Keep item advice above the wheel and the player's ability strip.
         double top=skill?client.Top+client.Height*.095:items?client.Top+client.Height*.106:
             client.Bottom-client.Height*.04-height*factor;

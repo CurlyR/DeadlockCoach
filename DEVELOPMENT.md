@@ -2,6 +2,14 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 난투 설명창과 추가 아이템 · v1.12.3
+
+- `DraftHover.cs`는 난투가 확정된 뒤 원형 배치에만 사용합니다. 두 크기에서 모두 세 후보를 읽지 못하면 설명 문단이 겹친 칸과 남은 두 칸을 검사합니다. 기존 후보와 두 위치가 모두 맞으면 추천을 유지합니다. 처음부터 한 칸이 가려졌을 때는 위치 안내만 표시합니다. 일부만 읽은 화면으로 새 추천을 확정하지 않습니다. 보이는 위치·아이템이나 판독된 남은 리롤 횟수가 바뀌면 바로 해제합니다. 가려진 한 칸만 바뀌고 횟수를 못 읽었다면 커서를 옮긴 뒤에 확인할 수 있습니다.
+- [아이템 배치](https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/pak01_dir/panorama/layout/citadel_item_draft_option.xml)와 [아이콘·표시 위치](https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/pak01_dir/panorama/styles/citadel_item_draft_option.css)를 기준으로 `DraftRewards.cs`에서 한영 표시를 후보별로 연결합니다. 원형 일반 선택에서 `DraftEnhanced.cs`는 이름 아래의 청록색 글자와 화살표를, `DraftBonusIcons.cs`는 별도 아이콘 두 자리의 테두리·회전·밝기 특징과 강화 화살표를 검사합니다. 추가 아이템 ID 0은 이름 미확인입니다. 주 아이템 강화와 구분하고 통계·대응 효과를 조회하지 않습니다. 등급·승률은 해당 주 아이템의 기본형 또는 강화형 자료를 사용합니다.
+- `DraftLive.cs`는 같은 후보의 강화와 추가 지급 표시가 늦게 나타나면 기존 안내를 유지하면서 두 번 확인해 갱신합니다. `BrawlItems.cs`는 확인한 아이템 중 가장 높은 대응 적합도를 쓰고 최고 등급 안에서 추가 개수, 기존 점수 순으로 비교합니다. 표본이 부족하면 적합도 다음에 추가 개수를 봅니다.
+- `python maintenance/broker-shape-index.py --legendary`로 `draft-items.tsv`의 전설 17종을 대조해 `brawl-shapes.tsv`를 다시 만듭니다. `BrawlShapes.cs`는 난투 주 아이템 판독에만 이 정보를 사용합니다.
+- `DraftHoverTests.cs`는 세 방향 가림, 처음부터 가려진 경우, 재선택, 창 전환과 보상만 바뀌는 상황을 검사합니다. 선택적으로 `COACH_HOVER_SAMPLE`에 오른쪽이 가려진 브로커 테스트 화면 경로를 지정할 수 있습니다. `DraftRewardTests.cs`와 강화·추가 아이콘 테스트는 합성 표본을 사용합니다. 게임 패치, 배율, 효과가 바뀌었을 때의 판독률은 별도 확인이 필요합니다.
+
 ## 난투 후보 갱신과 브로커 · v1.12.2
 
 - [시즌 선택 화면의 배치](https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/pak01_dir/panorama/styles/citadel_item_draft_panel.css)에서 좌우 아이콘은 1080p 기준 60px 위로, 중앙은 10px 아래로 이동합니다. `DraftReader.cs`는 난투 확인 후에만 브로커 전용 후보 세 개를 삼각형 또는 가로 배열로 확인합니다. 일반 상점 표시는 계속 제외합니다. 1차 OCR에 실패하면 같은 프레임을 폭 1140px로 다시 읽습니다. 다른 크기로 읽은 같은 화면을 중복 투표하지 않습니다.
@@ -275,16 +283,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.12.2` 다음 수정 버전을 `v1.12.3`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.3.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.12.3` 다음 수정 버전을 `v1.12.4`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.12.4.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.12.3"
+git commit -m "Release v1.12.4"
 git push origin main
-git tag -a v1.12.3 -m "Deadlock Coach v1.12.3"
-git push origin v1.12.3
+git tag -a v1.12.4 -m "Deadlock Coach v1.12.4"
+git push origin v1.12.4
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

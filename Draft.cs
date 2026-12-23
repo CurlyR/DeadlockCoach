@@ -100,7 +100,7 @@ namespace LaneCoach {
         draftScroll=new ScrollViewer{Content=draftList,Height=173,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false};
         pane.Children.Add(draftScroll);
-        var footer=Text("카운터 적합도 우선  ·  보정 승률 80% + 획득 비중 20%   ·   영웅별 표본이 부족하면 전체 난투 자료로 비교해요.   ·   50건 미만 등급 보류",15,grey);
+        var footer=Text("카운터 적합도 우선  ·  같은 등급에서는 추가 지급 수 우선  ·  보정 승률 80% + 획득 비중 20%  ·  표본 부족 시 전체 난투 자료 사용  ·  50건 미만 등급 보류",15,grey);
         footer.Height=38;footer.ToolTip=GradeHelp;pane.Children.Add(footer);
         draftQuery.TextChanged+=delegate{draftScroll.ScrollToTop();PaintDraftList();};
         draftHero.SelectionChanged+=delegate{
@@ -152,7 +152,7 @@ namespace LaneCoach {
         draftHeading.Text=DraftWho(hero)+"     ·     "+source+"    "+draftChoices.Count+" / 4     ·     "+
             (counterFocus>=0?"상황  "+threatNames[counterFocus]:counterEnemies.Count>0?"상대  "+String.Join(" · ",counterEnemies.Select(DraftWho)):"상대를 고르면 대응 효과를 우선해요");
         draftCards.Children.Clear();
-        var advice=PickDraft(draftChoices,draftUp.Contains,hero);
+        var advice=PickDraft(draftChoices,draftUp.Contains,hero,sourceDraft);
         uint best=advice.Id;
         string choice=PickLine(advice,draftChoices,draftArc);
         miniRecommendation=CheckingOffers?"새 후보 확인 중":choice==""||draftHeld?"":"추천   "+choice;
@@ -162,7 +162,9 @@ namespace LaneCoach {
                 "       ·       "+draftItems[best].Tip;
             draftHeading.Foreground=draftHeld?grey:green;
         }else draftHeading.Foreground=white;
-        draftHeading.TextTrimming=TextTrimming.CharacterEllipsis;draftHeading.ToolTip=draftHeading.Text;
+        draftHeading.TextTrimming=TextTrimming.CharacterEllipsis;
+        string bonus=CheckingOffers||best==0?"":BonusLine(Bundle(sourceDraft,best));
+        draftHeading.ToolTip=draftHeading.Text+(bonus==""?"":"\n"+bonus);
         int count=Math.Max(3,draftChoices.Count);
         for(int i=0;i<count;i++){
             uint id=!CheckingOffers&&i<draftChoices.Count?draftChoices[i]:0;
@@ -175,10 +177,11 @@ namespace LaneCoach {
                 help.HorizontalAlignment=HorizontalAlignment.Center;body.Children.Add(help);
             }else{
                 bool up=draftUp.Contains(id);
+                var extras=Bundle(sourceDraft,id);
                 var item=draftItems[id];var f=DraftFigure(id,up,advice.Cohort);
                 bool fallback=advice.Cohort==0&&f!=null;
                 var heading=Row(-1,77);heading.Height=34;
-                var title=Text(DraftPosition(i,draftArc)+"   "+item.Name,item.Name.Length>11?16:19,white,true);
+                var title=Text(DraftPosition(i,draftArc)+"   "+item.Name+RewardSuffix(up,extras),item.Name.Length>11?16:19,white,true);
                 Add(heading,new Viewbox{HorizontalAlignment=HorizontalAlignment.Left,StretchDirection=StretchDirection.DownOnly,Child=title},0);
                 string grade=f==null?"—":f.Grade;
                 var rank=Text((best==id?(draftHeld?"직전  ":"추천  "):"")+grade,18,best==id?green:GradeBrush(f),true);
@@ -188,9 +191,19 @@ namespace LaneCoach {
                 numbers.ToolTip="같은 영웅·단계·강화 여부의 전체 획득 중 비중이에요. 영웅 자료가 없으면 전체 기준으로 표시해요.";
                 numbers.Height=30;body.Children.Add(numbers);
                 var tip=Text(item.Tip,15,white);tip.Height=45;tip.TextWrapping=TextWrapping.Wrap;body.Children.Add(tip);
-                string reason=CounterReason(id);
-                var fit=Text(item.Type+"   ·   "+item.Label+(reason==""?"":"     /     "+CounterKind(id)+" 대응"),14,reason==""?grey:gold);
-                fit.TextTrimming=TextTrimming.CharacterEllipsis;fit.ToolTip=reason==""?item.English:reason;fit.Height=31;body.Children.Add(fit);
+                uint counter=DraftResponse(id,extras);
+                string reason=CounterReason(counter);
+                string extraLine=BonusLine(extras);
+                string info=item.Type+"   ·   "+item.Label;
+                string detail=info+"   ·   "+item.English;
+                if(extraLine!="")detail+="\n"+extraLine;
+                foreach(var extra in extras)if(extra.Id!=0)
+                    detail+="\n"+draftItems[extra.Id].Name+" · "+draftItems[extra.Id].Tip;
+                if(reason!="")detail+="\n"+(counter==id?"":"추가 지급 "+draftItems[counter].Name+" · ")+reason;
+                title.ToolTip=detail;
+                var fit=Text(extraLine!=""?extraLine:info+(reason==""?"":"     /     "+CounterKind(id)+" 대응"),
+                    14,extraLine==""&&reason==""?grey:gold);
+                fit.TextTrimming=TextTrimming.CharacterEllipsis;fit.ToolTip=detail;fit.Height=31;body.Children.Add(fit);
                 var actions=Row(-1,90);actions.Height=45;
                 var upgrade=CounterButton(up?"강화형  ✓":"기본형  ⇄  강화",delegate{
                     draftEditing=true;draftHeld=false;if(!draftUp.Remove(id))draftUp.Add(id);PaintDraft();
