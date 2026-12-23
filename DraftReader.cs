@@ -11,7 +11,7 @@ namespace LaneCoach {
  internal sealed class DraftRead {
     public uint[] Ids;
     public bool[] Enhanced;
-    public bool Brawl;
+    public bool Brawl,Specific;
  }
 
  internal sealed class DraftReader {
@@ -31,7 +31,7 @@ namespace LaneCoach {
     }
     // Windows can return the three headings as a single line. Split only
     // across a wide horizontal gap; never search arbitrary substrings.
-    static IEnumerable<Label> Labels(OcrResult result,int width,int height){
+    internal static IEnumerable<Label> Labels(OcrResult result,int width,int height){
         foreach(var line in result.Lines){
             var words=line.Words.OrderBy(w=>w.BoundingRect.X).ToArray();
             for(int i=0;i<words.Length;){
@@ -107,7 +107,7 @@ namespace LaneCoach {
             if(parts.Any(b=>IsBoost(b.Text)&&Math.Abs(b.X-p.X)<step*.36&&
                 b.Y<p.Y+.07&&b.Y>p.Y-.30))pick.Enhanced=true;
         }
-        return new DraftRead{Brawl=brawl,Ids=row.Select(p=>p.Id).ToArray(),
+        return new DraftRead{Brawl=brawl,Specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text)&&l.Text!="아이템선택"&&l.Text!="selectitems"),Ids=row.Select(p=>p.Id).ToArray(),
             Enhanced=row.Select(p=>p.Enhanced).ToArray()};
     }
     internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names){

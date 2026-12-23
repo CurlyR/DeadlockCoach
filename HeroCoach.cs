@@ -71,7 +71,7 @@ namespace LaneCoach {
     void UpdateHero(bool active,double now){
         heroSignal.Expire(now);
         bool eligible=active&&autoHero&&hudOn&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!expandedMap;
-        BuildHotkey(eligible&&!Blocking&&CurrentHero!=null);
+        BuildHotkey(eligible&&!Blocking&&!DraftActive&&CurrentHero!=null);
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;
         heroBusy=true;

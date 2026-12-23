@@ -121,8 +121,8 @@ namespace LaneCoach {
             }));
         });
     }
-    void ResetHud(){
-        ForgetHero();
+    void ResetHud(bool keepHero=false){
+        if(!keepHero)ForgetHero();
         ClearShop();ClearVitals();ClearLoot();ClearGuidance();
         framesVersion++;manualCash=false;InvalidateWallet();
         latestMap=latestWallet=clockPreview=queuePreview=null;nextPreview=0;
@@ -221,7 +221,7 @@ namespace LaneCoach {
         Bind("Cheaper",()=>EditCost(-800));Bind("Dearer",()=>EditCost(800));
         Bind("Tune",()=>{editExtra=0;editMoney=false;Modal("HudPane","화면 인식 영역");Calibrate(0,0,0);});
         Bind("EditMap",()=>{editExtra=0;editMoney=false;Calibrate(0,0,0);});Bind("EditCash",()=>{editExtra=0;editMoney=true;Calibrate(0,0,0);});
-        Bind("VideoToggle",()=>{hudOn=!hudOn;ResetHud();Calibrate(0,0,0);});
+        Bind("VideoToggle",()=>{hudOn=!hudOn;ResetHud();ResetAutoMode();Calibrate(0,0,0);});
         Bind("ClearArea",()=>Calibrate(0,0,0,true));
         Bind("GoLeft",()=>Calibrate(-1,0,0));Bind("GoUp",()=>Calibrate(0,-1,0));
         Bind("GoDown",()=>Calibrate(0,1,0));Bind("GoRight",()=>Calibrate(1,0,0));

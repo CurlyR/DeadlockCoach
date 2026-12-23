@@ -22,7 +22,7 @@ namespace LaneCoach {
         c.draftTabs[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var sample=new DraftRead{Ids=new[]{burst,toxic,spirit},Enhanced=new[]{true,false,false}};
         c.AcceptDraft(sample,1);c.AcceptDraft(sample,2);Assert(c.liveDraft==null,"no shop false positive without draft header");
-        sample.Brawl=true;c.AcceptDraft(sample,3);Assert(c.liveDraft==null,"require two reads");
+        sample.Brawl=sample.Specific=true;c.AcceptDraft(sample,3);Assert(c.liveDraft==null,"require two reads");
         c.AcceptDraft(sample,3.7);Assert(c.liveDraft!=null&&c.DraftActive&&c.draftChoices.Count==3&&c.draftUp.Contains(burst),"three live choices");
         c.UpdateDraft(false,System.Drawing.Rectangle.Empty,c.Now);
         Assert(c.liveDraft==null&&c.draftHeld&&c.draftChoices.Count==3,"keep labelled prior choices on alt-tab");
@@ -31,7 +31,7 @@ namespace LaneCoach {
         c.counterFocus=(int)Threat.Heal;c.PaintDraft();c.Shot("draft");
         Assert(c.BestDraft(c.draftChoices,c.draftUp.Contains,13)==toxic&&c.Get<StackPanel>("DraftPane").ActualHeight<785,"counterfit preferred and layout fits");
         var preview=c.DraftLayer(sample,13);c.RenderShot(preview,960,99,"draft-overlay");
-        var more=new DraftRead{Ids=new[]{toxic,burst,spirit,c.brokerItems[0].Id},Enhanced=new[]{false,false,false,false},Brawl=true};
+        var more=new DraftRead{Ids=new[]{toxic,burst,spirit,c.brokerItems[0].Id},Enhanced=new[]{false,false,false,false},Brawl=true,Specific=true};
         c.AcceptDraft(more,4.4);Assert(c.liveDraft==null&&c.draftChoices.Count==0,"reroll removes old hints immediately");
         c.AcceptDraft(more,5.2);Assert(c.draftChoices.Count==4&&!c.draftUp.Contains(burst),"four offer refresh");
         c.Shot("draft-four");c.ChangeDraft(toxic);c.ClearLiveDraft();

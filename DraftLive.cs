@@ -11,12 +11,11 @@ using D=System.Drawing;
 namespace LaneCoach {
  partial class Coach {
     DraftRead pendingDraft,liveDraft;
-    bool draftBusy,draftAutoPanel;
+    bool draftBusy;
     int draftEpoch;
-    double nextDraft,draftUntil=-100,draftSeen=-100,pendingAt=-100;
+    double nextDraft,draftSeen=-100,pendingAt=-100;
     Window draftOverlay;
     string draftOverlayKey="";
-    bool DraftActive{get{return draftMode!=null&&(draftMode.SelectedIndex==1||Now<draftUntil);}}
     static bool SameDraft(DraftRead a,DraftRead b){
         return a!=null&&b!=null&&a.Ids.SequenceEqual(b.Ids)&&a.Enhanced.SequenceEqual(b.Enhanced);
     }
@@ -31,7 +30,7 @@ namespace LaneCoach {
         if(!draftEditing)ApplyDraft(null);
     }
     void AcceptDraft(DraftRead read,double at){
-        if(read==null||draftMode.SelectedIndex==2||(!read.Brawl&&draftMode.SelectedIndex==0)){
+        if(read==null||draftMode.SelectedIndex>=2||(!DraftActive&&(!AutoMode||!read.Brawl||!read.Specific))){
             ClearLiveDraft();return;
         }
         if(!SameDraft(read,pendingDraft)||at-pendingAt>2.8||at<=pendingAt){
@@ -39,32 +38,26 @@ namespace LaneCoach {
         }
         if(at-pendingAt<.24)return;
         bool changed=!SameDraft(liveDraft,read);
-        pendingDraft=liveDraft=read;pendingAt=draftSeen=at;draftUntil=at+12;
+        // A shared heading such as "Select Items" alone can also appear at the Broker.
+        if(!DraftActive&&(!read.Specific||!pendingDraft.Specific)){ClearLiveDraft();return;}
+        if(read.Specific&&pendingDraft.Specific)ConfirmDraft();
+        pendingDraft=liveDraft=read;pendingAt=draftSeen=at;
         if(!changed)return;
-        if(!Blocking&&!mini&&!draftEditing){
-            Modal("DraftPane","길거리 난투  ·  아이템 추천",false);draftAutoPanel=true;
-        }
         if(!draftEditing)ApplyDraft(read);
         RefreshDraft(false);
     }
     void UpdateDraft(bool active,D.Rectangle client,double now){
-        if(draftAutoPanel&&!BrowsingDraft)draftAutoPanel=false;
-        if(!hudOn&&draftMode.SelectedIndex==0)draftUntil=-100;
         if(!active&&liveDraft!=null&&!draftEditing&&BrowsingDraft){
             DropDraftSignal();draftHeld=true;PaintDraft();
         }
         if(active&&draftHeld&&!draftEditing)ApplyDraft(null);
-        if(draftAutoPanel&&!DraftActive&&!draftHeld){
-            if(!draftEditing&&BrowsingDraft)ClosePanel();
-            draftAutoPanel=false;
-        }
         if(BrowsingDraft&&DraftHeroId!=draftHeroId)PaintDraft();
-        bool eligible=active&&hudOn&&!mini&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex!=2&&!expandedMap;
+        bool eligible=active&&hudOn&&!mini&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!expandedMap;
         if(!eligible||now-draftSeen>2.3&&liveDraft!=null)ClearLiveDraft();
         if(eligible&&!draftBusy&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
-            nextDraft=now+(DraftActive||pendingDraft!=null||BrowsingDraft?.71:clock.FreshAt(now)?5.0:2.0);
+            nextDraft=now+(pendingDraft!=null?.71:DraftActive?1.3:clock.FreshAt(now)?5.0:2.0);
             ThreadPool.QueueUserWorkItem(delegate{
                 var sample=GameClock.ReadDraft(draftNames);
                 if(closing)return;

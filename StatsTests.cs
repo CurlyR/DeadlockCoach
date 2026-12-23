@@ -8,8 +8,10 @@ namespace LaneCoach {
  partial class Coach {
     void CheckFeedFallback(){
         int calls=0;
+        bool ranked=activePool.Ranked,sameMode=true;
         Func<string,int,Stream> feed=(url,limit)=>{
             calls++;
+            sameMode&=url.Contains("?game_mode=normal&match_mode="+(ranked?"ranked":"unranked")+"&");
             string data;
             if(url.Contains("/game-stats?"))data="[{\"total_matches\":10000}]";
             else if(url.Contains("/hero-stats?"))
@@ -19,12 +21,48 @@ namespace LaneCoach {
             else throw new IOException("Unavailable event data");
             return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(data));
         };
-        var next=StatsFeed.Collect(stats.End,feed,(long)(stats.EventEnd-StatsBook.Epoch).TotalSeconds,stats.EventRows);
-        var book=new StatsBook(next,builds,brokerItems);
-        Assert(calls==4&&book.Games==10000&&book.EventRows==stats.EventRows&&book.EventEnd==stats.EventEnd,"item outage preserves event data and refreshes hero stats");
+        var next=StatsFeed.Collect(stats.End,feed,(long)(stats.EventEnd-StatsBook.Epoch).TotalSeconds,stats.EventRows,ranked);
+        var book=new StatsBook(next,builds,brokerItems,ranked);
+        Assert(calls==4&&sameMode&&book.Games==10000&&book.EventRows==stats.EventRows&&book.EventEnd==stats.EventEnd,
+            "all four API requests use the same mode and keep its own event data on error");
         calls=0;
-        StatsFeed.Collect(BrokerStopUtc.AddDays(10),feed,(long)(BrokerStopUtc-StatsBook.Epoch).TotalSeconds,stats.EventRows);
-        Assert(calls==3,"no seasonal requests after final event data cached");
+        StatsFeed.Collect(BrokerStopUtc.AddDays(10),feed,(long)(BrokerStopUtc-StatsBook.Epoch).TotalSeconds,stats.EventRows,ranked);
+        Assert(calls==3&&sameMode,"no seasonal requests after final event data cached");
+    }
+    void CheckRankedStats(BuildHero haze){
+        Assert(activePool==unrankedPool&&rankedPool.Filename!=unrankedPool.Filename,"separate ranked cache and default standard");
+        foreach(bool ranked in new[]{true,false}){
+            bool rejected=false;
+            try{new StatsBook(ResourceText(ranked?"stats.tsv":"ranked-stats.tsv"),builds,brokerItems,ranked);}
+            catch(InvalidDataException){rejected=true;}
+            Assert(rejected,"mode mismatch in cache");
+        }
+        var original=stats;
+        OpenBuilds();ShowHeroes(haze);
+        unrankedPool.Fetching=true;
+        UseRankedStats(true);
+        Assert(stats!=original&&stats.Heroes.Count==44&&stats.Build(haze.Id,"211035")!=null&&stats.EventRows!=original.EventRows,
+            "independent ranked heroes, builds and broker rows");
+        var hero=stats.Heroes[haze.Id];
+        Assert(Txt("StatsStamp").Text.StartsWith("랭크전")&&Txt("BuildName").Text.Contains(hero.Count.ToString("N0"))&&
+            Btn("StatsRefresh").IsEnabled&&displayHero==haze,"visible hero refresh on ranked switch");
+        var first=Get<WrapPanel>("BuildHeroes").Children[0];
+        UseRankedStats(true);
+        FinishStats(unrankedPool,original,"delayed result");
+        Assert(Get<WrapPanel>("BuildHeroes").Children[0]==first&&!Txt("StatsStamp").Text.Contains("delayed result"),
+            "same mode tick and late background completion leave current view untouched");
+        unrankedPool.Message="";
+        CheckFeedFallback();
+        OpenBroker(haze);
+        var item=brokerItems.First(i=>i.Tier==brokerTier&&BrokerStat(i)!=null);
+        ToggleBrokerItem(item);
+        var rankedStat=BrokerStat(item);
+        var card=brokerCards.Children[0];
+        Assert(Txt("BrokerStamp").Text.StartsWith("랭크전")&&rankedStat==rankedPool.Book.Item(haze.Id,item.Id),"ranked broker source");
+        UseRankedStats(false);
+        Assert(stats==original&&Txt("BrokerStamp").Text.StartsWith("일반전")&&BrokerStat(item)!=rankedStat&&
+            brokerCards.Children[0]!=card&&brokerSelected.Single()==item,"standard restores own data and preserves candidate");
+        ResetBroker();ClosePanel();
     }
     void CheckStats(){
         var haze=builds.Single(x=>x.Korean=="헤이즈");
@@ -54,11 +92,12 @@ namespace LaneCoach {
             "same build code for distinct heroes and absent offers");
         var original=stats;
         bool rejected=false;
-        try{stats=new StatsBook(ResourceText("stats.tsv")+"\nH\t1\t9\t10\t1",builds,brokerItems);}
+        try{new StatsBook(ResourceText("stats.tsv")+"\nH\t1\t9\t10\t1",builds,brokerItems);}
         catch(InvalidDataException){rejected=true;}
         Assert(rejected&&stats==original,"malformed cache cannot replace snapshot");
 
         CheckFeedFallback();
+        CheckRankedStats(haze);
         OpenBuilds();ShowHeroes(haze);
         for(int j=1;j<=4;j++){
             Btn("BuildSort").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

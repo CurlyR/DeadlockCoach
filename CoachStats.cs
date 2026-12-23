@@ -51,13 +51,14 @@ namespace LaneCoach {
     public Figure Build(int h,string id){Figure f;choices.TryGetValue(Pair(h,uint.Parse(id)),out f);return f;}
     public Figure Item(int h,uint id){Figure f;items.TryGetValue(Pair(h,id),out f);return f;}
     static int Num(string value){return int.Parse(value,NumberStyles.None,CultureInfo.InvariantCulture);}
-    public StatsBook(string text,List<BuildHero> roster,List<BrokerItem> catalog){
+    public StatsBook(string text,List<BuildHero> roster,List<BrokerItem> catalog,bool ranked=false){
         if(text==null||text.Length>350000)throw new InvalidDataException();
         var lines=text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
+        if(lines.Length==0)throw new InvalidDataException();
         var meta=lines[0].Split('\t');
-        if(meta.Length!=4||meta[0]!="V1")throw new InvalidDataException();
+        if(meta.Length!=4||meta[0]!=(ranked?"R1":"V1"))throw new InvalidDataException();
         End=Epoch.AddSeconds(Num(meta[1]));Games=Num(meta[2]);EventEnd=Epoch.AddSeconds(Num(meta[3]));
-        if(End>DateTime.UtcNow.AddHours(48)&&End>Epoch.AddSeconds(1797991200)||Games<1000||
+        if(End>DateTime.UtcNow.AddHours(48)&&End>Epoch.AddSeconds(ranked?1798020000:1797991200)||Games<1000||
            EventEnd>End||EventEnd<Epoch.AddSeconds(1797976474))throw new InvalidDataException();
         var totals=new Dictionary<int,int>();
         var allowed=new HashSet<long>(roster.SelectMany(h=>h.Choices.Select(b=>Pair(h.Id,uint.Parse(b.Id)))));
@@ -105,13 +106,22 @@ namespace LaneCoach {
  }
 
  partial class Coach {
-    StatsBook stats;
-    bool fetchingStats=false;
-    string statsMessage="";
+    // Each request keeps its original queue, even when detection changes mid-download.
+    sealed class StatsPool {
+        public readonly bool Ranked;
+        public StatsBook Book;
+        public bool Fetching=false;
+        public string Message="";
 #if !TEST
-    DateTime statsAttempt=DateTime.MinValue;
+        public DateTime Attempt=DateTime.MinValue;
 #endif
-    string StatsFile{get{return Path.Combine(profileFolder,"stats-v1.tsv");}}
+        public StatsPool(bool ranked){Ranked=ranked;}
+        public string Filename{get{return Ranked?"ranked-stats-v1.tsv":"stats-v1.tsv";}}
+    }
+    readonly StatsPool unrankedPool=new StatsPool(false),rankedPool=new StatsPool(true);
+    StatsPool activePool;
+    StatsBook stats{get{return activePool.Book;}}
+    string StatsModeLabel{get{return activePool.Ranked?"랭크전":"일반전";}}
     string ResourceText(string name){
         using(var r=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))return r.ReadToEnd();
     }
@@ -119,45 +129,74 @@ namespace LaneCoach {
         return f==null||f.Score<0?grey:f.Grade=="S"?gold:f.Grade=="A"?green:f.Grade=="B"?B("95C9F4"):B("BDC4D1");
     }
     const string GradeHelp="코치 등급 · 승률 백분위 80% + 픽률 백분위 20%\n승률에 200경기 50%를 더해 표본이 적을수록 보수적으로 평가해요.\nS 80점 이상 · A 65 · B 45 · C 25 · D 25 미만\n등급은 공식 순위가 아니며 실제 승률은 보정 없이 표시해요.";
-    void InitStats(){
-        stats=new StatsBook(ResourceText("stats.tsv"),builds,brokerItems);
+    void LoadStats(StatsPool pool){
+        pool.Book=new StatsBook(ResourceText(pool.Ranked?"ranked-stats.tsv":"stats.tsv"),builds,brokerItems,pool.Ranked);
 #if !TEST
         try{
-            if(File.Exists(StatsFile)&&new FileInfo(StatsFile).Length<=350000){
-                var saved=new StatsBook(File.ReadAllText(StatsFile),builds,brokerItems);
-                if(saved.End>stats.End&&saved.EventEnd>=stats.EventEnd)stats=saved;
+            var path=Path.Combine(profileFolder,pool.Filename);
+            if(File.Exists(path)&&new FileInfo(path).Length<=350000){
+                var saved=new StatsBook(File.ReadAllText(path),builds,brokerItems,pool.Ranked);
+                if(saved.End>pool.Book.End&&saved.EventEnd>=pool.Book.EventEnd)pool.Book=saved;
             }
         }catch(Exception){}
 #endif
+    }
+    void InitStats(){
+        LoadStats(unrankedPool);
+        LoadStats(rankedPool);
+        activePool=unrankedPool;
         Bind("StatsRefresh",()=>RefreshStats(true));Bind("BrokerRefresh",()=>RefreshStats(true));
         StatsLabels();
     }
+    void UseRankedStats(bool ranked){
+        var target=ranked?rankedPool:unrankedPool;
+        if(target==activePool)return;
+        activePool=target;
+        StatsLabels();
+        RedrawStats();
+        if(BrowsingBuilds||BrowsingBroker)RefreshStats(false);
+    }
+    void RedrawStats(){
+        if(BrowsingBuilds)ShowHeroes(displayHero);
+        if(BrowsingBroker)ShowBrokerList();
+    }
     void StatsLabels(){
+        bool fetchingStats=activePool.Fetching;
         foreach(var n in new[]{"StatsRefresh","BrokerRefresh"}){
             Btn(n).IsEnabled=!fetchingStats;
             Btn(n).Content=fetchingStats?"갱신 중…":"통계 갱신";
-            Btn(n).ToolTip="Deadlock API · 전 세계 일반전 · 한국 시간 기준\n"+GradeHelp;
+            Btn(n).ToolTip="Deadlock API · 전 세계 "+StatsModeLabel+" · 한국 시간 기준\n"+GradeHelp;
         }
-        Txt("StatsStamp").Text="일반전 7일  ·  "+stats.Games.ToString("N0")+"경기  ·  "+stats.End.AddHours(9).ToString("MM.dd HH:mm")+" KST  "+statsMessage;
+        Txt("StatsStamp").Text=StatsModeLabel+" 7일  ·  "+stats.Games.ToString("N0")+"경기  ·  "+stats.End.AddHours(9).ToString("MM.dd HH:mm")+" KST  "+activePool.Message;
         Txt("StatsStamp").ToolTip="영웅 픽률 = 등장 경기 / 전체 경기\n빌드 픽률 = 해당 번호 / 같은 영웅의 시작 빌드를 확인한 경기 (도중 변경 제외)\n영웅끼리, 추천 빌드끼리 각각 비교 · 100경기 미만 등급 보류\n"+GradeHelp;
-        Txt("BrokerStamp").Text="일반전 · 12.23 06:54 ~ "+stats.EventEnd.AddHours(9).ToString("MM.dd HH:mm")+" KST  "+statsMessage;
+        Txt("BrokerStamp").Text=StatsModeLabel+" · 12.23 06:54 ~ "+stats.EventEnd.AddHours(9).ToString("MM.dd HH:mm")+" KST  "+activePool.Message;
         Txt("BrokerStamp").ToolTip="같은 영웅과 입고 단계에서 집계된 브로커 아이템 획득 건수 기준입니다.\n제안에 등장한 횟수와 무작위 불이익은 공개되지 않아요. 50건 미만은 등급을 보류해요.\n"+GradeHelp;
+    }
+    void FinishStats(StatsPool pool,StatsBook next,string message){
+        pool.Fetching=false;
+        pool.Message=message;
+        if(next!=null)pool.Book=next;
+        if(activePool!=pool)return;
+        StatsLabels();
+        if(next!=null)RedrawStats();
     }
     void RefreshStats(bool force){
 #if !TEST
+        var pool=activePool;
+        var previous=pool.Book;
         var now=DateTime.UtcNow;
-        if(fetchingStats||(!force&&((now-stats.End).TotalHours<6||(now-statsAttempt).TotalMinutes<20)))return;
-        if((now-statsAttempt).TotalSeconds<60){
-            statsMessage="· 1분 후 재시도";StatsLabels();return;
+        if(pool.Fetching||(!force&&((now-previous.End).TotalHours<6||(now-pool.Attempt).TotalMinutes<20)))return;
+        if((now-pool.Attempt).TotalSeconds<60){
+            pool.Message="· 1분 후 재시도";StatsLabels();return;
         }
-        fetchingStats=true;statsAttempt=now;statsMessage="";StatsLabels();
-        string path=StatsFile;
+        pool.Fetching=true;pool.Attempt=now;pool.Message="";StatsLabels();
+        string path=Path.Combine(profileFolder,pool.Filename);
         Task.Run(delegate{
             StatsBook next=null;string message="· 갱신 실패, 이전 자료";
             try{
-                var raw=StatsFeed.Fetch(now,(long)(stats.EventEnd-StatsBook.Epoch).TotalSeconds,stats.EventRows);
-                var parsed=new StatsBook(raw,builds,brokerItems);
-                if(parsed.End>=stats.End&&parsed.EventEnd>=stats.EventEnd){
+                var raw=StatsFeed.Fetch(now,(long)(previous.EventEnd-StatsBook.Epoch).TotalSeconds,previous.EventRows,pool.Ranked);
+                var parsed=new StatsBook(raw,builds,brokerItems,pool.Ranked);
+                if(parsed.End>=previous.End&&parsed.EventEnd>=previous.EventEnd){
                     next=parsed;message=next.EventEnd<next.End&&next.EventEnd<BrokerStopUtc?
                         "· 영웅 갱신, 브로커 이전 자료":"· 갱신 완료";
                     string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -171,13 +210,7 @@ namespace LaneCoach {
             }catch(Exception){}
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 if(closing)return;
-                fetchingStats=false;statsMessage=message;
-                if(next!=null)stats=next;
-                StatsLabels();
-                if(next!=null){
-                    if(BrowsingBuilds)ShowHeroes(displayHero);
-                    if(BrowsingBroker)ShowBrokerList();
-                }
+                FinishStats(pool,next,message);
             }));
         });
 #endif

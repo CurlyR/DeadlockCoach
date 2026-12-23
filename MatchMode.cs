@@ -1,0 +1,105 @@
+using System;
+using System.Drawing;
+
+namespace LaneCoach {
+ internal enum PlayMode { Unknown, Standard, Ranked, Brawl }
+ internal enum ModeCue { None, Queue, Pregame, Brawl, Live, End, Menu }
+ internal sealed class ModeRead {
+    internal readonly PlayMode Mode;
+    internal readonly ModeCue Cue;
+    internal ModeRead(PlayMode mode,ModeCue cue){Mode=mode;Cue=cue;}
+ }
+
+ // Clock and three-lane evidence can rule out a brawl. Neither says whether
+ // the players queued for Ranked. Hold the positive hint across focus changes.
+ internal sealed class ModeTracker {
+    internal PlayMode Mode {get;private set;}
+    internal ModeCue Cue {get;private set;}
+    internal bool InMatch {get;private set;}
+    ModeRead pending;
+    double pendingAt,priorAt=-100;
+    int priorSeconds=-1;
+    internal bool Pending {get{return pending!=null;}}
+    internal void Break(){
+        pending=null;priorSeconds=-1;
+    }
+    internal void Clear(){
+        Break();Mode=PlayMode.Unknown;Cue=ModeCue.None;InMatch=false;
+    }
+    internal void Started(){
+        if(Cue==ModeCue.Menu||Cue==ModeCue.End)Cue=ModeCue.None;
+        InMatch=true;
+    }
+    internal bool Vote(ModeRead read,double at,bool priorClock=false){
+        if(read==null||read.Cue==ModeCue.None){pending=null;return false;}
+        bool another=(InMatch&&read.Cue==ModeCue.Queue)||(priorClock&&read.Cue==ModeCue.Pregame);
+        if(read.Mode==Mode&&read.Cue==Cue&&!another){
+            pending=null;return false;
+        }
+        if(pending==null||pending.Mode!=read.Mode||pending.Cue!=read.Cue||at<=pendingAt||at-pendingAt>3.6){
+            pending=read;pendingAt=at;return false;
+        }
+        if(at-pendingAt<.28)return false;
+        return Confirm(read)||another;
+    }
+    internal bool Confirm(ModeRead read){
+        bool changed=Mode!=read.Mode||Cue!=read.Cue||(InMatch&&read.Cue==ModeCue.Queue);
+        Break();
+        Mode=read.Mode;Cue=read.Cue;
+        InMatch=Cue==ModeCue.Brawl||Cue==ModeCue.Live||Cue==ModeCue.Pregame;
+        return changed;
+    }
+    internal bool LaneReturn(int seconds,double at){
+        double dt=at-priorAt;
+        bool valid=Mode==PlayMode.Brawl&&seconds>=0&&priorSeconds>=0&&dt>=.4&&dt<=8&&
+            seconds>priorSeconds&&Math.Abs(seconds-priorSeconds-dt)<1.45;
+        priorAt=at;priorSeconds=seconds;
+        if(valid)Clear();
+        return valid;
+    }
+ }
+
+ static partial class GameClock {
+    static readonly CombatReader modeOcr=new CombatReader();
+    internal static ModeRead MatchScreen(Bitmap image){
+        // Sample only the current game's client. Return enum values, never raw text.
+        int width=Math.Max(1440,Math.Min(1750,image.Width));
+        int height=(int)Math.Round(image.Height*(double)width/image.Width);
+        using(var scaled=new Bitmap(image,width,height)){
+            var ocr=modeOcr.Recognize(scaled);
+            return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height));
+        }
+    }
+    internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,out int seconds){
+        seconds=-1;
+        IntPtr prev=IntPtr.Zero;
+        try{
+            if(expected==IntPtr.Zero||ForegroundGame()!=expected)return null;
+            prev=SetThreadDpiAwarenessContext(new IntPtr(-4));
+            Rect rc;Point p=new Point();
+            if(!GetClientRect(expected,out rc)||!ClientToScreen(expected,ref p)||rc.B<720||
+               rc.B>4320||rc.R<rc.B||rc.R>rc.B*4||rc.R>8192)return null;
+            using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){
+                if(GetForegroundWindow()!=expected)return null;
+                var result=MatchScreen(full);
+                if(result==null&&checkReturn){
+                    int side=(int)Math.Round(rc.B*.49);
+                    var r=radar.Box(rc.B);r.Offset(rc.R-side,rc.B-side);
+                    using(var crop=full.Clone(r,full.PixelFormat)){
+                        if(MapGuard.Inspect(crop)==1){
+                            using(var clock=full.Clone(AdjustedClock(rc.R,rc.B),full.PixelFormat))
+                                seconds=new ClockReader().Read(clock);
+                        }
+                    }
+                }
+                if(GetForegroundWindow()!=expected){seconds=-1;return null;}
+                return result;
+            }
+        }catch(Exception){seconds=-1;return null;}
+        finally{if(prev!=IntPtr.Zero)SetThreadDpiAwarenessContext(prev);}
+    }
+    internal static IntPtr GameHandle(){
+        try{return ForegroundGame();}catch(Exception){return IntPtr.Zero;}
+    }
+ }
+}

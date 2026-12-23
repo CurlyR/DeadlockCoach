@@ -60,6 +60,7 @@ namespace LaneCoach {
             Txt("BuildDate").Text="데드락 갤러리  ·  "+date+" 원문 순서  ·  삭제된 빌드는 검색되지 않을 수 있어요";
             while(!input.EndOfStream) builds.Add(new BuildHero(input.ReadLine()));
         }
+        InitHeroGuide();
         Bind("FirstMatch",FirstMatch);
         Bind("Builds",OpenBuilds);
         Txt("BuildFormula").ToolTip=GradeHelp;
@@ -68,9 +69,7 @@ namespace LaneCoach {
             Btn("BuildSort").Content="정렬  ·  "+SortNames[buildSort];
             ShowHeroes(displayHero);
         });
-        Bind("ClearBuild",delegate{
-            var box=Get<TextBox>("BuildQuery");box.Clear();box.Focus();
-        });
+        Bind("ClearBuild",FullRoster);
         Bind("BuildSource",delegate{
             try{Process.Start(new ProcessStartInfo(BuildPost){UseShellExecute=true});}
             catch(System.ComponentModel.Win32Exception){Txt("BuildResult").Text="브라우저를 열 수 없어요. 데드락 갤러리 150435번 글을 확인하세요.";}
@@ -122,16 +121,17 @@ namespace LaneCoach {
             tile.Children.Add(rates);
             var b=new Button{Content=tile,Width=168,Height=66,Padding=new Thickness(1),Margin=new Thickness(3),
                 Background=B(on?"244E43":"203438"),BorderBrush=B(on?"7BD6B0":"2D4446"),
-                ToolTip=h.English+"  ·  빌드 "+h.Choices.Length+"개 보기\n"+f.Tooltip+"\n영웅 픽률은 전체 일반전 중 이 영웅이 등장한 비율이에요."};
+                ToolTip=h.English+"  ·  빌드 "+h.Choices.Length+"개 보기\n"+f.Tooltip+"\n영웅 픽률은 전체 "+StatsModeLabel+" 중 이 영웅이 등장한 비율이에요."};
             b.Click+=delegate{followHero=false;ShowHeroes(h);};
             grid.Children.Add(b);
         }
+        ShowHeroGuide(active,list.IndexOf(active));
         var options=Get<WrapPanel>("BuildOptions");options.Children.Clear();
         if(active==null) {
             Txt("BuildName").Text=list.Count==0?"일치하는 영웅이 없어요":"플레이할 영웅을 골라주세요";
             Txt("BuildResult").Text=list.Count==0?"이름 일부나 초성으로 다시 찾거나 ‘전체’를 누르세요.":
-                autoHero&&hudOn?"게임 하단에 스킬이 보이면 자동으로 찾아요. 영웅을 직접 선택해도 돼요.":
-                "영웅을 누르면 원문 순서대로 빌드 번호가 나와요.";
+                autoHero&&hudOn?"영웅을 누르면 스킬, 역할별 운영과 상대법을 볼 수 있어요. 게임에서 스킬이 보이면 자동으로 찾아요.":
+                "영웅을 누르면 빌드 번호, 스킬, 역할별 운영과 상대법이 나와요.";
             return;
         }
         var hero=stats.Heroes[active.Id];

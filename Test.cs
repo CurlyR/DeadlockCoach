@@ -30,7 +30,7 @@ namespace LaneCoach{
      var query=Get<TextBox>("BuildQuery");
      Assert(tiles.Children.Count==44&&choices.Children.Count==0,"wait for selection");
      ShowHeroes(haze);Shot("builds");
-     Assert(choices.Children.Count==3&&tiles.ActualHeight<=440&&Get<StackPanel>("BuildPane").ActualHeight<840,"builds fit dashboard");
+     Assert(choices.Children.Count==3&&Get<ScrollViewer>("RosterScroll").ViewportHeight<=440&&tiles.ActualHeight>0&&Get<StackPanel>("BuildPane").ActualHeight<840,"builds fit dashboard");
      var y=query.TranslatePoint(new Point(),Get<Grid>("Modal")).Y;
      query.Text="743470";Shot("build-search");
      Assert(Math.Abs(y-query.TranslatePoint(new Point(),Get<Grid>("Modal")).Y)<1,"fixed query position");
@@ -326,9 +326,9 @@ namespace LaneCoach{
         test.Set(500,true,102);test.Toggle(105);Assert(test.Time(107)==503,"hold");test.Toggle(107);Assert(test.Time(110)==506,"play");
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
-        CheckBuildGuide();
+        CheckBuildGuide();CheckHeroGuide();
         CheckStats();CheckBrokerTiming();
-        CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();
+        CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckModeRead();CheckMatchModes();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckUnifiedView();

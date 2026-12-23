@@ -15,9 +15,9 @@ namespace LaneCoach {
         const long BrokerStart=1797976474L, BrokerEnd=1798272000L;
         static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
 
-        public static string Fetch(DateTime utc,long previousEnd=0,string previousItems=null) {
+        public static string Fetch(DateTime utc,long previousEnd=0,string previousItems=null,bool ranked=false) {
             ServicePointManager.SecurityProtocol|=(SecurityProtocolType)3072; // TLS 1.2
-            return Collect(utc,Download,previousEnd,previousItems);
+            return Collect(utc,Download,previousEnd,previousItems,ranked);
         }
 
         static Stream Download(string url,int limit) {
@@ -119,8 +119,9 @@ namespace LaneCoach {
         }
 
         static long Key(int hero,uint id) { return ((long)hero<<32)|id; }
-        static string Query(long start,long end) {
-            return String.Format(Inv,"?game_mode=normal&match_mode=unranked&min_unix_timestamp={0}&max_unix_timestamp={1}",start,end);
+        static string Query(long start,long end,bool ranked) {
+            return String.Format(Inv,"?game_mode=normal&match_mode={0}&min_unix_timestamp={1}&max_unix_timestamp={2}",
+                ranked?"ranked":"unranked",start,end);
         }
         static void Validate(Row row) {
             if(row.matches<0 || row.wins<0 || row.wins>row.matches || row.losses!=row.matches-row.wins)
@@ -128,13 +129,13 @@ namespace LaneCoach {
         }
 
         // Caller owns scheduling and persistence. Return only complete, validated snapshots.
-        internal static string Collect(DateTime utc,Func<string,int,Stream> download,long previousEnd=0,string previousItems=null) {
+        internal static string Collect(DateTime utc,Func<string,int,Stream> download,long previousEnd=0,string previousItems=null,bool ranked=false) {
             if(utc.Kind==DateTimeKind.Local) utc=utc.ToUniversalTime();
             long end=(utc.Ticks-new DateTime(1970,1,1).Ticks)/TimeSpan.TicksPerHour*3600L;
             long brokerEnd=Math.Min(end,BrokerEnd);
             if(brokerEnd<=BrokerStart) throw new InvalidDataException();
-            string week=Query(end-7*86400L,end);
-            string sales=Query(BrokerStart,brokerEnd)+"&bucket=hero&min_matches=1&corrupted_items=include";
+            string week=Query(end-7*86400L,end,ranked);
+            string sales=Query(BrokerStart,brokerEnd,ranked)+"&bucket=hero&min_matches=1&corrupted_items=include";
 
             var recommended=new HashSet<long>();
             var roster=new HashSet<int>();
@@ -202,7 +203,7 @@ namespace LaneCoach {
             if(reuse) details.Append(previousItems);
 
             var result=new StringBuilder();
-            result.AppendFormat(Inv,"V1\t{0}\t{1}\t{2}\n",end,games,brokerEnd);
+            result.AppendFormat(Inv,"{0}\t{1}\t{2}\t{3}\n",ranked?"R1":"V1",end,games,brokerEnd);
             foreach(var entry in heroes) {
                 Row hero=entry.Value;
                 if(hero.matches>0 && roster.Contains(entry.Key))

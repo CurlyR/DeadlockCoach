@@ -33,7 +33,8 @@ namespace LaneCoach {
 #endif
     }
     int draftHeroId;
-    bool BrowsingDraft{get{return Blocking&&Get<StackPanel>("DraftPane").Visibility==Visibility.Visible;}}
+    bool BrowsingDraft{get{return Blocking?Get<StackPanel>("DraftPane").Visibility==Visibility.Visible:DraftActive;}}
+    readonly StackPanel draftContent=new StackPanel();
     int DraftHeroId{get{return draftHero.SelectedIndex>0&&draftHero.SelectedIndex<=builds.Count?builds[draftHero.SelectedIndex-1].Id:
             draftHero.SelectedIndex==0&&CurrentHero!=null?CurrentHero.Id:0;}}
     static ComboBox DraftCombo(){
@@ -52,14 +53,14 @@ namespace LaneCoach {
         }
         LoadDraftStats();
         Bind("DraftBtn",OpenDraft);
-        var pane=Get<StackPanel>("DraftPane");
+        var pane=draftContent;Get<StackPanel>("DraftPane").Children.Add(pane);
         var top=Row(78,219,102,201,162,-1,114);top.Height=58;
         Add(top,Text("내 영웅",16,grey),0);
         draftHero=DraftCombo();draftHero.Items.Add("자동 인식");foreach(var h in builds)draftHero.Items.Add(h.Korean);
         draftHero.Items.Add("전체 영웅");draftHero.SelectedIndex=0;Add(top,draftHero,1);
-        Add(top,Text("화면 인식",16,grey),2);
+        Add(top,Text("경기 모드",16,grey),2);
         draftMode=DraftCombo();
-        foreach(var s in new[]{"자동 구분","난투 고정","난투 인식 끔"})draftMode.Items.Add(s);
+        foreach(var s in new[]{"자동 구분","난투 고정","모드 인식 끔","일반전 고정","랭크전 고정"})draftMode.Items.Add(s);
         draftMode.SelectedIndex=0;
 #if !TEST
         try{
@@ -67,7 +68,7 @@ namespace LaneCoach {
                 draftMode.SelectedIndex=2;
         }catch(Exception){}
 #endif
-        draftMode.ToolTip="자동은 난투 문구와 후보 이름이 함께 보일 때만 감지해요.\n난투 고정은 일반전 안내를 멈추고 후보 이름으로 확인해요.\n일반전 복귀 시 자동 구분으로 바꾸세요.";
+        draftMode.ToolTip="상단 모드 설정과 함께 바뀌어요.\n자동 구분은 매치 찾기와 게임 화면을 확인해요.";
         Add(top,draftMode,3);
         var enemies=CounterButton("카운터 설정  →",OpenCounters);enemies.Height=40;enemies.Foreground=gold;Add(top,enemies,4);
         draftStamp=Text("",15,grey);draftStamp.HorizontalAlignment=HorizontalAlignment.Right;draftStamp.Margin=new Thickness(0,0,12,0);
@@ -103,20 +104,19 @@ namespace LaneCoach {
         draftQuery.TextChanged+=delegate{draftScroll.ScrollToTop();PaintDraftList();};
         draftHero.SelectionChanged+=delegate{PaintDraft();draftOverlayKey="";};
         draftMode.SelectionChanged+=delegate{
-            SaveDraftPref();DropDraftSignal();draftUntil=-100;draftAutoPanel=false;
+            SaveDraftPref();ChangeModeSetting();
             if(!draftEditing)ApplyDraft(null);else PaintDraft();
-            Btn("DraftBtn").Content=draftMode.SelectedIndex==1?"난투 고정 중":"길거리 난투";
-            if(DraftActive)HideOverlay();
+
         };
         DraftStamp();
     }
     void OpenDraft(){
-        Modal("DraftPane","길거리 난투  ·  아이템 추천");
-        draftAutoPanel=false;
+        if(DraftActive){if(Blocking)ClosePanel();}
+        else Modal("DraftPane","길거리 난투  ·  아이템 추천");
         PaintDraft();RefreshDraft(false);
     }
     void ResetDraft(){
-        DropDraftSignal();draftUntil=-100;draftEditing=false;
+        DropDraftSignal();draftEditing=false;
         draftHero.SelectedIndex=0;
         ApplyDraft(null);
     }
@@ -201,10 +201,11 @@ namespace LaneCoach {
             draftHeld&&!draftEditing?"전환 직전 후보예요. 게임으로 돌아가면 새로 확인해요.":
             draftEditing?"직접 선택한 후보를 유지하고 있어요. 화면으로 돌아가기를 누르면 다시 자동으로 바뀝니다.":
             !hudOn?"화면 인식이 꺼져 있어요. 아래에서 직접 후보를 고르세요.":
-            draftMode.SelectedIndex==2?"난투 인식 끔  ·  아래에서 직접 비교할 수 있어요.":
+            draftMode.SelectedIndex==2?"모드 인식 끔  ·  아래에서 직접 비교할 수 있어요.":
+            draftMode.SelectedIndex>=3?"일반전·랭크전 고정 중  ·  난투를 시작하려면 자동 구분으로 바꾸세요.":
             draftMode.SelectedIndex==1?"난투 고정 중  ·  일반전 안내가 멈춰요. 난투가 끝나면 자동 구분으로 바꾸세요.":
             liveDraft!=null?"게임 화면의 왼쪽부터 표시해요. 강화 여부와 아이템 이름이 맞는지 확인하세요.":
-            "게임을 활성화하면 난투 문구와 세 후보를 확인해요. 인식이 안 되면 난투 고정이나 직접 선택을 사용하세요.";
+            "난투에서 아이템 후보 3~4개를 읽으면 순서대로 비교해요. 읽히지 않으면 아래에서 직접 골라보세요.";
         PaintDraftList();
     }
     void PaintDraftList(){

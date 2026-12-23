@@ -16,9 +16,9 @@ using Forms=System.Windows.Forms;
 using Path=System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("데드락 코치")]
-[assembly: AssemblyDescription("일반전과 길거리 난투 도우미")]
+[assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.10.0.0")]
+[assembly: AssemblyVersion("1.11.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -102,6 +102,8 @@ namespace LaneCoach {
         double now=Now;
         var s=clock.Time(now);
         RefreshHeroBadge(now);
+        PaintMode();
+        if(DraftActive)return;
         string state,hint;
         bool lost=clock.Lost(now);
         bool paused=clock.Manual?!clock.Running:(clock.Synced&&(clock.Paused||lost));
@@ -129,7 +131,7 @@ namespace LaneCoach {
             Txt("PlayLabel").Text=running?"일시 정지":clock.Manual?"계속하기":clock.Synced?"수동 계속":"수동 시작";
             Btn("Auto").Visibility=clock.Manual?Visibility.Visible:Visibility.Collapsed;
         }
-        if(!force && last==s){PaintHud(s);return;}
+        if(!force && last==s){PaintHud(s);PregameHint();return;}
         var tip=Playbook.Now(s);
         Txt("Clock").Text=Txt("SmTime").Text=Stamp(s);
         Txt("Stage").Text=Playbook.Phase(s);
@@ -160,7 +162,7 @@ namespace LaneCoach {
                 }
             }
         }
-        last=s;PaintHud(s);
+        last=s;PaintHud(s);PregameHint();
     }
     static void Chime(){
         ThreadPool.QueueUserWorkItem(delegate{
@@ -195,7 +197,7 @@ namespace LaneCoach {
         double then=Now;
         if(clock.SetFocused(active,then))nextSample=0;
         if(foreground!=active){
-            heroSignal.BreakSequence();nextHeroScan=0;
+            heroSignal.BreakSequence();nextHeroScan=0;BreakModeReads();
             RememberCounterCash(active,then);
             if(!active)awayAt=then;
             foreground=active;nextSample=nextFrame=0;
@@ -204,11 +206,12 @@ namespace LaneCoach {
         }
         if(active)SelectResolution(client.Size);
         CheckMapMode(active);
+        PollMode(active,then);
         UpdateHero(active,then);
         UpdateDraft(active,client,then);
         if(DraftActive){
             EventKeys(false);SlotHotkey(false);HideOverlay();BuildHotkey(false);
-            return;
+            PaintMode();return;
         }
         Render();
         EventKeys(active&&!Blocking);
@@ -233,7 +236,7 @@ namespace LaneCoach {
                 bool firstLock=!clock.Synced;
                 clock.Observe(result,then,game,Now);
                 if(firstLock&&clock.Synced&&clock.Time(Now)<20&&CurrentHero!=null)heroNoticeUntil=Now+18;
-                if(before>clock.Time(Now)+60){ResetHud();ResetSlots();ResetBroker();ResetCounters();ResetDraft();ResetMapLayoutMatch();ResetTools();lastRing=-1;rift.Reset();}
+                if(before>clock.Time(Now)+60){ResetMatchData();ResetAutoMode();}
                 Render();
             }));
         });
@@ -249,12 +252,13 @@ namespace LaneCoach {
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
         Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
-        foreach(string p in new[]{"TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
+        foreach(string p in new[]{"ModePane","TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         if(focus)Btn("Dismiss").Focus();
     }
     void ClosePanel(){
         Get<Grid>("Modal").Visibility=Visibility.Collapsed;
+        if(boardOpen&&DraftActive)PaintDraft();
         if(!foreground)Keyboard.ClearFocus();
     }
     void Choose(){
@@ -279,10 +283,14 @@ namespace LaneCoach {
         clock.Set(clock.Time(Now)+delta,run,Now);Render(true);
     }
     void Toggle(){
-        if(Blocking) return;
+        if(Blocking||DraftActive) return;
         clock.Toggle(Now);Render(true);
     }
-    void Reset(){ResetHud();ResetSlots();ResetBroker();ResetCounters();ResetDraft();ResetMapLayoutMatch();ResetTools();clock.Reset();rift.Reset();lastRing=-1;nextSample=0;Render(true);}
+    void ResetMatchData(){
+        ResetHud();ResetSlots();ResetBroker();ResetCounters();ResetDraft();ResetMapLayoutMatch();ResetTools();
+        rift.Reset();lastRing=last=-1;nextSample=0;
+    }
+    void Reset(){clock.Reset();ResetMatchData();ResetAutoMode();Render(true);}
     double Scale{get{var src=HwndSource.FromHwnd(hwnd);return src!=null&&src.CompositionTarget!=null?src.CompositionTarget.TransformToDevice.M11:1.0;}}
     Forms.Screen Current {get{return Forms.Screen.FromHandle(hwnd);}}
     void Place(Forms.Screen screen,bool expand) {
@@ -332,7 +340,7 @@ namespace LaneCoach {
             if(wp.ToInt32()==81)Toggle();
             if(wp.ToInt32()==82)Mini();
             if(wp.ToInt32()==83&&!Blocking)ChangeOverlay(!showOnGame);
-            if(wp.ToInt32()==84&&!Blocking)MarkRift(true);
+            if(wp.ToInt32()==84&&!Blocking&&!DraftActive)MarkRift(true);
             if(wp.ToInt32()==85&&hotSlot&&!Blocking)MarkNearbySlot();
             if(wp.ToInt32()==86&&hotBuild&&!Blocking)CopyCurrentBuild();
             if(wp.ToInt32()==87&&hotCamp&&!Blocking)MarkNearestCamp();
@@ -350,7 +358,7 @@ namespace LaneCoach {
         InitBroker();InitStats();InitBrokerTiming();
         Bind("Rift",MarkRift);
         InitOverlaySetting();
-        InitCounterCoach();InitPatchNotes();InitMapLayout();InitDraft();
+        InitCounterCoach();InitPatchNotes();InitMapLayout();InitDraft();InitMode();
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
         Get<Grid>("Small").MouseLeftButtonDown+=Drag;
         Bind("MiniBtn",Mini);Bind("Back",Mini);Bind("SmPlay",Toggle);

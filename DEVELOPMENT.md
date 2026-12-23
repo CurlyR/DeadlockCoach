@@ -2,12 +2,28 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 경기 모드 판독과 영웅 가이드 · v1.11.0
+
+### 자동 구분
+
+- `MatchMode.cs`의 `MatchScreen`은 데드락 활성 창의 클라이언트 영역만 메모리에서 크기를 조정한 뒤 Windows OCR로 읽습니다. `ModeReader.cs`는 위치와 문구를 함께 검사하고 모드와 근거만 반환합니다. OCR 원문, 게임 화면, 계정 정보는 기록하거나 전송하지 않습니다. `ModeCoach.cs`에서 경기 모드, 자동 상태, 대시보드와 통계를 연결합니다.
+- 한국어·영어 매치 찾기 문구, 랭크전의 시작 전 영웅 변경 안내, 난투의 라운드와 3선승제 또는 총 라운드 시간, 난투 후보를 고를 때 나타나는 전용 문구를 확인합니다. 판독을 두 번 일치시킵니다. 세 후보나 ‘아이템 선택’만 보이는 브로커는 판정에서 제외합니다. [매치메이킹](https://deadlock.wiki/Matchmaking_update)과 [난투](https://deadlock.wiki/Street_Brawl)의 규칙, 설치본의 한국어·영어 표시를 대조했습니다.
+- 포커스나 창이 바뀌면 진행 중인 표본을 폐기합니다. 잠시 다른 앱에 다녀와도 확정된 모드는 보존합니다. 결과·취소·메뉴·새 매치가 두 번 보이거나 경기 시계가 크게 되돌아가면 이전 경기 상태를 정리합니다. 난투에서 나올 때는 연속된 두 표본에서 3라인 지도 정렬과 전진하는 시계를 확인해 공통 안내로 복귀할 수도 있습니다. 시계와 지도는 일반전 또는 랭크전 중 어느 쪽인지 결정하지 않습니다.
+- 모드 고정은 이번 실행에만 적용됩니다. 이전 버전에서 난투 인식을 껐다면 `draft-detect.txt`의 off를 존중해 모드 인식을 끕니다. `HUD 인식 끄기`도 모든 자동 모드 판독을 멈춥니다. 실제 경기별 탐지율은 미측정입니다. 한국어·영어 Windows OCR 구성, 해상도, 문구 가림, 매치 찾기를 놓친 상황을 별도로 확인하세요.
+
+### 빌드와 통계
+
+- `CoachStats.cs`의 두 통계 묶음은 `StatsFeed.cs`에서 `game_mode=normal`에 `match_mode=unranked` 또는 `ranked`를 조합합니다. 내장 표본은 `stats.tsv`와 `ranked-stats.tsv`입니다. 머리글 V1과 R1, 캐시 파일 stats-v1.tsv와 ranked-stats-v1.tsv를 분리합니다. 늦게 끝난 요청은 요청 당시 모드에만 반영됩니다. 랭크전 내장 자료는 2026년 12월 23일 19시 KST 직전 7일 264,360경기입니다. 모드 미확인 시에는 일반전이라고 명시합니다. 난투 비교는 계속 독립 데이터를 씁니다.
+- `HeroGuide.cs`는 `builds.tsv`의 44개 영웅 ID마다 `hero-guide.tsv` 한 행을 요구합니다. 탭 구분 16개 열은 ID, 역할, 특징, 한 줄 소개, 직접 플레이, 상대법, 슬롯별 이름과 효과 4쌍, Mobalytics와 Deadlock Wiki의 해당 영웅 URL입니다. [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=english)의 signature1~4를 [한국어 능력 자료](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=koreana)의 class_name에 연결하고 현재 설명과 영문 공략을 대조하세요. 전문을 복제하지 않고 초보자가 따라 할 행동으로 요약합니다.
+- `role-guide.tsv`는 역할, 초반 라인전, 중반 합류, 한타 순입니다. 주 역할은 코치용 분류로 영웅의 공식 직업을 의미하지 않습니다. [역할별 운영 참고](https://www.deadlockatlas.com/en/guides/deadlock-teamfight-guide)
+- `ModeReaderTests.cs`, `MatchModeTests.cs`, `StatsTests.cs`, `HeroGuideTests.cs`를 빌드 검사에 포함합니다. Windows OCR 검사는 `$env:COACH_OCR_TESTS='1'`을 지정하고 실행합니다. 영웅을 바꿔도 키보드 검색, 빌드 번호 복사와 정렬이 유지되는지 확인하고 난투 모드의 별도 창과 미니 창도 확인하세요.
+
 ## 미니맵, 길거리 난투, 카운터와 한글 패치 노트 · v1.10.0
 
 ### 길거리 난투
 
-- DraftReader.cs는 게임 활성 창 중앙에서 한국어·영어 아이템명과 선택 화면 문구를 Windows OCR로 읽습니다. 키워드 일부만 일치하거나 행의 간격이 불규칙하거나 상점 문구가 나오면 추천을 생략합니다. 자동 구분은 난투 문구를 요구하고 난투 고정은 문구가 없어도 판독합니다. 대시보드에서 화면 인식을 끄면 두 모드 모두 스캔하지 않습니다.
-- DraftLive.cs는 같은 ID와 강화 여부를 순서대로 두 번 확인하고 다시 굴리기, 포커스 변경, 오래된 프레임에서 게임 위 추천을 지웁니다. 일반전 타이머 안내는 난투 고정 중 또는 자동으로 후보를 확인한 뒤 12초간 보류합니다. 경기 전체 모드를 확정하는 신호는 아닙니다. 난투 고정은 재시작하면 해제하고 인식 끔만 draft-detect.txt에 저장합니다.
+- DraftReader.cs는 게임 활성 창 중앙에서 한국어·영어 아이템명과 선택 화면 문구를 Windows OCR로 읽습니다. 키워드 일부만 일치하거나 행의 간격이 불규칙하거나 상점 문구가 나오면 추천을 생략합니다. 난투를 확인하기 전에는 전용 문구가 필요하고 난투 확인 후나 난투 고정 중에는 후보 이름으로 계속 판독합니다. 대시보드에서 화면 인식을 끄면 두 모드 모두 스캔하지 않습니다.
+- DraftLive.cs는 같은 ID와 강화 여부를 순서대로 두 번 확인하고 다시 굴리기, 포커스 변경, 오래된 프레임에서 게임 위 추천을 지웁니다. v1.11.0부터 난투 확인 뒤에는 후보가 사라져도 난투 화면을 유지하며 일반전과 랭크전의 목표 안내를 멈춥니다. 난투 고정은 재시작하면 해제하고 인식 끔만 draft-detect.txt에 저장합니다.
 - DraftStats.cs는 [일반 아이템 자료](https://api.deadlock-api.com/v1/assets/items/by-type/upgrade?language=koreana)와 난투 전설의 이름·ID 및 직접 정리한 사용 팁 172개를 담은 draft-items.tsv와 broker.tsv의 67개를 사용합니다. 내장 draft-stats.tsv는 2026년 12월 23일 12시 KST 직전 24시간의 표본입니다. D1 머리글에 종료 시각, 다음 행부터 영웅 ID·아이템 ID·강화 여부·경기 수·승리 수를 저장합니다.
 - 통계 요청은 /v1/analytics/item-stats에 game_mode=street_brawl, match_mode=unranked, bucket=hero, min_matches=1, corrupted_items=include, enhanced_items=exclude 또는 only를 지정합니다. 두 요청이 함께 성공하고 모든 영웅을 검증한 뒤에만 street-v1.tsv를 교체합니다. 난투 창을 열거나 새 후보를 감지하면 6시간 간격으로 확인합니다. 최근 자료가 없을 때는 내장 자료를 사용합니다.
 - 난투 등급은 같은 영웅·단계·강화 여부 안에서 Figure.Rank를 사용합니다. 전설과 브로커는 각각 별도 집단입니다. 50건 미만은 평가를 보류합니다. CounterFit이 가장 높은 후보를 우선하고 동점이면 통계 점수를 비교합니다. 서로 비교할 근거가 부족하거나 점수까지 같으면 단독 추천을 생략합니다. 승률은 보정 전 값입니다.
@@ -197,7 +213,7 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 - **잔액**은 1.9초 안에 두 번 읽은 값이 목표 금액을 기준으로 같은 쪽에 있고 차이가 140 영혼 또는 현재 값의 5% 중 큰 값 이내일 때 확정합니다. 마지막 확정 후 2.4초가 지나면 표시를 지웁니다. 작은 빨간 수치는 따로 더하지 않습니다.
 - **라인**은 같은 구역에서 내 표시를 세 번 확인해 추정합니다. **로밍 경고**는 적이 다른 라인에서 내 쪽으로 이동하는 모습이 0.65초 이상, 최소 네 번 관측되고 거리 조건을 만족할 때 뜹니다. 내 라인에 적이 세 명 이상 두 번 연속 보일 때도 경고합니다. 시야 밖 이동, 겹친 아이콘, 단지 운반 중에는 놓칠 수 있습니다.
-- **개인정보** 보호를 위해 게임이 활성 창일 때만 필요한 영역을 읽고 화면은 메모리에서 처리합니다. 업데이트를 확인할 때 GitHub에 접속하고, 통계를 갱신할 때 Deadlock API에서 전체 대상의 집계를 받습니다. 패치 노트 확인 시에는 Steam 공지 피드를 읽습니다. 사용자가 고른 영웅, 개인 전적, 브로커 기록, 스크린샷을 전송하지 않습니다. 화면 캡처, 테스트 출력, 로컬 경로, 인증 정보는 공개 저장소에 올리지 마세요.
+- **개인정보** 보호를 위해 데드락이 활성 창일 때만 게임 창에서 모드 문구와 개별 HUD 영역을 읽고 화면은 메모리에서 처리합니다. 업데이트를 확인할 때 GitHub에 접속하고, 통계를 갱신할 때 Deadlock API에서 전체 대상의 집계를 받습니다. 패치 노트 확인 시에는 Steam 공지 피드를 읽습니다. 사용자가 고른 영웅, 개인 전적, 브로커 기록, 스크린샷을 전송하지 않습니다. 화면 캡처, 테스트 출력, 로컬 경로, 인증 정보는 공개 저장소에 올리지 마세요.
 
 ## 배포 전 확인
 
@@ -234,16 +250,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.10.0` 다음 수정 버전을 `v1.10.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.10.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.11.0` 다음 수정 버전을 `v1.11.1`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.11.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.10.1"
+git commit -m "Release v1.11.1"
 git push origin main
-git tag -a v1.10.1 -m "Deadlock Coach v1.10.1"
-git push origin v1.10.1
+git tag -a v1.11.1 -m "Deadlock Coach v1.11.1"
+git push origin v1.11.1
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.
