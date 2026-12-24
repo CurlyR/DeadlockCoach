@@ -4,6 +4,12 @@ Windows 11 x64용 비공식 일반전·랭크전·길거리 난투 도우미입�
 
 [최신 실행 파일 받기](https://github.com/CurlyR/DeadlockCoach/releases/latest/download/DeadlockCoach.exe) · [개발 안내](https://github.com/CurlyR/DeadlockCoach/blob/main/DEVELOPMENT.md) · [릴리스 내역](https://github.com/CurlyR/DeadlockCoach/releases)
 
+## 길거리 난투를 연달아 할 때 · v1.14.1
+
+이전 경기의 종료 화면을 놓쳐도 다음 경기의 1라운드 점수판이 0대 0으로 두 번 연속 확인되면 전판의 영웅과 아이템 후보를 지웁니다. 하단 스킬을 다시 읽어 새 영웅의 첫 강화 순서를 보여줍니다. 난투 고정 설정은 그대로 유지됩니다.
+
+같은 경기에서 관전하거나 Alt+Tab으로 창을 전환해도 내 영웅은 유지됩니다.
+
 ## 첫 라인 자동 인식과 상대 궁극기 · v1.14.0
 
 일반전·랭크전에서 **큰 창 오른쪽의 라인전 분석**을 확인하세요. [Valve의 매치메이킹 공지](https://store.steampowered.com/news/app/1422450/view/680756685198854910)에 따르면 랭크전 대기 중에는 시작 라인을 바꿀 수 있습니다. 코치는 출발 전 예상과 출발 후 조합을 구분합니다.

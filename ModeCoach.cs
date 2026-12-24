@@ -119,7 +119,7 @@ namespace LaneCoach {
         Render(true);
     }
     void ChangeModeSetting(){
-        bool was=boardOpen;
+        bool was=boardOpen;roundVote=0;
         BreakModeReads();matchMode.Clear();
         DropDraftSignal();
         if(was!=DraftActive){if(was)ForgetHero();ResetLaneReaders();}
@@ -164,7 +164,7 @@ namespace LaneCoach {
             ResetMatchData();Render(true);
         }
         if(matchMode.Pending)nextMode=at+.60;
-        if(sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at);
+        if(sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at,sample.Scoreboard);
         else roundVote=0;
     }
     void PollMode(bool active,double now){

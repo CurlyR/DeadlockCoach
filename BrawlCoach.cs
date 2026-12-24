@@ -52,13 +52,20 @@ namespace LaneCoach {
         manualRound=chosen;roundVote=0;
         ShowSkillReminder(24);PaintDraft();
     }
-    void ReadRound(int value,double at){
-        if(value<1||value>5||value<=observedRound){roundVote=0;return;}
+    void ReadRound(int value,double at,bool scoreboard=false){
+        // If the end screen was missed, only two fresh 0-0 score strips
+        // can unlock the last match. Round captions alone can be misleading.
+        bool rematch=DraftActive&&observedRound>1&&value==1&&scoreboard;
+        if(value<1||value>5||(value<=observedRound&&!rematch)){roundVote=0;return;}
         if(roundVote!=value||at<=roundAt||at-roundAt>4){
             roundVote=value;roundAt=at;nextMode=at+.52;return;
         }
         if(at-roundAt<.24)return;
         roundVote=0;
+        if(rematch){
+            // Invalidate old hero and item callbacks while keeping Brawl active.
+            clock.Reset();ResetMatchData();BreakModeReads();
+        }
         bool changed=observedRound>0;
         observedRound=value;nextDraftSweep=0;
         if(value>manualRound)manualRound=0;
@@ -68,6 +75,7 @@ namespace LaneCoach {
         }
         ShowSkillReminder(24);
         if(BrowsingDraft)PaintDraft();
+        if(rematch)Render(true);
     }
     void RetryHero(){
         ForgetHero();draftHero.SelectedIndex=0;

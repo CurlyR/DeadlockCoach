@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 길거리 난투 연속 경기 인식 · v1.14.1
+
+- `MatchMode.cs`에서 전체 화면과 상단 점수판을 읽는 두 경로 모두 `ModeRead.FromScore`로 판독 출처를 남깁니다. 기존 점수판 영역을 다시 사용하며 별도 캡처는 추가하지 않습니다.
+- `BrawlCoach.cs`는 2라운드 이상을 확인한 뒤 0대 0인 점수판이 0.24~4초 간격으로 두 번 연속 보이면 새 난투를 시작합니다. 라운드 문구만 읽힌 경우와 3라운드에서 2라운드로 내려가는 판독은 새 경기의 근거로 사용하지 않습니다. 포커스가 바뀌면 다시 두 번 확인합니다.
+- 경기 시계와 경기별 데이터를 초기화하고 이전 영웅·아이템 판독 결과를 무효화합니다. 자동 구분 또는 난투 고정 설정을 유지하고 1라운드부터 내 스킬과 후보를 다시 읽습니다. 종료 화면과 다음 경기의 1라운드를 모두 놓치면 이 판정만으로는 두 경기를 구별할 수 없습니다.
+- `BrawlRematchTests.cs`에서 세븐 3라운드 다음에 드리프터 1라운드를 확인합니다. 선택 항목 초기화, 관전과 창 전환, 다음 경기에서 새로 확인한 후보 유지도 검사합니다. 로컬 테스트에서 `COACH_NEXT_SAMPLE`에 드리프터의 1라운드 화면 경로를 지정하면 하단 스킬 판독도 검사합니다.
+
 ## 상단 초상화, 상대 궁극기와 역할 가이드 · v1.14.0
 
 ### 출발 전 예상 아군과 출발 후 라인 판독
@@ -336,16 +343,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.0` 다음 수정 버전을 `v1.14.1`으로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.1` 다음 수정 버전을 `v1.14.2`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.2.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.1"
+git commit -m "Release v1.14.2"
 git push origin main
-git tag -a v1.14.1 -m "Deadlock Coach v1.14.1"
-git push origin v1.14.1
+git tag -a v1.14.2 -m "Deadlock Coach v1.14.2"
+git push origin v1.14.2
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

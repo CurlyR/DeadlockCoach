@@ -8,6 +8,10 @@ namespace LaneCoach {
     internal readonly PlayMode Mode;
     internal readonly ModeCue Cue;
     internal readonly int Round;
+    internal bool Scoreboard {get;private set;}
+    internal static ModeRead FromScore(int round){
+        return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round){Scoreboard=true};
+    }
     internal ModeRead(PlayMode mode,ModeCue cue,int round=0){Mode=mode;Cue=cue;Round=round;}
  }
 
@@ -67,7 +71,7 @@ namespace LaneCoach {
         // Score geometry is visible during combat even if the opening prompt
         // was missed while another window had focus. It does not require OCR.
         int round=BrawlHud.Round(image);
-        if(round>0)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round);
+        if(round>0)return ModeRead.FromScore(round);
         int width=Math.Max(1440,Math.Min(1750,image.Width));
         int height=(int)Math.Round(image.Height*(double)width/image.Width);
         using(var scaled=new Bitmap(image,width,height)){
@@ -91,7 +95,7 @@ namespace LaneCoach {
                 using(var score=ReadPart(expected,p.X+box.X,p.Y+box.Y,box.Width,box.Height)){
                     int round=BrawlHud.CroppedRound(score,rc.B);
                     if(GetForegroundWindow()!=expected)return null;
-                    if(round>0)return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round);
+                    if(round>0)return ModeRead.FromScore(round);
                 }
             }
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){

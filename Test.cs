@@ -331,7 +331,7 @@ namespace LaneCoach{
         CheckStats();CheckBrokerTiming();
         CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
         CheckDraftRewards();CheckDraftEnhanced();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();
-        CheckModeRead();CheckMatchModes();CheckBrawlCoach();CheckBrawlHud();
+        CheckModeRead();CheckMatchModes();CheckBrawlCoach();CheckBrawlHud();CheckBrawlRematch();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckUnifiedView();
