@@ -99,7 +99,9 @@ namespace LaneCoach {
     int mapH,cashH;
     string currentDest="";
     Point? manualPin;
+#if TEST
     ImageSource diagram;
+#endif
     void UpdateHud(double now){
         if(!hudOn||tabHeld)return;
         bool preview=now>=nextPreview;if(preview)nextPreview=now+1.5;
@@ -123,7 +125,6 @@ namespace LaneCoach {
                     mapH=data.Height;latestMap=data.Map;
                     if(active&&!MapSuspended&&data.Alignment>=0){goodTime=now;lastClient=data.Client;See(data,now);}
                 }
-                if(active)RefreshRadar();
                 PaintHud(clock.Time(Now));
             }));
         });
@@ -135,22 +136,11 @@ namespace LaneCoach {
         latestMap=latestWallet=clockPreview=queuePreview=null;nextPreview=0;
         badLayout=false;guardVotes=0;goodBalance=goodTime=-100;
         Get<Image>("Preview").Source=null;
+        Get<Viewbox>("PinEditor").Visibility=Visibility.Collapsed;
         manualPin=null;currentDest="";movement=new Movement();directionVotes=0;
-        RefreshRadar();
     }
     bool MapLive {get{return !MapSuspended&&hudOn&&latestMap!=null&&Now-goodTime<1.5;}}
-    void RefreshRadar(){
-        Get<Image>("Radar").Source=MapLive?ViewFrame.Crop(latestMap,map,mapH):diagram;
-    }
     void PaintHud(int s){
-        bool live=MapLive;
-        string state=MapSuspended?"안내 중지":live?"실시간":"예시 지도";
-        if(Txt("MapState").Text!=state){
-           RefreshRadar();
-           Txt("MapState").Text=state;
-           Txt("MapState").Foreground=live?green:grey;
-        }
-        Txt("MapTitle").Text=live?"미니맵":"이동 가이드";
         bool valid=HasCash;
         int n=valid?balance:-1;
         Txt("Money").Text=n<0?"—":n.ToString("N0");
@@ -165,11 +155,10 @@ namespace LaneCoach {
         }
         ShowRift(s);DrawTarget(s);Explain(s);UpdateSlotTimers(s);UpdateCampTimers(s);
         PaintIntel(Get<Canvas>("IntelSites"),s,MapAligned);
-        PaintDashboardRoute(s);
         PaintDashboardCamps(s);
         PaintSlots(Get<Canvas>("SlotSites"),s,!MapSuspended);
         PaintLoot(Get<Canvas>("LootSites"),s,MapAligned);
-        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);PaintCounters();
+        DisplayVitals(s);DisplayTools(s);DisplayGuide(s);PaintBrokerTiming(s);PaintCounters();PaintLanePanel(s);
         if(previewCard!=null&&currentGoal>=0&&Blocking&&Get<StackPanel>("OverlayPane").Visibility==Visibility.Visible)
             PaintCard(previewCard,s,showingRisk,!hidePins);
     }
@@ -186,6 +175,7 @@ namespace LaneCoach {
     }
     void Calibrate(int dx,int dy,int zoom,bool clear=false) {
         if(clear||dx!=0||dy!=0||zoom!=0){profilePinned=true;ClearGuidance();}
+        Get<Viewbox>("PinEditor").Visibility=Visibility.Collapsed;
         if(editExtra!=0){CalibrateExtra(dx,dy,zoom,clear);return;}
         var z=editMoney?wallet:map;
         double step=editMoney?.002:.006;
@@ -205,6 +195,7 @@ namespace LaneCoach {
         framesVersion++;ClearVitals();ClearLoot();
         var prev=editMoney?ViewFrame.Crop(latestWallet,wallet,cashH):ViewFrame.Crop(latestMap,map,mapH);
         Get<Image>("Preview").Source=prev;
+        if(!editMoney&&prev!=null)Get<Viewbox>("PinEditor").Visibility=Visibility.Visible;
         Txt("NoPreview").Visibility=prev==null?Visibility.Visible:Visibility.Collapsed;
         AreaLabels();
         Btn("EditMap").Foreground=editMoney?grey:green;
@@ -212,7 +203,6 @@ namespace LaneCoach {
         Btn("VideoToggle").Content=hudOn?"HUD 인식 끄기":"HUD 인식 켜기";
         Txt("TuneText").Text=editMoney?"큰 영혼 숫자만 들어오게 맞추세요. 기본 위치를 누르면 영혼 아이콘을 자동으로 찾아요.":"원형 미니맵이 정사각형의 중앙에 오게 맞추세요. 위아래 기지가 모두 보여야 해요.";
         Txt("TuneAmount").Text=String.Format("가로 {0:F1}%    세로 {1:F1}%   (화면 높이 기준)",z.W*100,z.H*100);
-        RefreshRadar();
     }
     void InitHud(){
         Bind("ReturnToggle",()=>{
@@ -225,7 +215,7 @@ namespace LaneCoach {
            int k=i;Bind("Lane"+i,()=>{tracking=false;lane=k;movement.Return.Clear();manualPin=null;currentDest="";PaintHud(clock.Time(Now));});
         }
         Bind("Pins",()=>{hidePins=!hidePins;manualPin=null;currentDest="";PaintHud(clock.Time(Now));});
-        Bind("Flip",()=>{manualFlip=true;flipped=!flipped;manualPin=null;currentDest="";MakeMap();RefreshRadar();PaintHud(clock.Time(Now));});
+        Bind("Flip",()=>{manualFlip=true;flipped=!flipped;manualPin=null;currentDest="";MakeMap();PaintHud(clock.Time(Now));});
         InitSlots();
         Bind("Cheaper",()=>EditCost(-800));Bind("Dearer",()=>EditCost(800));
         Bind("Tune",()=>{editExtra=0;editMoney=false;Modal("HudPane","화면 인식 영역");Calibrate(0,0,0);});
@@ -253,7 +243,7 @@ namespace LaneCoach {
             hidePins=false;manualPin=e.GetPosition(grid);currentDest="";DrawTarget(clock.Time(Now));
         };
         grid.MouseRightButtonDown+=(o,e)=>{manualPin=null;currentDest="";DrawTarget(clock.Time(Now));};
-        MakeMap();RefreshRadar();
+        MakeMap();
     }
  }
 }

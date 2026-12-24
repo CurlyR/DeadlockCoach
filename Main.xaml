@@ -176,9 +176,9 @@
    <Border Style="{StaticResource Card}" Margin="1126,82,32,0" Height="828" VerticalAlignment="Top" Padding="23,14,23,20">
     <Grid>
       <StackPanel Orientation="Horizontal" Height="39" VerticalAlignment="Top">
-       <TextBlock x:Name="MapTitle" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Text="이동 가이드"/>
+       <TextBlock x:Name="LaneTitle" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="라인전 분석"/>
        <Border Background="#263B3D" Margin="11,0,0,0" Padding="8,4" CornerRadius="5" VerticalAlignment="Center">
-        <TextBlock x:Name="MapState" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Mist}" Text="예시 지도"/>
+        <TextBlock x:Name="LaneState" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Mist}" Text="2 대 2"/>
        </Border>
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Height="40" VerticalAlignment="Top">
@@ -189,16 +189,34 @@
       <Viewbox Margin="210,0,286,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
        <TextBlock x:Name="SlotStatus" Foreground="#DEBAFF" FontWeight="SemiBold" FontSize="15"/>
       </Viewbox>
-      <Viewbox x:Name="MapZoom" Margin="0,45,0,0" Height="668" Width="668" VerticalAlignment="Top"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제 · Ctrl+Shift+클릭으로 정글 기록 또는 취소">
-       <Image x:Name="Radar" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
-       <Canvas x:Name="RouteSites" ClipToBounds="True" IsHitTestVisible="False"/>
-       <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
-       <Canvas x:Name="LootSites" ClipToBounds="True" IsHitTestVisible="False"/>
-       <Canvas x:Name="CampSites" ClipToBounds="True" IsHitTestVisible="False"/>
-       <Canvas x:Name="SlotSites" ClipToBounds="True"/>
-       <Canvas x:Name="Markers" IsHitTestVisible="False" ClipToBounds="True"/>
-       <Canvas x:Name="Alerts" IsHitTestVisible="False" ClipToBounds="True"/>
-      </Grid></Viewbox>
+      <StackPanel x:Name="LaneBoard" Margin="0,49,0,83" VerticalAlignment="Top">
+       <Grid Height="40">
+        <TextBlock x:Name="LanePrompt" FontSize="15" Foreground="{StaticResource Mist}" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+         <Button x:Name="LaneImport" Content="카운터에서 가져오기" FontSize="14" Foreground="{StaticResource Gold}" Padding="8,3" Visibility="Collapsed"/>
+         <Button x:Name="LaneClear" Content="조합 초기화" FontSize="14" Padding="8,3"/>
+        </StackPanel>
+       </Grid>
+       <Grid Margin="0,7,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel x:Name="LaneAllies" Grid.Column="0"/>
+        <StackPanel x:Name="LaneFoes" Grid.Column="2"/>
+       </Grid>
+       <Border Margin="0,14,0,0" Background="#0E1C1F" Padding="17,12" CornerRadius="11">
+        <StackPanel x:Name="LanePlanBody">
+         <Grid Height="31">
+          <TextBlock x:Name="LanePlanTitle" Text="라인전 운영" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
+          <TextBlock x:Name="LaneTarget" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16" Foreground="{StaticResource Gold}" FontWeight="Bold"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+       <Grid Height="43" Margin="0,4,0,0">
+        <Button x:Name="FindSnack" Content="간식 찾기   Ctrl+F1" Padding="10,4" FontSize="14" HorizontalAlignment="Left" Foreground="#B4EF9E" Background="#21382C" ToolTip="게임에서 Ctrl+F1을 누르면 가까운 후보 하나를 5초 동안 강조해요."/>
+        <Viewbox Margin="162,0,0,0" StretchDirection="DownOnly" HorizontalAlignment="Left">
+         <TextBlock x:Name="SnackHelp" FontSize="15" Foreground="{StaticResource Mist}"/>
+        </Viewbox>
+       </Grid>
+      </StackPanel>
       <StackPanel VerticalAlignment="Bottom">
        <TextBlock x:Name="Destination" FontSize="19" Foreground="{StaticResource Gold}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -212,7 +230,7 @@
           <TextBlock x:Name="SlotMode" Text="슬롯머신 자동"/>
          </StackPanel>
         </Button>
-      <Button x:Name="Pins" Padding="7,5" Margin="10,0,0,0" FontSize="14" Foreground="{StaticResource Mist}" Content="표식 숨기기" ToolTip="큰 지도와 게임 미니맵의 추천 표식을 함께 숨기거나 보여요."/>
+      <Button x:Name="Pins" Padding="7,5" Margin="10,0,0,0" FontSize="14" Foreground="{StaticResource Mist}" Content="표식 숨기기" ToolTip="게임 미니맵 위 추천 표식을 숨기거나 보여요."/>
        </StackPanel>
       </StackPanel>
     </Grid>
@@ -283,10 +301,18 @@
        <TextBlock x:Name="OverlayStatus" FontWeight="SemiBold" Foreground="{StaticResource Green}"/>
        <StackPanel x:Name="RegularPreview">
         <Border Background="#101C1F" CornerRadius="12" Padding="24" Margin="0,14,0,16">
-         <Border x:Name="CoachPreview" Width="588" Height="99"/>
+         <StackPanel>
+          <Border x:Name="LanePreviewBox" Width="588" Visibility="Collapsed" CornerRadius="9" Padding="14,10" Margin="0,0,0,8" BorderThickness="1" BorderBrush="#7393CCB7" Background="#112524">
+           <StackPanel>
+            <TextBlock x:Name="LanePreviewHead" FontSize="19" Foreground="{StaticResource Gold}" FontWeight="SemiBold"/>
+            <TextBlock x:Name="LanePreviewText" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"/>
+           </StackPanel>
+          </Border>
+          <Border x:Name="CoachPreview" Width="588" Height="99"/>
+         </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Sub}" Text="미니맵 바로 위에 지금 할 일과 다음 목표를 표시해요. 영혼을 읽으면 구매 목표도 보여요."/>
-        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="큰 지도와 창 위치는 그대로예요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="라인전 상대를 고르면 8분 전까지 상대법을 함께 보여요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
        </StackPanel>
        <StackPanel x:Name="BrawlPreview" Visibility="Collapsed">
         <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,18" Text="오른쪽 위에는 두 줄로 안내해요. Alt를 누르고 있으면 아래처럼 자세히 볼 수 있어요. 아이템 세 가지는 예시예요."/>
@@ -320,6 +346,7 @@
       </StackPanel>
       <StackPanel x:Name="DraftPane" Visibility="Collapsed"/>
       <StackPanel x:Name="MapLayoutPane" Visibility="Collapsed"/>
+      <StackPanel x:Name="LanePickPane" Visibility="Collapsed"/>
       <StackPanel x:Name="CounterPane" Visibility="Collapsed"/>
       <StackPanel x:Name="PatchPane" Visibility="Collapsed"/>
       <StackPanel x:Name="BrokerPane" Visibility="Collapsed">
@@ -509,14 +536,14 @@
         <Button x:Name="ApplyVitals" Content="수치 적용" Style="{StaticResource Outline}" Foreground="{StaticResource Green}"/>
         <Button x:Name="AutoVitals" Content="모두 자동" Style="{StaticResource Outline}"/>
         <Button x:Name="MapPause" Content="지도 안내 끄기" Style="{StaticResource Outline}"/>
-        <Button x:Name="Snack" Content="간식 5초   Ctrl+F1" Style="{StaticResource Outline}"/>
+        <Button x:Name="Snack" Content="간식 강조   Ctrl+F1" Style="{StaticResource Outline}"/>
        </StackPanel>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,14,0,4" Text="Ctrl+F5로 주변 표시를 바꿔요.  ＋ 회복 간식    ■ 강화 상자    ◆ 황금상&#10;직선거리 기준 후보예요. 실제 남아 있는지와 층, 접근 경로는 게임에서 확인하세요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,14,0,4" Text="Ctrl+F5로 주변 표시를 바꿔요.  ＋ 회복 간식    ■ 강화 상자    ◆ 황금상&#10;위에 떠 있는 초록 날개 사과를 찾아요. 실제 남아 있는지와 층, 접근 경로는 게임에서 확인하세요."/>
        <TextBlock x:Name="ToolsResult" FontSize="15" TextWrapping="Wrap" MinHeight="46" Foreground="{StaticResource Gold}" Margin="0,8,0,0"/>
        <TextBlock x:Name="KeyConflicts" Foreground="{StaticResource Gold}"/>
       </StackPanel>
       <StackPanel x:Name="HudPane" Margin="0,15,0,0">
-        <TextBlock Style="{StaticResource Sub}" Text="미니맵, 보유 영혼, 시계, 빠른 구매 영역을 조절하세요. 게임에서 마지막으로 확인한 화면을 미리 보여 드려요."/>
+        <TextBlock Style="{StaticResource Sub}" Text="마지막으로 읽은 미니맵에서 좌클릭으로 핀을 찍고 우클릭으로 지워요. 슬롯은 Shift, 캠프는 Ctrl + Shift를 누른 채 클릭하세요."/>
         <StackPanel Orientation="Horizontal" Margin="0,10,0,12">
          <Button x:Name="EditMap" Content="미니맵" Style="{StaticResource Outline}"/>
          <Button x:Name="EditCash" Content="영혼" Style="{StaticResource Outline}"/>
@@ -530,7 +557,16 @@
         </StackPanel>
         <Grid Height="280">
          <Border CornerRadius="9" Width="280" Background="#10191B" HorizontalAlignment="Left">
-          <Grid><TextBlock x:Name="NoPreview" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Mist}" Text="경기 화면 대기 중"/><Image x:Name="Preview" Stretch="Uniform"/></Grid>
+          <Grid><TextBlock x:Name="NoPreview" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Mist}" Text="경기 화면 대기 중"/><Image x:Name="Preview" Stretch="Uniform"/>
+           <Viewbox x:Name="PinEditor" Visibility="Collapsed" Width="280" Height="280"><Grid x:Name="MapArea" Width="424" Height="424" Background="Transparent" Cursor="Cross" ToolTip="좌클릭으로 핀 추가 · 우클릭으로 해제 · Ctrl+Shift+클릭으로 정글 기록 또는 취소">
+       <Canvas x:Name="IntelSites" ClipToBounds="True" IsHitTestVisible="False"/>
+       <Canvas x:Name="LootSites" ClipToBounds="True" IsHitTestVisible="False"/>
+       <Canvas x:Name="CampSites" ClipToBounds="True" IsHitTestVisible="False"/>
+       <Canvas x:Name="SlotSites" ClipToBounds="True"/>
+       <Canvas x:Name="Markers" IsHitTestVisible="False" ClipToBounds="True"/>
+       <Canvas x:Name="Alerts" IsHitTestVisible="False" ClipToBounds="True"/>
+      </Grid></Viewbox>
+          </Grid>
          </Border>
          <StackPanel Margin="310,16,0,0">
           <TextBlock x:Name="TuneText" TextWrapping="Wrap" FontSize="16" Height="84" LineHeight="25"/>
@@ -583,13 +619,13 @@
        <StackPanel x:Name="InfoPane" Margin="0,20,0,0">
        <TextBlock x:Name="UpdateLabel" Foreground="{StaticResource Gold}" FontWeight="Bold" FontSize="16" Margin="0,0,0,15"/>
        <TextBlock Text="자동 연결" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="매치 찾기 전부터 창 모드 또는 테두리 없는 창 모드로 데드락을 열어 두세요. 보유 영혼은 왼쪽 아래 큰 숫자를 시계와 별도로 자동 인식해요. 상단 시계가 연결되면 오른쪽 아래 미니맵도 보여요. 화면을 파일로 저장하거나 전송하지 않아요. 화면이 가려지거나 다른 창으로 전환하면 잠시 후 멈추고, 다시 읽히면 맞춰요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="매치 찾기 전부터 창 모드 또는 테두리 없는 창 모드로 데드락을 열어 두세요. 보유 영혼은 왼쪽 아래 큰 숫자를 시계와 별도로 자동 인식해요. 상단 시계가 연결되면 미니맵 위의 안내가 시작돼요. 화면을 파일로 저장하거나 전송하지 않아요. 화면이 가려지거나 다른 창으로 전환하면 잠시 후 멈추고, 다시 읽히면 맞춰요."/>
        <TextBlock Text="시간이 맞지 않을 때" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F8로 수동 시작 · 일시 정지 · 재개가 가능해요. 이미 시작했다면 ‘시간 맞추기’에서 분과 초를 넣으세요. 수동 모드에서도 미니맵과 잔액은 읽어요. ‘자동 연결’로 다시 켜거나 ‘초기화’로 새 경기를 준비하세요."/>
        <TextBlock Text="게임 중 표시" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10으로 게임 위에 표시할지 선택하세요. 큰 지도와 창 위치는 그대로예요. Ctrl+F9로 미니 창을 열면 게임 위 안내는 잠시 숨겨요. Alt+Tab으로 큰 창을 열어 지도에 좌클릭으로 핀을 찍고 우클릭으로 지워요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10으로 게임 위에 표시할지 선택하세요. 라인전 상대를 고르면 8분 전까지 상대법을 함께 보여요. Ctrl+F9로 미니 창을 열면 게임 위 안내는 잠시 숨겨요. 영역 조절 → 미니맵에서 좌클릭으로 핀을 찍고 우클릭으로 지워요."/>
        <TextBlock Text="슬롯머신 · 07:30부터 보라색 모서리로 표시" FontWeight="Bold" Foreground="#DEBAFF" FontSize="18"/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="08:00 이후 기계와 몬스터를 모두 정리하면 그 자리에서 Ctrl+F6을 누르세요. 큰 지도에서는 표시를 Shift+클릭해도 돼요. 한 번 더 하면 취소돼요. 5분 뒤에 다시 알려드려요. 실제 생성 여부는 게임에서 확인하세요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="08:00 이후 기계와 몬스터를 모두 정리하면 그 자리에서 Ctrl+F6을 누르세요. 영역 조절 → 미니맵에서 표시를 Shift+클릭해도 돼요. 한 번 더 하면 취소돼요. 5분 뒤에 다시 알려드려요. 실제 생성 여부는 게임에서 확인하세요."/>
        <TextBlock Text="안내 기준" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,0" Text="2026년 12월 일반전 기준 · 칠라타의 라인전 가이드와 Deadlock Wiki 참고. 초록색 눈과 시야에 보이는 붉은 테두리로 라인과 적의 접근을 추정해요. 로밍 추천은 시간과 보이는 적 기준이에요. 위치가 틀리면 라인을 직접 선택하세요. 가려진 적은 놓칠 수 있어요. 일반전과 랭크전은 공통 목표를, 난투는 아이템 추천을 보여줘요."/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,10,0,4" Text="자동 안내에서 인식 옵션과 팀 공유 문구를 확인하세요. 게임에서 Ctrl을 누른 채 F1은 간식, F2는 가속, F3은 보스 처치, F4는 아군 수정 보정, F5는 주변 표시 전환에 쓰세요."/>

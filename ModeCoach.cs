@@ -78,7 +78,7 @@ namespace LaneCoach {
             Get<Grid>("RegularBody").Visibility=brawl?Visibility.Collapsed:Visibility.Visible;
             foreach(string id in new[]{"Signal","Tools","LootFilter","SmPlay"})
                 Get<FrameworkElement>(id).Visibility=brawl?Visibility.Collapsed:Visibility.Visible;
-            if(brawl){HideOverlay();ShowSkillReminder(20);PaintDraft();RefreshDraft(false);}
+            if(brawl){ResetLanePicks();HideOverlay();ShowSkillReminder(20);PaintDraft();RefreshDraft(false);}
             else {ResetBrawlPlan();last=-1;Txt("Status").Text="";HideDraftLayer();}
             RefreshHeroBadge(Now);
         }

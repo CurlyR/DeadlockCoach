@@ -12,7 +12,7 @@ namespace LaneCoach {
  partial class Coach {
     // The first three values adjust the instruction card only.
     const int RouteOption=3,CampOption=4,CompactOption=5;
-    static readonly int[] layoutDefaults={100,0,100,1,1,0};
+    static readonly int[] layoutDefaults={100,0,100,0,1,0};
     int[] mapSettings=(int[])layoutDefaults.Clone();
     bool CampTimersEnabled{get{return mapSettings[CampOption]==1;}}
     bool CompactMinimap{get{return mapSettings[CompactOption]==1;}}
@@ -23,7 +23,9 @@ namespace LaneCoach {
     string mapSettingsPath;
     bool ReadMapSettings(string raw){
         var p=raw.Trim().Split(' ');
-        // Retain the previous card, route, timer and density preferences.
+        // An old coach-window route is not consent to draw a route over the game.
+        bool native=p.Length==7&&p[0]=="v2";
+        if(native)p=p.Skip(1).ToArray();
         if(p.Length==9)p=new[]{p[0],p[1],p[4],p[6],p[7],p[8]};
         if(p.Length!=layoutDefaults.Length)return false;
         var next=new int[p.Length];
@@ -35,13 +37,14 @@ namespace LaneCoach {
             } else if(n>(i==1?2:1))return false;
             next[i]=n;
         }
+        if(!native)next[RouteOption]=0;
         mapSettings=next;return true;
     }
     void SaveMapSettings(){
         if(mapSettingsPath==null)return;
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(mapSettingsPath));
-            File.WriteAllText(mapSettingsPath,String.Join(" ",mapSettings));
+            File.WriteAllText(mapSettingsPath,"v2 "+String.Join(" ",mapSettings));
             mapStatus.Text=showOnGame?"이 PC에 자동 저장했어요":"저장 완료 · 게임 위 표시가 꺼져 있어요";
         }catch(IOException){mapStatus.Text="저장 실패 · 이번 실행에만 적용해요";}
         catch(UnauthorizedAccessException){mapStatus.Text="저장 실패 · 이번 실행에만 적용해요";}
@@ -57,7 +60,7 @@ namespace LaneCoach {
         win.Closed+=delegate{CampKey(false);};
         Bind("MapLayoutBtn",delegate{
             Modal("MapLayoutPane","미니맵 설정");
-            mapStatus.Text=showOnGame?"게임 위에 표시 켜짐":"게임 위에 표시 꺼짐 · 큰 창에는 적용돼요";
+            mapStatus.Text=showOnGame?"게임 위에 표시 켜짐":"게임 위에 표시 꺼짐 · Ctrl+F10으로 켜세요";
             ShowLayout();
         });
         var body=Get<StackPanel>("MapLayoutPane");
@@ -65,7 +68,7 @@ namespace LaneCoach {
         columns.Margin=new Thickness(0,14,0,14);
         var list=new StackPanel();
         Add(columns,list,0);
-        string[] names={"안내 카드 크기","안내 카드 위치","안내 카드 불투명도","큰 창에서 왕복 경로 표시","캠프 타이머","게임 미니맵 간결하게"};
+        string[] names={"안내 카드 크기","안내 카드 위치","안내 카드 불투명도","캠프 왕복 경로","캠프 타이머","게임 미니맵 간결하게"};
         for(int i=0;i<names.Length;i++){
             int index=i;
             var row=Row(-1,158);row.Height=56;
@@ -85,10 +88,10 @@ namespace LaneCoach {
         Add(columns,mapExample,2);
         body.Children.Add(columns);
         foreach(string line in new[]{
-            "왕복 경로는 코치의 큰 창에서만 보여요. 초록 실선은 캠프 후보, 파란 점선은 라인 복귀 방향이에요.",
+            "간결 모드를 끄면 게임에 경로도 표시할 수 있어요. 초록 실선은 캠프 후보, 파란 점선은 라인 복귀 방향이에요.",
             "위치나 지도 방향을 확인할 수 없거나 전투 중이면 경로를 숨겨요. 벽과 층은 직접 확인하세요.",
             "캠프 아이콘이 사라지면 자동으로 시간을 재요. 직접 기록하거나 취소하려면 근처에서 Ctrl + Shift + F6을 누르세요.",
-            "큰 지도에서는 Ctrl + Shift + 클릭으로 기록·취소해요. 소형 1분 25초 · 중형 4분 40초 · 대형 5분 20초 뒤 확인하세요."
+            "영역 조절 → 미니맵에서 Ctrl + Shift + 클릭으로 기록·취소해요. 소형 1분 25초 · 중형 4분 40초 · 대형 5분 20초 뒤 확인하세요."
         }){
             var tip=Text(line,15,grey);
             tip.Margin=new Thickness(0,3,0,3);body.Children.Add(tip);
@@ -108,24 +111,15 @@ namespace LaneCoach {
         }
         var cv=new Canvas{Width=640,Height=388};
         mapExample.Child=new Viewbox{Child=cv};
-        Put(cv,Text("게임 미니맵 예시",20,white,true),22,112);
-        Put(cv,Text(CompactMinimap?"목표와 위험 경고 중심":"주변 전리품과 슬롯머신도 표시",16,green),22,150);
-        Put(cv,new Border{Width=280,Height=1,Background=rule},22,198);
-        Put(cv,Text("캠프 타이머",17,white,true),22,223);
-        Put(cv,Text("00:18   30초 이내",16,CampTimersEnabled?gold:grey,true),22,263);
-        Put(cv,Text("01:42   남은 시간",16,CampTimersEnabled?green:grey,true),22,300);
-        var radar=new Canvas{Width=424,Height=424};
-        Put(radar,new Image{Source=diagram,Width=424,Height=424},0,0);
-        if(!CompactMinimap){
-            var layer=new Canvas{Width=424,Height=424};
-            BuildSlots(layer,false);Put(radar,layer,0,0);
-        }
-        if(CampTimersEnabled){
-            var used=new List<Rect>();
-            MapLabel(radar,used,jungle[15].Position,"00:18",gold);
-            if(!CompactMinimap)MapLabel(radar,used,jungle[9].Position,"01:42",green);
-        }
-        Put(cv,new Viewbox{Child=radar,Width=272,Height=272},346,104);
+        Put(cv,Text("게임 미니맵 표식",21,white,true),26,108);
+        Put(cv,Text(CompactMinimap?"목표와 위험 경고 중심":"주변 전리품과 슬롯머신도 표시",16,green),26,148);
+        Put(cv,new Border{Width=578,Height=1,Background=rule},26,190);
+        Put(cv,Text("＋   회복 간식",18,green,true),26,216);
+        Put(cv,Text("Ctrl + F1로 한 곳을 5초간 강조",16,white),26,254);
+        Put(cv,Text("가까워지면 위를 보세요.",16,grey),26,292);
+        Put(cv,Text("캠프 타이머",18,white,true),366,216);
+        Put(cv,Text("00:18   30초 이내",16,CampTimersEnabled?gold:grey,true),366,254);
+        Put(cv,Text("01:42   남은 시간",16,CampTimersEnabled?green:grey,true),366,292);
         double cw=290*mapSettings[0]/100.0;
         var card=CreateCard();
         card.Width=cw;card.Height=cw*66/392;card.Opacity=mapSettings[2]/100.0;
@@ -261,7 +255,7 @@ namespace LaneCoach {
     bool routeFlip;
     Point routePlayer;
 
-    // Only draw on the dashboard, using a fresh, confirmed player position.
+    // Draw only on the game overlay, using a fresh, confirmed player position.
     // A camp destination is an estimate, not a guarantee of a clear path.
     int RouteCamp(int s){
         double now=Now;
@@ -283,10 +277,10 @@ namespace LaneCoach {
         }
         return choice;
     }
-    void PaintDashboardRoute(int s){
-        int next=RouteCamp(s);
+    void PaintOverlayRoute(int s,bool aligned){
+        int next=aligned?RouteCamp(s):-1;
         if(next==routeSite&&(next<0||routeLane==lane&&routeFlip==flipped&&routePlayer==lootMe))return;
-        var layer=Get<Canvas>("RouteSites");
+        var layer=overlayRoute;
         layer.Children.Clear();
         routeSite=next;
         if(next<0)return;

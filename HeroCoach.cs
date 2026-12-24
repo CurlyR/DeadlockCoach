@@ -29,7 +29,7 @@ namespace LaneCoach {
  partial class Coach {
     bool autoHero=true,heroBusy,hotBuild,buildKeyAttempted;
     int heroEpoch;
-    double nextHeroScan,heroNoticeUntil,copyMessageUntil;
+    double nextHeroScan,heroScanBoostUntil;
     string copyMessage="";
     HeroSignal heroSignal=new HeroSignal();
     // A Brawl spectator can show a full teammate skill bar. Once we know
@@ -47,7 +47,7 @@ namespace LaneCoach {
     }}
     void ForgetHero(){
         heroEpoch++;heroSignal=new HeroSignal();
-        heroNoticeUntil=copyMessageUntil=nextHeroScan=0;
+        heroScanBoostUntil=nextHeroScan=0;
         BuildHotkey(false);
         RefreshHeroBadge(Now);
     }
@@ -56,9 +56,9 @@ namespace LaneCoach {
         int previous=heroSignal.Id;
         bool found=heroSignal.Observe(id,stamp);
         if(previous!=heroSignal.Id){
-            copiedUntil=copyMessageUntil=heroNoticeUntil=0;
+            copiedUntil=heroScanBoostUntil=0;
             if(found&&CurrentHero!=null){
-                heroNoticeUntil=Now+18;
+                heroScanBoostUntil=Now+18;
                 if(DraftActive)ShowSkillReminder(24);
             }
             RefreshHeroBadge(Now);
@@ -88,7 +88,7 @@ namespace LaneCoach {
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;
         heroBusy=true;
-        nextHeroScan=now+(heroSignal.Id==0?.48:now<heroNoticeUntil?1.15:2.4);
+        nextHeroScan=now+(heroSignal.Id==0?.48:now<heroScanBoostUntil?1.15:2.4);
         int version=framesVersion,gen=clock.Generation,epoch=heroEpoch;
         ThreadPool.QueueUserWorkItem(delegate{
             int id=GameClock.ReadHero();
@@ -121,17 +121,7 @@ namespace LaneCoach {
             copyMessage="직접 입력 · "+id;
         }
         Txt("BuildBadge").Text=copyMessage;
-        copiedUntil=copyMessageUntil=Now+4;
-    }
-    bool ShowBuildNotice {get{
-        return showOnGame&&!mini&&!Blocking&&!closing&&!showingRisk&&!LowHealth&&!Respawning&&!InCombat&&
-               !tabHeld&&CurrentHero!=null&&(Now<heroNoticeUntil||Now<copyMessageUntil);
-    }}
-    string NoticeText(){
-        var hero=CurrentHero;
-        if(hero==null)return "";
-        if(Now<copyMessageUntil)return hero.Korean+"   "+copyMessage;
-        return hero.Korean+"   "+hero.Choices[0].Id+(hotBuild?"     Ctrl + F11 복사":"     추천 빌드");
+        copiedUntil=Now+4;
     }
  }
 }

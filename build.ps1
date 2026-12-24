@@ -17,6 +17,8 @@ if(@($parts|Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
 }
 if($Test){$lib+=@('/target:exe','/define:TEST','/out:Try.exe','Test.cs','ClockTests.cs','WaveTests.cs','FarmingTests.cs','VitalsTests.cs','LootTests.cs','PlanTests.cs','ToolsTests.cs','MapGuardTests.cs','GuideTests.cs','AutoEventTests.cs','MapIntelTests.cs','SlotIconTests.cs','CampIconTests.cs','MinimapTimerTests.cs','ShopIntelTests.cs')}
 else { $lib+=@('/target:winexe',"/out:$Destination"); if(Test-Path coach.ico){$lib+="/win32icon:coach.ico"} }
+$lib+="/resource:lane-profiles.tsv,lane-profiles.tsv"
+if($Test){$lib+=@("LaneAnalysisTests.cs","LanePanelTests.cs")}
 $lib+="/resource:Overlay.xaml,Overlay.xaml"
 $lib+="/resource:brawl-skills.tsv,brawl-skills.tsv"
 $lib+="/resource:brawl-shapes.tsv,brawl-shapes.tsv"
@@ -27,7 +29,7 @@ if($Test){$lib+=@("HeroTests.cs","StatsTests.cs","BrokerTimingTests.cs")}
 $lib+=@("/resource:broker-shapes.tsv,broker-shapes.tsv","/resource:broker.tsv,broker.tsv","/resource:stats.tsv,stats.tsv","/resource:ranked-stats.tsv,ranked-stats.tsv")
 $lib+=@("/resource:hero-guide.tsv,hero-guide.tsv","/resource:role-guide.tsv,role-guide.tsv","/resource:builds.tsv,builds.tsv","/resource:hero-signatures.tsv,hero-signatures.tsv")
 $lib+=@("/resource:items.tsv,items.tsv","/resource:shapes.tsv,shapes.tsv")
-$src=@('Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
+$src=@('LaneAnalysis.cs','LanePanel.cs','Coach.cs','Night.cs','Match.cs','Playbook.cs','ClockReader.cs','Wallet.cs','SoulLocator.cs','Updater.cs','Overlay.cs')
 $src+=@('MatchMode.cs','ModeReader.cs','ModeCoach.cs','MapLayout.cs','PatchNotes.cs','CounterCoach.cs','DraftStats.cs','Draft.cs','DraftReader.cs','BrokerShapes.cs','DraftLive.cs','BrawlCoach.cs','BrawlLayout.cs','BrawlItems.cs','BrawlHud.cs')
 $src+=@('BrawlShapes.cs','DraftEnhanced.cs','DraftBonusIcons.cs','DraftRewards.cs','DraftHover.cs','DraftHeadings.cs','DraftPrompt.cs')
 $src+=@('CoachStats.cs','StatsFeed.cs','Broker.cs','BrokerTiming.cs')

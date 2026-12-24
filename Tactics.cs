@@ -19,6 +19,7 @@ namespace LaneCoach {
     static readonly Point[] Pads={new Point(89,212),new Point(333,212)};
     void MakeMap(){
         Btn("Flip").Content=flipped?"노랑 오른쪽 ⇄":"노랑 왼쪽 ⇄";
+#if TEST
         var v=new DrawingGroup();
         var amber=B("F0C467");var blue=B("72C4ED");var lime=B("8FD28B");
         var colors=new Brush[]{flipped?lime:amber,blue,flipped?amber:lime};
@@ -62,12 +63,15 @@ namespace LaneCoach {
            d.Pop();
         }
         v.Freeze();diagram=new DrawingImage(v);
+#endif
     }
+#if TEST
     void MapWord(DrawingContext d,string text,int x,int y,string hex){
         var t=new FormattedText(text,CultureInfo.GetCultureInfo("ko-KR"),FlowDirection.LeftToRight,new Typeface("Malgun Gothic"),13,B(hex),1);
         d.DrawRoundedRectangle(B("173133"),null,new Rect(x-t.Width/2-8,y-12,t.Width+16,24),6,6);
         d.DrawText(t,new Point(x-t.Width/2,y-10));
     }
+#endif
     int FirstCampTarget(int seconds){
         if(!MapAligned||!IntelSafe||!KnownOrientation||!CampTimersEnabled)return -1;
         int choice=-1;double distance=78;
@@ -88,7 +92,7 @@ namespace LaneCoach {
         string label;
         if(t<120){targets=new[]{Crossings[lane]};label=t<45?"내 라인 모퉁이에서 첫 병사 맞이하기":"내 라인에서 병사와 영혼 확보";}
         else if(t<150){targets=new[]{Camps[lane]};label="병사를 밀었다면 아군 쪽 소형 캠프";}
-        else if(t<180){targets=new[]{HomeGuards[lane]};label="체력이 부족하면 가까운 회복 간식 확인";}
+        else if(t<180){targets=emptyPins;label="간식 찾기 Ctrl+F1 · 위쪽 초록 사과 확인";}
         else if(t<240){targets=new[]{HomeGuards[lane]};label="안전할 때만 우리 가디언 근처 상자";}
         else if(t<270){
             targets=lane==1?new[]{Crossings[0],Crossings[2]}:new[]{Crossings[1]};

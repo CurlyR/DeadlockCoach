@@ -17,10 +17,12 @@ namespace LaneCoach {
             player.mapSettingsPath=temp;
             Assert(!player.ReadMapSettings("80 0 90 0 110 1 1 1 1")&&!player.ReadMapSettings("100 0 0"),"invalid layout rejected");
             Assert(player.ReadMapSettings("120 0 90 2 80 0 1 0 1")&&
-                String.Join(" ",player.mapSettings)=="120 0 80 1 0 1"&&!player.CampTimersEnabled&&
+                String.Join(" ",player.mapSettings)=="120 0 80 0 0 1"&&!player.CampTimersEnabled&&
                 player.CompactMinimap,"legacy layout preserves remaining preferences");
+            Assert(player.ReadMapSettings("120 0 80 1 0 1")&&player.mapSettings[RouteOption]==0,"no route on upgrade");
+            player.CycleLayout(RouteOption);
             player.CycleLayout(1);
-            Assert(File.ReadAllText(temp)=="120 1 80 1 0 1"&&player.ReadMapSettings(File.ReadAllText(temp))&&
+            Assert(File.ReadAllText(temp)=="v2 120 1 80 1 0 1"&&player.ReadMapSettings(File.ReadAllText(temp))&&
                 player.mapSettings[1]==1&&player.layoutButtons.Length==6,"layout round trip");
             foreach(int height in new[]{720,1080,1440,2160}){
                 var area=new D.Rectangle(-2200,38,height*16/9,height);
@@ -62,10 +64,11 @@ namespace LaneCoach {
             player.latestMap=new RenderTargetBitmap(530,530,96,96,PixelFormats.Pbgra32);
             player.mapH=1080;player.lootHits=2;player.lootMe=HomeGuards[1];player.lootFlip=player.flipped;
             player.lootAt=player.goodTime=player.Now;
-            var route=player.Get<Canvas>("RouteSites");
-            player.PaintDashboardRoute(325);
-            Assert(player.RouteCamp(325)>=0&&route.Children.Count>0,"live dashboard farming route");
-            player.showingRisk=true;player.PaintDashboardRoute(325);
+            var route=player.overlayRoute;
+            Assert(player.RouteCamp(325)<0,"route opt in");player.mapSettings[RouteOption]=1;
+            player.PaintOverlayRoute(325,true);
+            Assert(player.RouteCamp(325)>=0&&route.Children.Count>0,"native farming route");
+            player.showingRisk=true;player.PaintOverlayRoute(325,true);
             Assert(route.Children.Count==0,"risk suppresses routing");
             player.showingRisk=false;player.manualFlip=false;player.directionVotes=0;
             Assert(player.RouteCamp(325)<0,"no route without orientation");
@@ -76,7 +79,7 @@ namespace LaneCoach {
             var native=player.RegularLayout(client);
             int layers=player.overlayStage.Children.Count;
             player.tabHeld=true;
-            player.PaintDashboardRoute(325);
+            player.PaintOverlayRoute(325,true);
             player.PositionOverlay(player.RegularLayout(client),1);
             Assert(player.MapSuspended&&!player.MapAligned&&player.RouteCamp(325)<0&&
                 route.Children.Count==0&&player.overlayStage.Children.Count==layers&&
@@ -85,7 +88,7 @@ namespace LaneCoach {
             player.tabHeld=false;
             player.lootAt=player.Now-1;
             Assert(player.RouteCamp(325)<0,"stale player position suppresses routing");
-            Console.WriteLine("Minimap settings, dashboard route, Tab recognition lock and jungle timing passed");
+            Console.WriteLine("Minimap settings, overlay route, Tab recognition lock and jungle timing passed");
         }finally{
             player.mapSettingsPath=oldPath;
             if(File.Exists(temp))File.Delete(temp);

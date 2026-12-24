@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.12.5.0")]
+[assembly: AssemblyVersion("1.13.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -120,7 +120,7 @@ namespace LaneCoach {
         }else{
             state=clock.Game?"시계 확인 중":"게임 연결 대기 중";
             hint=clock.Game?"경기 시계가 움직이면 연결돼요. 안 되면 수동으로 맞추세요.":
-                showOnGame?"데드락에서 시계가 연결되면 미니맵 위에 두 줄로 안내해요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
+                showOnGame?"데드락에서 시계가 연결되면 게임 위에 목표와 상대법을 안내해요.":"데드락을 열면 상단의 경기 시계를 자동으로 읽어요.";
         }
         if(Txt("Status").Text!=state||force){
             Txt("Status").Text=Txt("SmStatus").Text=state;
@@ -236,7 +236,7 @@ namespace LaneCoach {
                 int before=clock.Time(Now);
                 bool firstLock=!clock.Synced;
                 clock.Observe(result,then,game,Now);
-                if(firstLock&&clock.Synced&&clock.Time(Now)<20&&CurrentHero!=null)heroNoticeUntil=Now+18;
+                if(firstLock&&clock.Synced&&clock.Time(Now)<20&&CurrentHero!=null)heroScanBoostUntil=Now+18;
                 if(before>clock.Time(Now)+60){ResetMatchData();ResetAutoMode();}
                 Render();
             }));
@@ -253,7 +253,7 @@ namespace LaneCoach {
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
         Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
-        foreach(string p in new[]{"ModePane","TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
+        foreach(string p in new[]{"LanePickPane","ModePane","TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         if(focus)Btn("Dismiss").Focus();
     }
@@ -288,7 +288,7 @@ namespace LaneCoach {
         clock.Toggle(Now);Render(true);
     }
     void ResetMatchData(){
-        ResetHud();ResetSlots();ResetBroker();ResetCounters();ResetDraft();ResetMapLayoutMatch();ResetTools();
+        ResetHud();ResetSlots();ResetBroker();ResetCounters();ResetLanePicks();ResetDraft();ResetMapLayoutMatch();ResetTools();
         rift.Reset();lastRing=last=-1;nextSample=0;
     }
     void Reset(){clock.Reset();ResetMatchData();ResetAutoMode();Render(true);}
@@ -359,7 +359,7 @@ namespace LaneCoach {
         InitBroker();InitStats();InitBrokerTiming();
         Bind("Rift",MarkRift);
         InitOverlaySetting();
-        InitCounterCoach();InitPatchNotes();InitMapLayout();InitDraft();InitMode();
+        InitCounterCoach();InitLanePanel();InitPatchNotes();InitMapLayout();InitDraft();InitMode();
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
         Get<Grid>("Small").MouseLeftButtonDown+=Drag;
         Bind("MiniBtn",Mini);Bind("Back",Mini);Bind("SmPlay",Toggle);

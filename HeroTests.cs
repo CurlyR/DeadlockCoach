@@ -100,20 +100,11 @@ namespace LaneCoach {
         string old=String.Join(" ",PreferenceValues().Take(15));
         Assert(ReadPreferences(old)&&autoHero&&String.Join(" ",PreferenceValues())==old+" 1","migrate guide preferences");
         AcceptHero(15,Now-.6);AcceptHero(15,Now);
-        Assert(ShowBuildNotice&&!OverlayEnabled&&Txt("BuildBadge").Text.Contains("743471"),"independent of clock");
-        hotBuild=true;
-        PositionOverlay(pos,1,true,false);
-        Assert(buildStrip.Visibility==Visibility.Visible&&overlayMap.Visibility==Visibility.Collapsed&&
-            liveCard.Visibility==Visibility.Collapsed&&buildStripText.Text.Contains("743471"),"only build before clock");
-        PaintOverlay(0,false);PositionOverlay(pos,1,true,true);
-        Assert(Canvas.GetTop(buildStrip)+buildStrip.Height<Canvas.GetTop(liveCard)&&
-            Canvas.GetTop(liveCard)+liveCard.Height<Canvas.GetTop(overlayMap),"no overlap");
-        OverlayShot("hero-overlay",diagram);
-        showingRisk=true;Assert(!ShowBuildNotice,"danger takes priority");showingRisk=false;
-        entered.Health=35;Assert(!ShowBuildNotice,"recover first");entered.Health=-1;
-        hotBuild=false;
+        Assert(!OverlayEnabled&&Txt("BuildBadge").Text.Contains("743471"),"badge independent of clock");
+        PositionOverlay(pos,1,0);
+        Assert(laneStrip.Visibility==Visibility.Collapsed,"no hero build strip before match");
         SetOverlay(false);Render(true);Shot("hero-dashboard");
-        Assert(!ShowBuildNotice&&CurrentHero.Id==15,"dashboard only");
+        Assert(!ShowLaneNotice(0)&&CurrentHero.Id==15,"dashboard only");
         OpenBuilds();Shot("hero-auto");
         Assert(Txt("BuildName").Text.Contains("비밥")&&Txt("BuildName").Text.Contains("자동 인식"),"select detected hero");
         AcceptHero(2,Now-.55);AcceptHero(2,Now);
@@ -126,7 +117,7 @@ namespace LaneCoach {
         SwitchPreference(15);Assert(!autoHero&&CurrentHero==null,"opt out clears hero");
         SwitchPreference(15);ClosePanel();SetOverlay(true);
         AcceptHero(13,Now-.5);AcceptHero(13,Now);
-        heroNoticeUntil=0;Assert(!ShowBuildNotice&&CurrentHero.Id==13,"short notice, persistent badge");
+        Assert(!ShowLaneNotice(0)&&CurrentHero.Id==13,"persistent badge, no in-game build");
         ResetHud();PositionOverlay(pos,1);
         Assert(CurrentHero==null&&Txt("BuildBadge").Text=="영웅 빌드 번호","reset for new match");
         Console.WriteLine("44 hero signatures, confirmation, focus, switches, copy badge and overlay priority passed");

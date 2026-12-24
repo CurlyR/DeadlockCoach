@@ -80,20 +80,20 @@ namespace LaneCoach{
        overlaySettingFile=path;
        SetOverlay(false);
        clock.Set(289,false,Now);Render(true);
-       var zoom=Get<Viewbox>("MapZoom");
-       var title=Txt("MapTitle").Text;
+       var board=Get<StackPanel>("LaneBoard");
+       var title=Txt("LaneTitle").Text;
        var pos=new Point(win.Left,win.Top);
        var size=new Size(win.Width,win.Height);
        var pins=mapTargets.ToArray();
        var oldLane=lane;
        Shot("dashboard-off");
-       Assert(!OverlayEnabled&&toggle.IsChecked==false&&zoom.Width==668,"overlay off retains large map");
+       Assert(!OverlayEnabled&&toggle.IsChecked==false&&board.ActualHeight>500,"overlay off retains lane analysis");
        toggle.IsChecked=true;
        toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
        Shot("dashboard-on");
        Assert(OverlayEnabled&&ReadOverlaySetting(path,2),"toggle on persists across screens");
-       Assert(zoom.Width==668&&zoom.Height==668&&zoom.Margin.Top==45&&Txt("MapTitle").Text==title&&
-           clock.Time(Now)==289&&oldLane==lane&&mapTargets.SequenceEqual(pins),"fixed map and match state");
+       Assert(board.Visibility==Visibility.Visible&&Get<Viewbox>("MapZoom")==null&&Txt("LaneTitle").Text==title&&
+           clock.Time(Now)==289&&oldLane==lane&&mapTargets.SequenceEqual(pins),"fixed lane board and match state");
        Assert(pos.Equals(new Point(win.Left,win.Top))&&size==new Size(win.Width,win.Height),"no window move");
        bool handled=false;
        Handle(IntPtr.Zero,0x0312,new IntPtr(83),IntPtr.Zero,ref handled);
@@ -327,7 +327,7 @@ namespace LaneCoach{
         test.Set(500,true,102);test.Toggle(105);Assert(test.Time(107)==503,"hold");test.Toggle(107);Assert(test.Time(110)==506,"play");
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
-        CheckBuildGuide();CheckHeroGuide();
+        CheckBuildGuide();CheckHeroGuide();CheckLaneAnalysis();CheckLanePanel();
         CheckStats();CheckBrokerTiming();
         CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
         CheckDraftRewards();CheckDraftEnhanced();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();

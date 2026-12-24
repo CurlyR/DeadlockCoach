@@ -53,8 +53,9 @@ namespace LaneCoach {
     Window overlay;
     Canvas overlayStage,overlayPins,overlaySlots,overlayLoot,overlayIntel;
     Viewbox liveCard,previewCard,overlayMap;
-    Border buildStrip;
-    TextBlock buildStripText;
+    Border laneStrip;
+    TextBlock laneStripHead,laneStripText;
+    Canvas overlayRoute;
     D.Rectangle lastClient;
     Point[] drawnTargets;
     bool drewRisk,drewPin;
@@ -128,6 +129,12 @@ namespace LaneCoach {
             Get<Border>("BrawlPickPreview").Child=BrawlStrip(hero,sample,true);
             Get<Border>("BrawlChoicesPreview").Child=DraftLayer(sample,hero);
         }else if(previewCard==null)Get<Border>("CoachPreview").Child=previewCard=CreateCard();
+        var foe=brawl||lanePlan==null?null:laneBook.Get(lanePlan.Target);
+        Get<Border>("LanePreviewBox").Visibility=foe==null?Visibility.Collapsed:Visibility.Visible;
+        if(foe!=null){
+            Txt("LanePreviewHead").Text="우선 공략   ·   "+foe.Name;
+            Txt("LanePreviewText").Text=foe.Weakness;
+        }
         Txt("OverlayStatus").Text=showOnGame?"게임 위에 표시 켜짐":"게임 위에 표시 꺼짐";
         Txt("OverlayStatus").Foreground=showOnGame?green:grey;
         Render(true);
@@ -147,6 +154,8 @@ namespace LaneCoach {
         var layers=new Grid{Width=424,Height=424,ClipToBounds=true};
         overlayLoot=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
         overlayIntel=new Canvas{Width=424,Height=424,IsHitTestVisible=false};
+        overlayRoute=new Canvas{Width=424,Height=424,IsHitTestVisible=false,Opacity=.78};
+        layers.Children.Add(overlayRoute);
         layers.Children.Add(overlayIntel);layers.Children.Add(overlayLoot);
         layers.Children.Add(overlaySlots);layers.Children.Add(overlayPins);
         campLayer=new Canvas{Width=424,Height=424,ClipToBounds=true,IsHitTestVisible=false};
@@ -154,11 +163,15 @@ namespace LaneCoach {
         overlayMap=new Viewbox{Child=layers,Stretch=Stretch.Fill};
         overlayStage=new Canvas();
         overlayStage.Children.Add(overlayMap);overlayStage.Children.Add(liveCard);
-        buildStripText=Text("",18,green,true);
-        buildStrip=new Border{Background=B("F0112524"),CornerRadius=new CornerRadius(9),
-            BorderBrush=B("7393CCB7"),BorderThickness=new Thickness(1),Padding=new Thickness(10,4,10,4),
-            Visibility=Visibility.Collapsed,Child=new Viewbox{Stretch=Stretch.Uniform,Child=buildStripText}};
-        overlayStage.Children.Add(buildStrip);
+        var lines=new StackPanel{Width=368};
+        laneStripHead=Text("",14,green,true);
+        laneStripText=Text("",17,white,true);
+        lines.Children.Add(laneStripHead);
+        lines.Children.Add(new Viewbox{Child=laneStripText,Height=24,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left});
+        laneStrip=new Border{Background=B("F0112524"),CornerRadius=new CornerRadius(9),
+            BorderBrush=B("7393CCB7"),BorderThickness=new Thickness(1),Padding=new Thickness(7,2,7,2),
+            Visibility=Visibility.Collapsed,Child=new Viewbox{Child=lines}};
+        overlayStage.Children.Add(laneStrip);
         overlay=new Window{
             Title="데드락 코치 · 게임 위 안내",WindowStartupLocation=WindowStartupLocation.Manual,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
@@ -175,16 +188,42 @@ namespace LaneCoach {
         SetWindowFlags(handle,ExStyle,flags|TransparentToolWindow);
         return (WindowFlags(handle,ExStyle)&TransparentToolWindow)==TransparentToolWindow;
     }
-    void PositionOverlay(OverlayLayout layout,double scale,bool notice=false,bool regular=true){
+    bool ShowLaneNotice(int s){
+        return OverlayEnabled&&ClockMoving&&!DraftActive&&s>=0&&s<480&&lanePlan!=null&&lanePlan.Target!=0&&
+            !showingRisk&&!LowHealth&&!QuietMap&&returning<0&&!tabHeld&&Now>=peekUntil;
+    }
+    // The opponent is selected by the player. Rotation is relative to match time,
+    // and never implies that an enemy ability is currently on cooldown.
+    void PaintLaneNotice(int s){
+        int turn=s/9%4;
+        int second=lanePicks[2]==lanePlan.Target?lanePicks[3]:lanePicks[2];
+        bool combo=turn==1&&second!=0&&LaneId(0)>0&&LaneId(1)>0;
+        bool caution=turn==3||turn==1&&!combo;
+        string focus=LaneName(lanePlan.Target);
+        laneStripHead.Foreground=caution?foeBrush:combo?green:gold;
+        if(caution){
+            laneStripHead.Text="라인전   ·   주의할 기술";
+            laneStripText.Text=lanePlan.Caution;
+        }else if(combo){
+            laneStripHead.Text="스킬 연계   ·   "+focus+" 집중";
+            laneStripText.Text=lanePlan.Engage;
+        }else{
+            var enemy=laneBook.Get(turn==2&&second>0?second:lanePlan.Target);
+            laneStripHead.Text=(second!=0&&enemy.Id==lanePlan.Target?"우선 공략":"상대법")+"   ·   "+enemy.Name;
+            laneStripText.Text=enemy.Weakness;
+        }
+    }
+    void PositionOverlay(OverlayLayout layout,double scale,int laneTime=-1){
         var bounds=layout.Bounds;
-        liveCard.Visibility=overlayMap.Visibility=regular?Visibility.Visible:Visibility.Collapsed;
-        buildStrip.Visibility=notice?Visibility.Visible:Visibility.Collapsed;
+        bool notice=ShowLaneNotice(laneTime);
+        laneStrip.Visibility=notice?Visibility.Visible:Visibility.Collapsed;
         if(notice){
-            int height=(int)Math.Round(layout.Card.Width*40.0/392);
-            var box=new D.Rectangle(layout.Card.Left,regular?layout.Card.Top-height-4:layout.Card.Bottom-height,layout.Card.Width,height);
+            int height=(int)Math.Round(layout.Card.Width*54.0/392);
+            var box=new D.Rectangle(layout.Card.Left,layout.Card.Top-height-4,layout.Card.Width,height);
             bounds=D.Rectangle.Union(bounds,box);
-            PositionPart(buildStrip,box,bounds);
-            buildStripText.Text=NoticeText();
+            PositionPart(laneStrip,box,bounds);
+            laneStrip.Opacity=mapSettings[2]/100.0;
+            PaintLaneNotice(laneTime);
         }
         var stage=overlayStage;
         stage.Width=bounds.Width;stage.Height=bounds.Height;
@@ -214,7 +253,8 @@ namespace LaneCoach {
         bool risk=aligned&&showingRisk;
         bool confirmed=!tracking||movement.Lane>=0&&Now-movement.LastPlayer<4;
         bool show=aligned&&!QuietMap&&!risk&&returning<0&&!hidePins&&(confirmed||manualPin.HasValue||seconds>=570);
-        var targets=show?mapTargets:emptyPins;
+        bool focusing=SnackFocused(seconds,aligned);
+        var targets=show&&!focusing?mapTargets:emptyPins;
         Point threat=new Point(-1,-1);
         if(risk&&movement.OriginSpot.X>0&&movement.AlertUntil-Now>4.1)
             threat=new Point(movement.OriginSpot.X*424,movement.OriginSpot.Y*424);
@@ -227,9 +267,16 @@ namespace LaneCoach {
         }
         PaintCard(liveCard,seconds,risk,show,aligned);
         bool compact=CompactMinimap;
-        overlaySlots.Opacity=overlayIntel.Opacity=compact?0:1;
+        overlaySlots.Opacity=overlayIntel.Opacity=compact||focusing?0:1;
+        PaintOverlayRoute(seconds,aligned&&!compact&&!focusing);
         overlayLoot.Opacity=compact&&!LowHealth&&Now>=peekUntil?0:1;
         PaintCamps(seconds,aligned);
+        campLayer.Opacity=focusing?0:1;
+        string snack=SnackHint(seconds,aligned,true);
+        if(snack!=""&&ClockMoving&&(!LowHealth||focusing)){
+            var action=(TextBlock)liveCard.FindName("Action");
+            action.Text=snack;action.Foreground=green;
+        }
     }
     void PaintCard(Viewbox card,int seconds,bool risk,bool show,bool aligned=true){
         bool stopped=clock.Manual?!clock.Running:clock.Paused;
@@ -303,16 +350,15 @@ namespace LaneCoach {
         get{return showOnGame&&!mini&&!closing&&!Blocking&&(clock.Manual||clock.Synced&&!clock.Lost(Now));}
     }
     void UpdateOverlay(bool active,D.Rectangle client){
-        bool regular=OverlayEnabled,notice=ShowBuildNotice;
-        if(!active||DraftActive||(!regular&&!notice)){HideOverlay();return;}
+        if(!active||DraftActive||!OverlayEnabled){HideOverlay();return;}
         if(overlay==null)CreateOverlay();
         if(!overlay.IsVisible&&!PrepareOverlay()){HideOverlay();return;}
         var src=HwndSource.FromHwnd(new WindowInteropHelper(overlay).Handle);
         if(src==null||src.CompositionTarget==null){HideOverlay();return;}
         double scale=src.CompositionTarget.TransformToDevice.M11;
-        PositionOverlay(RegularLayout(client),scale,notice,regular);
+        PositionOverlay(RegularLayout(client),scale,last);
         liveCard.Opacity=mapSettings[2]/100.0;
-        if(regular)PaintOverlay(last,MapAligned&&lastClient==client);
+        PaintOverlay(last,MapAligned&&lastClient==client);
         if(!overlay.IsVisible)overlay.Show();
     }
  }

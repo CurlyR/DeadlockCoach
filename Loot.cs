@@ -74,13 +74,15 @@ namespace LaneCoach {
     Point lootMe;
     int lootHits,bridgeSample,bridgeSeen,lootRound=-1;
     bool lootFlip;
+    LootSite snackTarget;
 
     void ClearLoot(bool keepPeek=false){
+        snackTarget=null;
         if(!keepPeek)peekUntil=-100;
         lootAt=-100;lootHits=bridgeSample=bridgeSeen=0;lootRound=-1;
     }
-    void CycleLoot(){peekUntil=-100;lootMode=(lootMode+1)%lootLabels.Length;}
-    void PeekSnack(){peekUntil=Now+5;}
+    void CycleLoot(){snackTarget=null;peekUntil=-100;lootMode=(lootMode+1)%lootLabels.Length;}
+    void PeekSnack(){snackTarget=null;peekUntil=Now+5;}
     void ObserveLoot(ViewFrame frame,double now){
         if(!ClockReady||!MapAligned||frame==null){ClearLoot(true);return;}
         int round=clock.Time(now)/300;
@@ -93,6 +95,7 @@ namespace LaneCoach {
             (manualFlip||((frame.Flip<0||frame.Flip==(flipped?1:0))&&
             (flipped?directionVotes>=2:directionVotes<=-2)));
         lootHits=!valid?0:continued&&lootHits>0&&(p-lootMe).LengthSquared<24*24?2:1;
+        if(lootHits<2||now>=peekUntil)snackTarget=null;
         lootMe=p;lootAt=now;lootFlip=flipped;
     }
     bool LootFresh(double now){
@@ -179,41 +182,132 @@ namespace LaneCoach {
         return sites.ToArray();
     }
     static readonly LootSite[] lootSites=MakeLoot();
-    static LootSite PickLoot(Point player,bool flip,int seconds,int mode,bool low,LootSite first,int bridges=0){
+    static LootSite PickLoot(Point player,bool flip,int seconds,int mode,bool low,LootSite first,int bridges=0,
+                             bool focus=false,LootSite keep=null){
         // Team base is always at the bottom of the rendered HUD. Rotate
         // coordinates before checking the retreat direction, never after.
         if(mode==4||seconds<150||player.Y<85||player.Y>339)return null;
         if(low)mode=Snack;
         if(first!=null&&mode==Snack)return null;
-        double best=low?56*56:mode==Snack?68*68:48*48;
+        double range=low?56*56:mode==Snack?68*68:48*48,best=range;
         Point origin=flip?slotTurn.Transform(player):player;
         LootSite result=null;
         foreach(var site in lootSites){
             if(site.Start>seconds||(mode!=0&&site.Kind!=mode))continue;
             double distance=(site.Center-origin).LengthSquared;
-            // Keep the player eye and closely grouped breakables readable.
-            if(distance<16*16||distance>=best)continue;
+            // The focus ring leaves the player eye visible, even on arrival.
+            if(!focus&&distance<16*16||distance>=range||distance>=best&&site!=keep)continue;
             if(first!=null&&(site.Center-first.Center).LengthSquared<19*19)continue;
             double screenY=flip?2*SlotCenterY-site.Center.Y:site.Center.Y;
-            if(low&&(screenY<SlotCenterY+5||screenY<player.Y))continue;
+            if(low&&(screenY<SlotCenterY+5||screenY<player.Y&&
+                     !(focus&&distance<=snackNear*snackNear)))continue;
             // Leave room for the native bridge medallions and their reader.
             int bridge=(site.Center.X<SlotCenterX)!=flip?1:2;
             if((bridges&bridge)!=0&&Math.Abs(Math.Abs(site.Center.X-SlotCenterX)-70)<15&&
                 Math.Abs(site.Center.Y-SlotCenterY)<17)continue;
+            if(site==keep)return site;
             result=site;best=distance;
         }
         return result;
     }
     LootSite NearbyLoot(int seconds,LootSite first){
         double now=Now;
-        if(QuietMap||lootHits<2||!LootFresh(now)||(!LowHealth&&now>=peekUntil&&(rift.Near(seconds)||objectives.Landing(seconds)!="")))return null;
-        return PickLoot(lootMe,flipped,seconds,now<peekUntil?Snack:lootMode,LowHealth,first,bridgeSample);
+        if(now<peekUntil){
+            string status;
+            return first==null?FocusSnack(seconds,MapAligned,out status):null;
+        }
+        if(QuietMap||lootHits<2||!LootFresh(now)||(!LowHealth&&(rift.Near(seconds)||objectives.Landing(seconds)!="")))return null;
+        return PickLoot(lootMe,flipped,seconds,lootMode,LowHealth,first,bridgeSample);
     }
     string LootTip {
         get{
             var site=NearbyLoot(clock.Time(Now),null);
             if(site==null)return "";
             return site.Kind==Snack?"＋ 회복 간식 위치":site.Kind==Crate?"■ 강화 상자 · 강한 근접":"◆ 황금상 위치";
+        }
+    }
+    // Coordinates are sampled on the visible HUD. Only the static site
+    // needs rotating. The player and the resulting bearing stay screen-relative.
+    const double snackNear=7; // about 10 horizontal metres, including HUD jitter
+    static Point SnackPoint(LootSite site,bool flip){return flip?slotTurn.Transform(site.Center):site.Center;}
+    LootSite FocusSnack(int seconds,bool aligned,out string status){
+        double now=Now;
+        status="";
+        if(now>=peekUntil||DraftActive||hidePins||manualPin.HasValue||showingRisk||returning>=0||QuietMap)return null;
+        if(!foreground)status="회복 간식 · 게임 화면으로 돌아가세요";
+        else if(!ClockReady||!clock.Manual&&!clock.FreshAt(now))status="회복 간식 · 경기 시간 확인 중";
+        else if(seconds<150)status="회복 간식 · 02:30부터 위치를 안내해요";
+        else if(!hudOn)status="회복 간식 · HUD 인식을 켜 주세요";
+        else if(!aligned||!MapAligned||guardVotes<0||now-goodTime>=.8)status="회복 간식 · 미니맵 정렬 확인 필요";
+        else if(!KnownOrientation||lootFlip!=flipped)status="회복 간식 · 지도 방향 확인 중";
+        else if(lootHits<2||!LootFresh(now))status="회복 간식 · 내 위치 확인 중";
+        else{
+            snackTarget=PickLoot(lootMe,flipped,seconds,Snack,LowHealth,null,bridgeSample,true,snackTarget);
+            if(snackTarget==null)status=LowHealth?"아군 쪽에 가까운 간식 후보가 없어요":"근처에 회복 간식 후보가 없어요";
+            return snackTarget;
+        }
+        return null;
+    }
+    bool SnackFocused(int seconds,bool aligned){
+        string status;
+        return FocusSnack(seconds,aligned,out status)!=null;
+    }
+    static readonly string[] snackDirections={"오른쪽","오른쪽 아래","아래","왼쪽 아래","왼쪽","왼쪽 위","위","오른쪽 위"};
+    static string SnackBearing(Vector delta,bool compact=false){
+        double length=delta.Length;
+        if(length<=snackNear)return compact?"간식 근처 · 위쪽 초록 사과 확인":"간식 후보 근처 · 위를 봐요 · 실물 확인";
+        int sector=(int)Math.Round(Math.Atan2(delta.Y,delta.X)*4/Math.PI);
+        // Source units are inches. https://deadlock.wiki/Universal_Tech
+        int metres=(int)Math.Round(length/SlotScale*.0254);
+        string direction=snackDirections[(sector+8)%8];
+        if(compact)return "간식 후보 "+direction+" · 수평 약 "+metres+"m";
+        return "간식 후보 · 미니맵 "+direction+" · 수평 약 "+metres+"m · 실물 확인";
+    }
+    string SnackHint(int seconds,bool aligned,bool compact=false){
+        string status;
+        var site=FocusSnack(seconds,aligned,out status);
+        return site==null?status:SnackBearing(SnackPoint(site,flipped)-lootMe,compact);
+    }
+
+    // A single transparent drawing on the existing minimap, never a second
+    // capture. Dash and arrow indicate a bearing, not a walkable route.
+    sealed class SnackMarker:FrameworkElement {
+        static readonly Brush mint=B("82FFAD"),outline=B("F307191B");
+        static readonly Pen edge=new Pen(outline,5),ring=new Pen(mint,2.7),trim=new Pen(outline,1.8),
+            dash=new Pen(mint,2.4){DashStyle=new DashStyle(new double[]{1.7,1.3},0)};
+        static readonly Geometry plus=Geometry.Parse("M-3 -8 H3 V-3 H8 V3 H3 V8 H-3 V3 H-8 V-3 H-3 Z");
+        Point player,target;
+        public SnackMarker(){Width=Height=424;IsHitTestVisible=false;}
+        public void Place(Point me,Point at){
+            if(player==me&&target==at)return;
+            player=me;target=at;InvalidateVisual();
+        }
+        protected override void OnRender(DrawingContext d){
+            var dir=target-player;
+            double distance=dir.Length;
+            if(distance>34){
+                dir.Normalize();
+                var start=player+dir*10;
+                var end=target-dir*17;
+                var side=new Vector(-dir.Y,dir.X)*4;
+                d.DrawLine(edge,start,end);
+                d.DrawLine(dash,start,end);
+                foreach(var p in new[]{edge,ring}){
+                    d.DrawLine(p,end-dir*6+side,end);
+                    d.DrawLine(p,end-dir*6-side,end);
+                }
+            }
+            // Keep a hole around the native player icon as the two converge.
+            bool close=distance<24;
+            if(close)d.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude,
+                new RectangleGeometry(new Rect(0,0,424,424)),new EllipseGeometry(player,8,8)));
+            d.DrawEllipse(null,edge,target,13,13);
+            d.DrawEllipse(null,ring,target,13,13);
+            double dy=close?(target.Y<=player.Y?-14:14):0;
+            d.PushTransform(new TranslateTransform(target.X,target.Y+dy));
+            d.DrawGeometry(mint,trim,plus);
+            d.Pop();
+            if(close)d.Pop();
         }
     }
     static readonly Geometry[] lootGlyphs={null,
@@ -231,6 +325,20 @@ namespace LaneCoach {
         Canvas.SetLeft(mark,site.Center.X-5);Canvas.SetTop(mark,site.Center.Y-5);
     }
     void PaintLoot(Canvas layer,int seconds,bool aligned){
+        if(Now<peekUntil){
+            string status;
+            var site=FocusSnack(seconds,aligned,out status);
+            layer.RenderTransform=Transform.Identity;
+            if(site==null){layer.Children.Clear();layer.Visibility=Visibility.Collapsed;return;}
+            var marker=layer.Children.Count==1?layer.Children[0] as SnackMarker:null;
+            if(marker==null){
+                layer.Children.Clear();marker=new SnackMarker();layer.Children.Add(marker);
+            }
+            marker.Place(lootMe,SnackPoint(site,flipped));
+            layer.Visibility=Visibility.Visible;
+            return;
+        }
+        if(layer.Children.Count>0&&layer.Children[0] is SnackMarker)layer.Children.Clear();
         var a=aligned?NearbyLoot(seconds,null):null;
         var b=a==null?null:NearbyLoot(seconds,a);
         int count=a==null?0:b==null?1:2;

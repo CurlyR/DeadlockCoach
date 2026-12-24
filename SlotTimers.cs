@@ -27,7 +27,7 @@ namespace LaneCoach {
             hotSlot=false;nearHits=0;return;
         }
         hotSlot=GameClock.RegisterHotKey(hwnd,85,0x4002,0x75);
-        if(!hotSlot)SlotFeedback("Ctrl+F6 사용 중 · 큰 지도에서 Shift+클릭");
+        if(!hotSlot)SlotFeedback("Ctrl+F6 사용 중 · 영역 조절에서 Shift+클릭");
     }
     void ObserveSlotPosition(System.Drawing.PointF me,double stamp){
         var player=new Point(me.X*424,me.Y*424);
@@ -53,7 +53,7 @@ namespace LaneCoach {
         lastSlotKey=Now;
         if(!MapLive||client!=lastClient||nearSlot<0||nearHits<2||Now-nearStamp>.8||
            (!manualFlip&&(flipped?directionVotes<2:directionVotes> -2))){
-            SlotFeedback("위치 불확실 · 큰 지도에서 Shift+클릭");return;
+            SlotFeedback("위치 불확실 · 영역 조절에서 Shift+클릭");return;
         }
         ToggleSlot(nearSlot);
     }

@@ -65,7 +65,7 @@ namespace LaneCoach {
     string ProfileFile{get{return Path.Combine(profileFolder,resolution.Width+"x"+resolution.Height+".hud");}}
     void ForgetMap(){
         framesVersion++;goodTime=-100;directionVotes=0;movement=new Movement();
-        manualPin=null;currentDest="";nearHits=0;ClearLoot();ClearIntel();ClearCombat();RefreshRadar();
+        manualPin=null;currentDest="";nearHits=0;ClearLoot();ClearIntel();ClearCombat();
     }
     // Only query the two detail keys while the game owns the foreground.
     [System.Runtime.InteropServices.DllImport("user32.dll")]
