@@ -10,16 +10,18 @@ using System.Windows.Media;
 namespace LaneCoach {
  sealed class HeroLesson {
     internal readonly int Id;
-    internal readonly string Group, Specialty, Overview, Playing, Against, Guide, Wiki;
+    // Group is the combat style used by the Brawl tie-breaker. Role is the
+    // recommended responsibility for a first Standard or Ranked match.
+    internal readonly string Group, Role, Specialty, Overview, Playing, Against, Guide, Wiki;
     internal readonly string[] Names=new string[4],Effects=new string[4];
     internal HeroLesson(string row){
         string[] p=row.Split('\t');
-        if(p.Length!=16||p.Any(String.IsNullOrWhiteSpace)||
+        if(p.Length!=17||p.Any(String.IsNullOrWhiteSpace)||
            !p[14].StartsWith("https://mobalytics.gg/deadlock/",StringComparison.Ordinal)||
            !p[15].StartsWith("https://deadlock.wiki/",StringComparison.Ordinal))throw new InvalidDataException("hero-guide.tsv");
         Id=int.Parse(p[0]);Group=p[1];Specialty=p[2];Overview=p[3];Playing=p[4];Against=p[5];
         for(int i=0;i<4;i++){Names[i]=p[i*2+6];Effects[i]=p[i*2+7];}
-        Guide=p[14];Wiki=p[15];
+        Guide=p[14];Wiki=p[15];Role=p[16];
     }
  }
  partial class Coach {
@@ -29,12 +31,12 @@ namespace LaneCoach {
     void InitHeroGuide(){
         foreach(string line in ResourceText("role-guide.tsv").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
             string[] p=line.Split('\t');
-            if(p.Length!=4||p.Any(String.IsNullOrWhiteSpace))throw new InvalidDataException("role-guide.tsv");
+            if(p.Length!=5||p.Any(String.IsNullOrWhiteSpace))throw new InvalidDataException("role-guide.tsv");
             roles.Add(p[0],p.Skip(1).ToArray());
         }
         foreach(string line in ResourceText("hero-guide.tsv").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
             var entry=new HeroLesson(line);
-            if(!roles.ContainsKey(entry.Group))throw new InvalidDataException("Unknown role");
+            if(!roles.ContainsKey(entry.Role))throw new InvalidDataException("Unknown role");
             lessons.Add(entry.Id,entry);
         }
         if(lessons.Count!=builds.Count||builds.Any(h=>!lessons.ContainsKey(h.Id)))throw new InvalidDataException("Missing hero");
@@ -78,9 +80,9 @@ namespace LaneCoach {
         panel.Visibility=one?Visibility.Visible:Visibility.Collapsed;
         Get<ScrollViewer>("RosterScroll").Height=hero==null?Double.NaN:one?72:288;
         if(!one)return;
-        var group=lessons[hero.Id].Group;
-        Txt("SimilarTitle").Text="같은 역할의 다른 영웅  ·  "+group;
-        foreach(var other in builds.Where(x=>x!=hero&&lessons[x.Id].Group==group)){
+        var role=lessons[hero.Id].Role;
+        Txt("SimilarTitle").Text="같은 역할의 다른 영웅  ·  "+role;
+        foreach(var other in builds.Where(x=>x!=hero&&lessons[x.Id].Role==role)){
             var content=new StackPanel{Width=145};
             content.Children.Add(Text(other.Korean,16,white,true));
             content.Children.Add(Text(lessons[other.Id].Specialty,14,grey));
@@ -101,9 +103,11 @@ namespace LaneCoach {
         if(hero==null){scroller.ScrollToTop();return;}
         var h=lessons[hero.Id];
         Txt("HeroGuideName").Text=hero.Korean;
-        Txt("HeroRole").Text=h.Group+"  ·  "+h.Specialty;
+        var plan=roles[h.Role];
+        Txt("HeroRole").Text=h.Role+"  ·  "+h.Specialty;
+        Txt("HeroRole").ToolTip="추천 역할  ·  "+h.Role+"\n"+plan[0]+"\n빌드와 아군 조합에 따라 역할이 달라질 수 있어요.";
         Txt("HeroSummary").Text=h.Overview;
-        Txt("RoleTitle").Text=h.Group+"  ·  기본 운영";
+        Txt("RoleTitle").Text=h.Role+"  ·  "+plan[0];
         Txt("RoleTitle").ToolTip="일반전과 랭크전에서 처음 맡기 좋은 역할이에요. 빌드와 조합에 따라 달라져요.";
         for(int i=0;i<4;i++)skills.Children.Add(SkillCell(i,h));
         for(int i=0;i<2;i++){
@@ -117,8 +121,8 @@ namespace LaneCoach {
         }
         for(int i=0;i<3;i++){
             var r=Row(90,-1);r.Height=29;
-            Add(r,Text(new[]{"초반 라인전","중반 합류","한타"}[i],15,i==2?gold:green,true),0);
-            Add(r,Text(roles[h.Group][i],15,B("DEE9E6")),1);lines.Children.Add(r);
+            Add(r,Text(new[]{"초반 라인전","중반 운영","한타"}[i],15,i==2?gold:green,true),0);
+            Add(r,Text(plan[i+1],15,B("DEE9E6")),1);lines.Children.Add(r);
         }
         // Keep the selected row visible after a sort or automatic hero change.
         double rowY=(index/4)*72.0;

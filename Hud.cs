@@ -130,7 +130,7 @@ namespace LaneCoach {
         });
     }
     void ResetHud(bool keepHero=false){
-        if(!keepHero)ForgetHero();
+        if(!keepHero){ForgetHero();ResetTopBar();}
         ClearShop();ClearVitals();ClearLoot();ClearGuidance();
         framesVersion++;manualCash=false;InvalidateWallet();
         latestMap=latestWallet=clockPreview=queuePreview=null;nextPreview=0;

@@ -103,6 +103,10 @@ namespace LaneCoach {
         }
         return votes>=2&&best-runner>=.40?catalog[index].Id:0;
     }
+    internal static int ReadViewport(int w,int h,Func<Rectangle,Bitmap> capture){
+        int offset=PortraitReader.HudInset(w,h,capture);
+        return ReadPlayer(w,h-2*offset,box=>{box.Offset(0,offset);return capture(box);});
+    }
     internal static int ReadPlayer(int w,int h,Func<Rectangle,Bitmap> capture){
         if(h<720||w<h)return 0;
         double scale=h/1080.0;
@@ -135,7 +139,7 @@ namespace LaneCoach {
             old=SetThreadDpiAwarenessContext(new IntPtr(-4));
             Rect rc;Point origin=new Point();
             if(!GetClientRect(win,out rc)||!ClientToScreen(win,ref origin)||rc.R<rc.B||rc.B<720)return 0;
-            int id=HeroReader.ReadPlayer(rc.R,rc.B,box=>ReadPart(win,origin.X+box.X,origin.Y+box.Y,box.Width,box.Height));
+            int id=HeroReader.ReadViewport(rc.R,rc.B,box=>ReadPart(win,origin.X+box.X,origin.Y+box.Y,box.Width,box.Height));
             return GetForegroundWindow()==win?id:0;
         }catch(Exception){return 0;}
         finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}

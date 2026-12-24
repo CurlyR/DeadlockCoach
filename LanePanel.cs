@@ -21,7 +21,7 @@ namespace LaneCoach {
     TextBlock pickStatus;
     Button unpick;
     bool PickingLane {get{return Blocking&&Get<StackPanel>("LanePickPane").Visibility==Visibility.Visible;}}
-    int LaneId(int i){return i==0&&lanePicks[0]==0?laneAutoSelf:lanePicks[i];}
+    int LaneId(int i){return lanePicks[i]!=0?lanePicks[i]:i==0?laneAutoSelf:laneDetected[i];}
     string LaneName(int id){return id==0?"":builds.First(h=>h.Id==id).Korean;}
     bool LaneOccupied(int id,int except){
         for(int i=0;i<4;i++)if(i!=except&&LaneId(i)==id)return true;
@@ -33,16 +33,16 @@ namespace LaneCoach {
             int slot=i;
             var b=laneCards[i]=CounterButton("",()=>OpenLanePick(slot));
             b.Margin=new Thickness(0,i%2==1?10:0,0,0);
-            b.Height=148;b.Padding=new Thickness(10,5,10,5);
+            b.Height=132;b.Padding=new Thickness(10,3,10,3);
             Get<StackPanel>(i<2?"LaneAllies":"LaneFoes").Children.Add(b);
         }
         var lines=Get<StackPanel>("LanePlanBody");
         string[] titles={"구도","공격","주의"};
         for(int i=0;i<3;i++){
-            var row=Row(62,-1);row.Height=55;
+            var row=Row(62,-1);row.Height=48;
             Add(row,Text(titles[i],16,i==0?gold:i==1?green:foeBrush,true),0);
             var line=laneLines[i]=Text("",17,white);
-            line.TextWrapping=TextWrapping.Wrap;line.LineHeight=24;
+            line.TextWrapping=TextWrapping.Wrap;line.LineHeight=22;
             Add(row,line,1);
             lines.Children.Add(new Border{BorderBrush=rule,BorderThickness=new Thickness(0,1,0,0),Child=row});
         }
@@ -53,15 +53,15 @@ namespace LaneCoach {
             PaintLanePanel(last);
         });
         Bind("FindSnack",delegate{PeekSnack();PaintLanePanel(clock.Time(Now));});
-        InitLanePicker();
+        InitLanePicker();InitTopBar();
     }
     void ResetLanePicks(){
         Array.Clear(lanePicks,0,lanePicks.Length);
-        laneAutoSelf=0;laneKey=null;lanePlan=null;
+        laneAutoSelf=0;Array.Clear(laneDetected,0,4);laneKey=null;lanePlan=null;
         if(PickingLane)ClosePanel();
     }
     bool CanImportLane(){
-        return lanePicks[2]==0&&lanePicks[3]==0&&counterEnemies.Count>=1&&counterEnemies.Count<=2&&
+        return LaneId(2)==0&&LaneId(3)==0&&counterEnemies.Count>=1&&counterEnemies.Count<=2&&
             counterEnemies.All(id=>id!=LaneId(0)&&id!=LaneId(1));
     }
     void PaintLanePanel(int s){
@@ -69,6 +69,7 @@ namespace LaneCoach {
         var self=CurrentHero;
         if(!autoHero||!hudOn)laneAutoSelf=0;
         else if(self!=null)laneAutoSelf=self.Id;
+        ProjectLane();PaintUltimates(s);
         var hint=SnackHint(s,MapAligned);
         Txt("SnackHelp").Text=hint!=""?hint:Now<peekUntil&&!foreground?"게임으로 돌아가면 가까운 간식 후보를 찾아요.":
             hidePins?"표식 보이기를 누르면 게임에서 간식을 찾을 수 있어요.":
@@ -77,7 +78,8 @@ namespace LaneCoach {
         Btn("LaneImport").Visibility=CanImportLane()?Visibility.Visible:Visibility.Collapsed;
         bool manual=lanePicks[0]!=0;
         bool duplicate=!manual&&laneAutoSelf!=0&&LaneOccupied(laneAutoSelf,0);
-        string key=String.Join(",",lanePicks)+"/"+laneAutoSelf+"/"+(self!=null)+"/"+(autoHero&&hudOn)+"/"+showOnGame;
+        int waiting=PreviewAlly;
+        string key=waiting+"/"+BeforeStart+"/"+String.Join(",",lanePicks)+"/"+String.Join(",",laneDetected)+"/"+scanOn+"/"+laneAutoSelf+"/"+(self!=null)+"/"+(autoHero&&hudOn)+"/"+showOnGame;
         if(key==laneKey)return;
         laneKey=key;
         int n=0;
@@ -88,8 +90,9 @@ namespace LaneCoach {
         Txt("LaneState").Text=n==4&&!duplicate?"2 대 2":n+" / 4명";
         Txt("LanePrompt").Foreground=duplicate?foeBrush:grey;
         Txt("LanePrompt").Text=duplicate?"내 영웅이 겹쳐요. 중복된 칸을 다시 선택하세요.":
-            n==4?(showOnGame?"8분 전까지 상대법을 표시해요. 스킬 번호는 기본 순서예요.":"Ctrl+F10을 누르면 8분 전까지 게임 위에 상대법이 떠요."):
-            lanePicks[2]+lanePicks[3]==0?"상대를 한 명만 골라도 공략을 볼 수 있어요.":"빈칸을 눌러 조합을 완성하세요.";
+            waiting>0?"예상 아군  "+LaneName(waiting)+"  ·  출발 후 교환 결과를 다시 확인해요.":
+            n==4?(showOnGame?"출발 배정 기준 · 로밍 중이면 영웅을 눌러 바꾸세요.":"Ctrl+F10으로 게임 위에 상대법을 켤 수 있어요."):
+            ScanEnabled?(BeforeStart?"라인 교환 대기 · 짚라인 출발 후 상대를 확인해요.":"상단 초상화 확인 중 · 빈칸은 직접 선택할 수 있어요."):"빈칸을 눌러 내 라인의 영웅을 고르세요.";
         lanePlan=duplicate?null:laneBook.Compare(LaneId(0),LaneId(1),LaneId(2),LaneId(3));
         int target=lanePlan==null?0:lanePlan.Target;
         Txt("LaneTarget").Text=target!=0?(LaneId(2)==0||LaneId(3)==0?"상대   ":"먼저 노릴 상대   ")+LaneName(target):"";
@@ -107,8 +110,9 @@ namespace LaneCoach {
         b.Background=B(id==0?"19292C":friendly?"193330":"322B2B");
         b.BorderBrush=conflict?danger:B(id==0?"34484A":friendly?"34574E":"5D423A");
         var body=new StackPanel{Width=300};
-        var head=Row(-1,124);head.Height=36;
+        var head=Row(-1,124);head.Height=31;
         string who=laneNames[i];
+        if(i>0&&id!=0)who+=lanePicks[i]==0?" · 자동":" · 직접 선택";
         if(i==0&&id!=0)who+=lanePicks[0]!=0?" · 직접 선택":CurrentHero!=null?" · 자동 인식":" · 최근 인식";
         Add(head,Text(id==0?who:LaneName(id),20,id==0?accent:white,true),0);
         var role=Text(id==0?"＋ 선택":who+"   ›",14,accent,true);
@@ -125,14 +129,14 @@ namespace LaneCoach {
         }else{
             var p=laneBook.Get(id);
             for(int j=0;j<2;j++){
-                var row=Row(45,-1);row.Height=44;
+                var row=Row(45,-1);row.Height=42;
                 Add(row,Text(j==0?"강점":friendly?"연계":"약점",14,j==0?accent:gold,true),0);
                 var tip=Text(j==0?p.Strength:friendly?p.Follow:p.Weakness,15,white);
                 tip.TextWrapping=TextWrapping.Wrap;tip.LineHeight=21;
                 Add(row,tip,1);body.Children.Add(row);
             }
             var guide=lessons[id];
-            b.ToolTip=guide.Group+"   ·   "+(friendly?guide.Playing:guide.Against)+"\n클릭해서 영웅 변경";
+            b.ToolTip=guide.Role+"   ·   "+(friendly?guide.Playing:guide.Against)+"\n클릭해서 영웅 변경";
         }
         b.Content=body;
     }
@@ -157,7 +161,7 @@ namespace LaneCoach {
         foreach(var h in builds){
             int id=h.Id;
             var b=CounterButton(h.Korean,()=>SelectLaneHero(id));
-            b.Width=105;b.Height=42;b.FontSize=14;b.Tag=h;b.ToolTip=h.English+" · "+lessons[id].Group;
+            b.Width=105;b.Height=42;b.FontSize=14;b.Tag=h;b.ToolTip=h.English+" · "+lessons[id].Role;
             laneRoster.Children.Add(b);
         }
         laneSearch.TextChanged+=delegate{RefreshLanePicker();};
@@ -182,7 +186,7 @@ namespace LaneCoach {
             CounterSelected(b,i==pickIndex);
             if(i>=2)b.Foreground=foeBrush;
         }
-        unpick.Content=pickIndex==0&&hudOn&&autoHero?"자동 인식":"선택 해제";
+        unpick.Content=(pickIndex==0?hudOn&&autoHero:ScanEnabled)?"자동 인식":"선택 해제";
         unpick.IsEnabled=lanePicks[pickIndex]!=0;
         var q=BuildHero.Normalize(laneSearch.Text);
         int count=0;

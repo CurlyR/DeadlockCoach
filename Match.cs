@@ -116,6 +116,14 @@ namespace LaneCoach {
             }
             return win;
         }
+        internal static Rectangle ClockBox(int w,int h,Func<Rectangle,Bitmap> capture){
+            var layout=Layout;
+            if(!layout.Clock.Equals(ExtraLayout.ClockDefault))return layout.Area(false,w,h);
+            int offset=PortraitReader.HudInset(w,h,capture);
+            var box=Roi(w,h-2*offset);
+            box.Offset(0,offset);
+            return box;
+        }
         public static int Sample(out bool game) {
             game=false;
             IntPtr previous=IntPtr.Zero;
@@ -126,7 +134,7 @@ namespace LaneCoach {
                 previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
                 Rect rc;Point origin=new Point();
                 if(!GetClientRect(win,out rc) || !ClientToScreen(win,ref origin) || rc.R<600 || rc.B<400)return -1;
-                var box=AdjustedClock(rc.R,rc.B);
+                var box=ClockBox(rc.R,rc.B,r=>ReadPart(win,origin.X+r.X,origin.Y+r.Y,r.Width,r.Height));
                 if(GetForegroundWindow()!=win)return -1;
                 using(Bitmap img=new Bitmap(box.Width,box.Height)){
                     using(var g=Graphics.FromImage(img))g.CopyFromScreen(origin.X+box.X,origin.Y+box.Y,0,0,box.Size);

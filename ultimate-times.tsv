@@ -1,0 +1,48 @@
+# 2026-12-24T02:37:17+00:00 | Base cooldown, without items or upgrades. Use the visible HUD first.
+# https://api.deadlock-api.com/v1/assets/heroes -> items.signature4
+# https://api.deadlock-api.com/v1/assets/items/by-type/ability -> class_name, properties.AbilityCooldown.value, behaviours
+# hero_id	base_seconds	special_or_dash
+17	125	-
+76	140	중단 시 초기화
+87	200	-
+11	250	-
+78	135	-
+69	140	-
+64	145	-
+31	170	-
+84	180	-
+4	220	-
+7	150	-
+79	200	중단 시 절반
+8	200	-
+18	150	-
+63	150	-
+52	140	중단 시 단축
+88	150	-
+86	180	중단 시 초기화
+58	115	-
+65	160	중단 시 절반
+15	120	-
+35	150	-
+66	240	치명상 시 발동
+3	55	충전식
+72	175	-
+2	205	-
+81	170	-
+85	240	퀸 종료 후 시작
+19	145	처치 시 재시전
+80	60	변신 게이지
+60	85	복사 대상별 변동
+20	100	중단 시 단축
+77	145	-
+27	160	-
+6	215	-
+25	180	-
+1	190	-
+16	115	-
+12	190	-
+10	95	-
+67	210	중단 시 절반
+50	170	-
+13	165	-
+14	130	-

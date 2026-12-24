@@ -2,11 +2,33 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 상단 초상화, 상대 궁극기와 역할 가이드 · v1.14.0
+
+### 출발 전 예상 아군과 출발 후 라인 판독
+
+- `PortraitReader.cs`는 상단 왼쪽 아군 6칸과 오른쪽 적 6칸을 각각 왼쪽부터 읽습니다. `portrait-signatures.tsv`에는 영웅별 기본·연속 처치·저체력 초상화의 12×14 밝기 특징을 4비트로 저장합니다. 위아래에 검은 여백이 있고 안쪽에서 밝은 시계가 확인되면 기본 시계와 내 스킬 영역도 16:9에 맞춥니다. 사용자가 지정한 시계 영역은 유지합니다.
+- `LaneVision.cs`의 `LaneRoster`는 5칸 이상 읽은 화면에서 같은 칸에 같은 영웅이 두 번 연속 보이면 확정합니다. 중복 영웅이 보이면 판정을 보류하고, 확정한 영웅이 바뀌면 이전 명단을 섞지 않습니다. 양쪽을 각각 두 칸씩 묶어 내 짝과 같은 순서의 상대 둘을 찾습니다. 예를 들어 내 영웅이 왼쪽 팀의 세 번째 칸이면 네 번째 아군과 오른쪽 팀의 세 번째·네 번째 적을 고릅니다.
+- [Valve의 매치메이킹 공지](https://store.steampowered.com/news/app/1422450/view/680756685198854910)에서 설명하는 랭크전 대기 중 라인 변경을 고려해 출발 전후 표본을 분리합니다. 시계 연결 전 내 영웅을 확인하면 같은 편의 짝만 두 번 확인해 `LanePrompt`에 **예상 아군**으로 표시합니다. 아군을 직접 지정했다면 이 문구를 생략합니다. 대기 중 결과로는 상대나 조합별 운영법을 확정하지 않습니다.
+- 경기 시계가 0초를 넘어 움직이면 대기 중 결과를 폐기하고 새 표본 두 개로 다시 판정합니다. 출발 후에도 바뀐 초상화 배치를 두 번 확인하면 갱신합니다. 수동 시계는 실제 경기 시작 후에 사용하세요.
+- `LanePanel.cs`는 직접 선택한 칸을 우선하고 비어 있는 칸만 채웁니다. 하단 스킬로 확인한 내 영웅과 수동 지정이 충돌하면 자동으로 동료와 상대를 채우지 않습니다. 상단 순서가 그대로인 로밍이나 위치 교대는 사용자가 해당 칸을 직접 바꿔 반영합니다. 재판독 시에도 수동 지정은 유지하세요. 미니맵의 현재 위치 추정은 별개입니다.
+- 상단 인식의 기본값은 켬입니다. HUD와 영웅 자동 인식이 모두 켜진 상태에서 활성화된 게임 창을 읽습니다. 일반전·랭크전에서 시계 연결 전에는 예상 아군만 표시하고 경기 시작 후 시계가 움직일 때 상대와 궁극기를 판독합니다. Tab, 창 전환, 난투와 코치 모달에서는 중단합니다. 시계 세대나 화면이 바뀌면 이전 결과를 폐기합니다. `%LOCALAPPDATA%/DeadlockCoach/HUD/top-bar.txt`는 상단 인식 여부와 게임 위 궁극기 표시 방식만 저장합니다.
+
+### 상대 궁극기 판독
+
+- `UltimateEye.cs`는 상단의 눈 표시와 재사용 대기 원호를 읽습니다. `UltimateTracker.cs`는 영웅별로 두 번 연속 확인한 상태만 표시합니다. 미해금, 가림, 판독 중단과 상태 전환 시에는 미확인으로 돌아갑니다. 원호 비율을 확정하지 못하면 초를 표시하지 않습니다.
+- `ultimate-times.tsv`는 영웅 ID, 기본 재사용 시간(초), 특수 조건 또는 `-` 순입니다. 일반 31명은 기본 시간에 남은 비율을 곱합니다. 최근 12~36초 동안 경기 시각이 서로 다른 표본 9개 이상에서 원호가 10%p 이상 줄고 변화가 일정하면 관측 속도를 우선합니다. 결과는 5초 단위 추정치입니다. 특수 조건이 있는 13명은 `준비*` 또는 남은 비율만 표시합니다.
+- `UltimatePanel.cs`는 큰 창 오른쪽에 적 6명을 보여 줍니다. 게임 위에서는 자동·전체·끔을 순환합니다. 자동은 08:00 전 라인 상대 둘, 이후 적 전체가 대상입니다. 대상 전원이 미확인이면 숨깁니다.
+- 자료 제작 시 [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes)의 초상화 및 `items.signature4`와 [스킬 자료](https://api.deadlock-api.com/v1/assets/items/by-type/ability)의 `class_name`, `properties.AbilityCooldown.value`와 사용 조건을 확인하세요. 상단 판독에는 EXE에 포함된 두 TSV를 사용하며 실행 중 초상화·궁극기 자료를 요청하거나 경기 화면을 전송하지 않습니다.
+
+### 여섯 역할
+
+`RoleOverview.cs`에서 **라인전 분석** 옆의 **역할 가이드** 버튼을 연결합니다. 하드캐리, 소프트캐리, 프론트라인, 암살자, 픽, 서포터별로 임무와 3단계 운영을 비교하고 영웅 이름으로 개별 공략을 엽니다. 44명에게 각각 입문자용 대표 역할 하나를 배정했습니다. [역할별 전투 방식](https://esportsinsider.com/deadlock-roles-explained)과 [한타 운영](https://www.deadlockatlas.com/en/guides/deadlock-teamfight-guide)을 참고하고, 변경 시 영웅별 스킬·상대법과 어울리는지도 확인하세요.
+
 ## 라인전 분석과 회복 간식 강조 · v1.13.0
 
-- `Main.xaml`의 일반전·랭크전 오른쪽 패널은 `LanePanel.cs`가 관리합니다. 내 영웅만 자동 인식하며 직접 선택이 우선합니다. 상대 두 칸이 비어 있고 카운터에 등록한 1~2명이 우리 편과 겹치지 않을 때만 가져올 수 있습니다. 이미 고른 영웅은 다른 칸에서 제외하고, 자동 인식 결과가 겹치면 중복을 해소할 때까지 조합 분석을 보류합니다.
-- `lane-profiles.tsv`에는 `builds.tsv` 영웅 ID별로 특성, 시작 기술, 연계 기술, 강점, 약점, 주의할 기술을 넣습니다. 기술 번호와 설명은 `hero-guide.tsv`와 함께 검토하세요. `LaneAnalysis.cs`의 `Compare`는 상대 한 명부터 공략을 제안하고 2 대 2에서는 우선 대상, 구도, 공격 순서, 주의 사항을 계산합니다. 실제 스킬 사용이나 재사용 대기 시간은 판독하지 않습니다.
-- `Overlay.cs`의 `PaintLaneNotice`는 8분 전까지 경기 시각 기준 9초마다 우선 상대의 약점, 연계, 다른 상대의 약점, 주의할 기술을 순환합니다. 조합이 덜 채워지면 확인한 상대와 주의 사항만 사용합니다. 시계 정지, 난투, 상대 미선택, 위험·복귀·저체력, Tab, 간식 강조 중에는 숨깁니다. 기존 18초 빌드 알림은 제거했고 빌드 버튼과 Ctrl+F11은 유지합니다.
+- `Main.xaml`의 일반전·랭크전 오른쪽 패널은 `LanePanel.cs`가 관리합니다. 나와 같은 라인의 아군 한 명, 적 두 명을 자동으로 찾거나 직접 선택할 수 있습니다. 상대 두 칸이 비어 있고 카운터에 등록한 1~2명이 우리 편과 겹치지 않을 때만 가져올 수 있습니다. 이미 고른 영웅은 다른 칸에서 제외하고, 자동 인식 결과가 겹치면 중복을 해소할 때까지 조합 분석을 보류합니다.
+- `lane-profiles.tsv`에는 `builds.tsv` 영웅 ID별로 특성, 시작 기술, 연계 기술, 강점, 약점, 주의할 기술을 넣습니다. 기술 번호와 설명은 `hero-guide.tsv`와 함께 검토하세요. `LaneAnalysis.cs`의 `Compare`는 상대 한 명부터 공략을 제안하고 2 대 2에서는 우선 대상, 구도, 공격 순서, 주의 사항을 계산합니다. 조합 분석은 정적 특성을 사용합니다. 상대 궁극기 상태는 별도 패널에서 추정합니다.
+- `Overlay.cs`의 `PaintLaneNotice`는 8분 전까지 경기 시각 기준 9초마다 우선 상대의 약점, 연계, 다른 상대의 약점, 주의할 기술을 순환합니다. 조합이 덜 채워지면 확인한 상대와 주의 사항만 사용합니다. 시계 정지, 난투, 상대 미확인, 위험·복귀·저체력, Tab, 간식 강조 중에는 숨깁니다. 기존 18초 빌드 알림은 제거했고 빌드 버튼과 Ctrl+F11은 유지합니다.
 - `Loot.cs`에서 `PeekSnack`을 호출하면 5초 동안 `FocusSnack`이 02:30 이후의 시계, 지도 정렬·방향, 최근 위치 표본을 검사합니다. 조건을 만족하면 `SnackMarker`로 한 곳을 강조하고 `SnackHint`가 미니맵 기준 방향과 대략적인 수평 거리를 표시합니다. 근접 시에는 위를 보도록 안내합니다. 점선은 후보 방향을 가리킵니다. 실제 잔존 여부, 높이, 이동 경로는 판독하지 않습니다. 유효한 후보가 강조되는 동안 추천 원, 캠프 타이머와 경로, 슬롯머신 표식을 잠시 숨깁니다.
 - 핀과 슬롯머신·정글 수동 기록은 **영역 조절 → 미니맵**의 교정용 미리보기로 옮겼습니다. 기본 화면에는 지도나 예시 이미지를 띄우지 않습니다. 게임 미니맵 크기는 그대로 유지합니다.
 
@@ -61,8 +83,8 @@
 ### 빌드와 통계
 
 - `CoachStats.cs`의 두 통계 묶음은 `StatsFeed.cs`에서 `game_mode=normal`에 `match_mode=unranked` 또는 `ranked`를 조합합니다. 내장 표본은 `stats.tsv`와 `ranked-stats.tsv`입니다. 머리글 V1과 R1, 캐시 파일 stats-v1.tsv와 ranked-stats-v1.tsv를 분리합니다. 늦게 끝난 요청은 요청 당시 모드에만 반영됩니다. 랭크전 내장 자료는 2026년 12월 23일 19시 KST 직전 7일 264,360경기입니다. 모드 미확인 시에는 상단에 모드 확인 중이라고 표시하고 빌드 통계의 일반전 기준을 명시합니다. 난투 비교는 계속 독립 데이터를 씁니다.
-- `HeroGuide.cs`는 `builds.tsv`의 44개 영웅 ID마다 `hero-guide.tsv` 한 행을 요구합니다. 탭 구분 16개 열은 ID, 역할, 특징, 한 줄 소개, 직접 플레이, 상대법, 슬롯별 이름과 효과 4쌍, Mobalytics와 Deadlock Wiki의 해당 영웅 URL입니다. [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=english)의 signature1~4를 [한국어 능력 자료](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=koreana)의 class_name에 연결하고 현재 설명과 영문 공략을 대조하세요. 전문을 복제하지 않고 초보자가 따라 할 행동으로 요약합니다.
-- `role-guide.tsv`는 역할, 초반 라인전, 중반 합류, 한타 순입니다. 주 역할은 코치용 분류로 영웅의 공식 직업을 의미하지 않습니다. [역할별 운영 참고](https://www.deadlockatlas.com/en/guides/deadlock-teamfight-guide)
+- `HeroGuide.cs`는 `builds.tsv`의 44개 영웅 ID마다 `hero-guide.tsv` 한 행을 요구합니다. 탭 구분 17개 열은 ID, 전투 유형, 특징, 한 줄 소개, 직접 플레이, 상대법, 슬롯별 이름과 효과 4쌍, Mobalytics와 Deadlock Wiki의 해당 영웅 URL 2개, 추천 역할 순입니다. 난투 동점 처리용 2열 `Group`과 일반전·랭크전 안내용 17열 `Role`을 구분하세요. [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=english)의 signature1~4를 [한국어 능력 자료](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=koreana)의 class_name에 연결하고 현재 설명과 영문 공략을 대조하세요. 전문을 복제하지 않고 초보자가 따라 할 행동으로 요약합니다.
+- `role-guide.tsv`는 역할, 핵심 임무, 초반 라인전, 중반 운영, 한타의 다섯 열입니다. 주 역할은 코치용 분류로 영웅의 공식 직업을 의미하지 않습니다. [역할별 운영 참고](https://www.deadlockatlas.com/en/guides/deadlock-teamfight-guide)
 - `ModeReaderTests.cs`, `MatchModeTests.cs`, `StatsTests.cs`, `HeroGuideTests.cs`를 빌드 검사에 포함합니다. Windows OCR 검사는 `$env:COACH_OCR_TESTS='1'`을 지정하고 실행합니다. 영웅을 바꿔도 키보드 검색, 빌드 번호 복사와 정렬이 유지되는지 확인하고 난투 모드의 별도 창과 미니 창도 확인하세요.
 
 ## 미니맵, 길거리 난투, 카운터와 한글 패치 노트 · v1.10.0
@@ -231,6 +253,8 @@ Set-Location DeadlockCoach
 | 보유 영혼 | `SoulLocator.cs`가 영혼 아이콘을 찾고 `SoulReader.cs`가 큰 숫자를 읽습니다. `Wallet.cs`에서 시계와 별도로 잔액을 검증하고 구매 목표와 비교합니다. |
 | 구매 목표 | `QuickSetting.cs`에서 저장된 자동 구매 기본값을 읽습니다. `QuickBuy.cs`는 아이템 인식과 부품 차감, `Shop.cs`는 모드 전환과 목표 갱신을 담당합니다. `items.tsv`와 `shapes.tsv`를 함께 관리하세요. |
 | 불안정한 균열 | `RiftReader.cs`가 개방 예고 문구를 읽습니다. `Rift.cs`에서 공지 시각과 예상 개방 시각, Ctrl+F7 수동 보정을 확인하세요. |
+| 예상 아군, 라인 배정과 궁극기 | `PortraitReader.cs`, `LaneVision.cs`, `LanePanel.cs`, `UltimateEye.cs`, `UltimateTracker.cs`, `UltimatePanel.cs`에서 판독과 표시를 확인합니다. |
+| 역할 가이드 | `RoleOverview.cs`와 `HeroGuide.cs`가 `hero-guide.tsv`의 추천 역할을 `role-guide.tsv`와 연결합니다. |
 | 미니맵과 로밍 | `Hud.cs`에서 화면 영역을 보정합니다. `Player.cs`와 `Visitors.cs`가 내 위치와 보이는 적을 찾고 `Roam.cs`가 이동 방향과 경고를 결정합니다. |
 | 테스트와 업데이트 | `Test.cs`, `build.ps1`, `Updater.cs`, `.github/workflows/release.yml`을 확인합니다. 새 소스 파일을 추가하면 빌드 목록에도 넣으세요. |
 
@@ -267,6 +291,11 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 - **개인정보** 보호를 위해 데드락이 활성 창일 때만 게임 창에서 모드 문구와 개별 HUD 영역을 읽고 화면은 메모리에서 처리합니다. 업데이트를 확인할 때 GitHub에 접속하고, 통계를 갱신할 때 Deadlock API에서 전체 대상의 집계를 받습니다. 패치 노트 확인 시에는 Steam 공지 피드를 읽습니다. 사용자가 고른 영웅, 개인 전적, 브로커 기록, 스크린샷을 전송하지 않습니다. 화면 캡처, 테스트 출력, 로컬 경로, 인증 정보는 공개 저장소에 올리지 마세요.
 
 ## 배포 전 확인
+
+- [ ] 출발 전 예상 아군과 수동 선택 시 문구 숨김을 확인합니다. 대기 중 라인 교체 후 00:00을 넘기면 이전 결과를 버리고, 새 표본을 두 번 확인한 뒤 상대와 운영법이 나타나는지 검사합니다.
+- [ ] `TopBarTests.cs`와 실제 경기 화면에서 세 쌍의 첫 배정, 출발 후 초상화 재배치와 수동 선택 유지, 한 칸 수동 수정과 자동 인식 복귀, 조합 초기화를 점검합니다. Tab, Alt+Tab, 난투 전환 후 이전 화면의 궁극기 상태가 남지 않아야 합니다.
+- [ ] `UltimateEyeTests.cs`와 `UltimateTrackerTests.cs`로 눈 표시와 원호 추정을 검사합니다. 07:59와 08:00에 게임 위 궁극기 표시 대상, 전체·끔 전환, 전원 미확인 시 숨김을 확인합니다. 조건부 궁극기에 초 단위 예측이 붙지 않는지 확인하세요.
+- [ ] `HeroGuideTests.cs`와 `guide-roles.png`, `guide-infernus.png`에서 여섯 역할과 44명이 빠짐없이 표시되고 영웅 이름을 누르면 해당 공략과 빌드가 열리는지 확인합니다.
 
 - [ ] 첫 난투 선택 화면을 보지 않고 Alt+Tab으로 복귀해 모드와 라운드를 확인합니다. 사망 중 관전 영웅을 바꿔도 추천 기준이 유지되는지, 복귀 후 같은 아이템 두 번을 확인할 때까지 이전 추천이 게임 위에 뜨지 않는지 검사합니다.
 
@@ -307,16 +336,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.13.0` 다음 수정 버전을 `v1.13.1`으로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.13.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.0` 다음 수정 버전을 `v1.14.1`으로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.1.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.13.1"
+git commit -m "Release v1.14.1"
 git push origin main
-git tag -a v1.13.1 -m "Deadlock Coach v1.13.1"
-git push origin v1.13.1
+git tag -a v1.14.1 -m "Deadlock Coach v1.14.1"
+git push origin v1.14.1
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

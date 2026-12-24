@@ -59,7 +59,7 @@ namespace LaneCoach {
         if(index==11)ClearShop();
         if(index==13){profilePinned=false;profileVotes=0;}
         if(index==15){
-            ForgetHero();
+            ForgetHero();ResetTopBar();
             ShowHeroes(null);
         }
         SyncPreferenceLabels();

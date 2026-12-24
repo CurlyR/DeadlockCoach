@@ -172,6 +172,7 @@ namespace LaneCoach {
             BorderBrush=B("7393CCB7"),BorderThickness=new Thickness(1),Padding=new Thickness(7,2,7,2),
             Visibility=Visibility.Collapsed,Child=new Viewbox{Child=lines}};
         overlayStage.Children.Add(laneStrip);
+        CreateUltimateStrip();
         overlay=new Window{
             Title="데드락 코치 · 게임 위 안내",WindowStartupLocation=WindowStartupLocation.Manual,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
@@ -192,11 +193,11 @@ namespace LaneCoach {
         return OverlayEnabled&&ClockMoving&&!DraftActive&&s>=0&&s<480&&lanePlan!=null&&lanePlan.Target!=0&&
             !showingRisk&&!LowHealth&&!QuietMap&&returning<0&&!tabHeld&&Now>=peekUntil;
     }
-    // The opponent is selected by the player. Rotation is relative to match time,
+    // Advice rotation is relative to match time,
     // and never implies that an enemy ability is currently on cooldown.
     void PaintLaneNotice(int s){
         int turn=s/9%4;
-        int second=lanePicks[2]==lanePlan.Target?lanePicks[3]:lanePicks[2];
+        int second=LaneId(2)==lanePlan.Target?LaneId(3):LaneId(2);
         bool combo=turn==1&&second!=0&&LaneId(0)>0&&LaneId(1)>0;
         bool caution=turn==3||turn==1&&!combo;
         string focus=LaneName(lanePlan.Target);
@@ -216,15 +217,17 @@ namespace LaneCoach {
     void PositionOverlay(OverlayLayout layout,double scale,int laneTime=-1){
         var bounds=layout.Bounds;
         bool notice=ShowLaneNotice(laneTime);
+        var laneBox=D.Rectangle.Empty;
         laneStrip.Visibility=notice?Visibility.Visible:Visibility.Collapsed;
         if(notice){
             int height=(int)Math.Round(layout.Card.Width*54.0/392);
-            var box=new D.Rectangle(layout.Card.Left,layout.Card.Top-height-4,layout.Card.Width,height);
-            bounds=D.Rectangle.Union(bounds,box);
-            PositionPart(laneStrip,box,bounds);
+            laneBox=new D.Rectangle(layout.Card.Left,layout.Card.Top-height-4,layout.Card.Width,height);
+            bounds=D.Rectangle.Union(bounds,laneBox);
             laneStrip.Opacity=mapSettings[2]/100.0;
             PaintLaneNotice(laneTime);
         }
+        PositionUltimateStrip(layout,laneTime,ref bounds);
+        if(notice)PositionPart(laneStrip,laneBox,bounds);
         var stage=overlayStage;
         stage.Width=bounds.Width;stage.Height=bounds.Height;
         PositionPart(liveCard,layout.Card,bounds);

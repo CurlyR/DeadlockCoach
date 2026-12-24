@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.13.0.0")]
+[assembly: AssemblyVersion("1.14.0.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -208,6 +208,7 @@ namespace LaneCoach {
         CheckMapMode(active);
         PollMode(active,then);
         UpdateHero(active,then);
+        PollTopBar(active,then,client);
         UpdateDraft(active,client,then);
         if(DraftActive){
             EventKeys(false);SlotHotkey(false);CampKey(false);HideOverlay();BuildHotkey(false);
@@ -247,13 +248,13 @@ namespace LaneCoach {
         // Keep the search field in place while the number of matching heroes changes.
         var card=Get<Border>("ModalCard");
         card.Width=name=="BuildPane"||name=="BrokerPane"||name=="DraftPane"?1460:
-            name=="MapLayoutPane"||name=="PatchPane"?1168:name=="CounterPane"?1338:740;
+            name=="MapLayoutPane"||name=="PatchPane"?1168:name=="CounterPane"||name=="RolesPane"?1338:740;
         card.VerticalAlignment=name=="BuildPane"?VerticalAlignment.Top:VerticalAlignment.Center;
         card.Margin=name=="BuildPane"?new Thickness(0,22,0,0):new Thickness(0);
         Get<Grid>("Modal").Visibility=Visibility.Visible;
         Txt("ModalTitle").Text=title;
         Btn("PrefHero").Visibility=name=="BuildPane"?Visibility.Visible:Visibility.Collapsed;
-        foreach(string p in new[]{"LanePickPane","ModePane","TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
+        foreach(string p in new[]{"RolesPane","LanePickPane","ModePane","TablePane","InfoPane","SetPane","HudPane","MoneyPane","ShopPane","ToolsPane","GuidePane","BuildPane","BrokerPane","MapLayoutPane","DraftPane","PatchPane","CounterPane","FirstPane","OverlayPane"})
            Get<StackPanel>(p).Visibility=name==p?Visibility.Visible:Visibility.Collapsed;
         if(focus)Btn("Dismiss").Focus();
     }
@@ -359,7 +360,7 @@ namespace LaneCoach {
         InitBroker();InitStats();InitBrokerTiming();
         Bind("Rift",MarkRift);
         InitOverlaySetting();
-        InitCounterCoach();InitLanePanel();InitPatchNotes();InitMapLayout();InitDraft();InitMode();
+        InitCounterCoach();InitLanePanel();InitRoleOverview();InitPatchNotes();InitMapLayout();InitDraft();InitMode();
         Get<Grid>("TitleBar").MouseLeftButtonDown+=Drag;
         Get<Grid>("Small").MouseLeftButtonDown+=Drag;
         Bind("MiniBtn",Mini);Bind("Back",Mini);Bind("SmPlay",Toggle);

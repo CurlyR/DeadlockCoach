@@ -180,19 +180,22 @@
        <Border Background="#263B3D" Margin="11,0,0,0" Padding="8,4" CornerRadius="5" VerticalAlignment="Center">
         <TextBlock x:Name="LaneState" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Mist}" Text="2 대 2"/>
        </Border>
+       <Button x:Name="RoleOverviewBtn" Margin="9,2,0,0" Height="35" HorizontalAlignment="Left" VerticalAlignment="Top" Content="역할 가이드" FontSize="14" Background="#263C3F" Foreground="{StaticResource Green}" Padding="10,4" ToolTip="여섯 역할의 임무와 운영법"/>
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Height="40" VerticalAlignment="Top">
        <Button x:Name="Flip" FontSize="14" Foreground="{StaticResource Gold}" Padding="6,3" ToolTip="노란 라인이 어느 쪽인지 게임에 맞추세요" Content="노랑 왼쪽 ⇄"/>
        <Button x:Name="MapLayoutBtn" FontSize="14" Padding="8,3" Foreground="{StaticResource Green}" Content="미니맵 설정" Background="#203B36"/>
        <Button x:Name="Tune" FontSize="14" Padding="9,3" Content="영역 조절"/>
       </StackPanel>
-      <Viewbox Margin="210,0,286,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
+      <Viewbox Margin="293,0,272,0" Height="39" StretchDirection="DownOnly" VerticalAlignment="Top">
        <TextBlock x:Name="SlotStatus" Foreground="#DEBAFF" FontWeight="SemiBold" FontSize="15"/>
       </Viewbox>
       <StackPanel x:Name="LaneBoard" Margin="0,49,0,83" VerticalAlignment="Top">
-       <Grid Height="40">
-        <TextBlock x:Name="LanePrompt" FontSize="15" Foreground="{StaticResource Mist}" VerticalAlignment="Center"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Grid Height="36">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="119"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Button x:Name="LaneScan" FontSize="14" Foreground="{StaticResource Green}" Background="#203B36" Padding="6,3" ToolTip="짚라인 출발 후 상단 초상화를 다시 읽어 라인 교환과 상대 궁극기를 확인해요. 직접 선택한 영웅은 유지돼요."/>
+        <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="10,0,3,0"><TextBlock x:Name="LanePrompt" FontSize="15" Foreground="{StaticResource Mist}" VerticalAlignment="Center"/></Viewbox>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
          <Button x:Name="LaneImport" Content="카운터에서 가져오기" FontSize="14" Foreground="{StaticResource Gold}" Padding="8,3" Visibility="Collapsed"/>
          <Button x:Name="LaneClear" Content="조합 초기화" FontSize="14" Padding="8,3"/>
         </StackPanel>
@@ -202,7 +205,7 @@
         <StackPanel x:Name="LaneAllies" Grid.Column="0"/>
         <StackPanel x:Name="LaneFoes" Grid.Column="2"/>
        </Grid>
-       <Border Margin="0,14,0,0" Background="#0E1C1F" Padding="17,12" CornerRadius="11">
+       <Border Margin="0,9,0,0" Background="#0E1C1F" Padding="17,8" CornerRadius="11">
         <StackPanel x:Name="LanePlanBody">
          <Grid Height="31">
           <TextBlock x:Name="LanePlanTitle" Text="라인전 운영" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
@@ -210,7 +213,13 @@
          </Grid>
         </StackPanel>
        </Border>
-       <Grid Height="43" Margin="0,4,0,0">
+       <Grid Height="34" Margin="0,4,0,0">
+        <TextBlock Text="상대 궁극기" FontSize="16" VerticalAlignment="Center" FontWeight="Bold"/>
+        <TextBlock x:Name="UltHint" FontSize="13" Margin="101,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Mist}"/>
+        <Button x:Name="UltMode" Padding="7,1" Background="#203438" FontSize="13" HorizontalAlignment="Right" Foreground="{StaticResource Green}" ToolTip="자동은 8분 전까지 라인 상대, 이후 적 전체를 표시해요. 누르면 전체 → 끔 → 자동 순으로 바뀌어요."/>
+       </Grid>
+       <UniformGrid x:Name="EnemyUlts" Rows="1" Columns="6" Height="54" Margin="-3,0"/>
+       <Grid Height="38" Margin="0,8,0,0">
         <Button x:Name="FindSnack" Content="간식 찾기   Ctrl+F1" Padding="10,4" FontSize="14" HorizontalAlignment="Left" Foreground="#B4EF9E" Background="#21382C" ToolTip="게임에서 Ctrl+F1을 누르면 가까운 후보 하나를 5초 동안 강조해요."/>
         <Viewbox Margin="162,0,0,0" StretchDirection="DownOnly" HorizontalAlignment="Left">
          <TextBlock x:Name="SnackHelp" FontSize="15" Foreground="{StaticResource Mist}"/>
@@ -294,7 +303,7 @@
      <StackPanel>
       <Grid Height="44">
        <TextBlock Style="{StaticResource Heading}" FontSize="24" x:Name="ModalTitle"/>
-       <Button x:Name="PrefHero" Tag="영웅 자동 인식" HorizontalAlignment="Right" Margin="0,0,53,0" Visibility="Collapsed" ToolTip="기본 HUD에서 내 스킬 아이콘을 확인해요. 경기 시작 전 후보 선택은 제외해요."/>
+       <Button x:Name="PrefHero" Tag="영웅 자동 인식" HorizontalAlignment="Right" Margin="0,0,53,0" Visibility="Collapsed" ToolTip="내 스킬 아이콘과 상단 초상화를 확인해요. 경기 시작 전 후보 선택은 제외해요."/>
        <Button x:Name="Dismiss" Style="{StaticResource Icon}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="닫기 · Esc"/>
       </Grid>
       <StackPanel x:Name="OverlayPane" Margin="0,12,0,0">
@@ -312,7 +321,7 @@
          </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Sub}" Text="미니맵 바로 위에 지금 할 일과 다음 목표를 표시해요. 영혼을 읽으면 구매 목표도 보여요."/>
-        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="라인전 상대를 고르면 8분 전까지 상대법을 함께 보여요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="짚라인 출발 후 상대를 확인해 8분 전까지 상대법을 보여요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
        </StackPanel>
        <StackPanel x:Name="BrawlPreview" Visibility="Collapsed">
         <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,18" Text="오른쪽 위에는 두 줄로 안내해요. Alt를 누르고 있으면 아래처럼 자세히 볼 수 있어요. 아이템 세 가지는 예시예요."/>
@@ -346,6 +355,7 @@
       </StackPanel>
       <StackPanel x:Name="DraftPane" Visibility="Collapsed"/>
       <StackPanel x:Name="MapLayoutPane" Visibility="Collapsed"/>
+      <StackPanel x:Name="RolesPane" Visibility="Collapsed"/>
       <StackPanel x:Name="LanePickPane" Visibility="Collapsed"/>
       <StackPanel x:Name="CounterPane" Visibility="Collapsed"/>
       <StackPanel x:Name="PatchPane" Visibility="Collapsed"/>
@@ -623,7 +633,7 @@
        <TextBlock Text="시간이 맞지 않을 때" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F8로 수동 시작 · 일시 정지 · 재개가 가능해요. 이미 시작했다면 ‘시간 맞추기’에서 분과 초를 넣으세요. 수동 모드에서도 미니맵과 잔액은 읽어요. ‘자동 연결’로 다시 켜거나 ‘초기화’로 새 경기를 준비하세요."/>
        <TextBlock Text="게임 중 표시" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
-       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10으로 게임 위에 표시할지 선택하세요. 라인전 상대를 고르면 8분 전까지 상대법을 함께 보여요. Ctrl+F9로 미니 창을 열면 게임 위 안내는 잠시 숨겨요. 영역 조절 → 미니맵에서 좌클릭으로 핀을 찍고 우클릭으로 지워요."/>
+       <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="Ctrl+F10으로 게임 위에 표시할지 선택하세요. 짚라인 출발 후 상대를 확인해 8분 전까지 상대법을 보여요. Ctrl+F9로 미니 창을 열면 게임 위 안내는 잠시 숨겨요. 영역 조절 → 미니맵에서 좌클릭으로 핀을 찍고 우클릭으로 지워요."/>
        <TextBlock Text="슬롯머신 · 07:30부터 보라색 모서리로 표시" FontWeight="Bold" Foreground="#DEBAFF" FontSize="18"/>
        <TextBlock Style="{StaticResource Sub}" Margin="0,7,0,18" Text="08:00 이후 기계와 몬스터를 모두 정리하면 그 자리에서 Ctrl+F6을 누르세요. 영역 조절 → 미니맵에서 표시를 Shift+클릭해도 돼요. 한 번 더 하면 취소돼요. 5분 뒤에 다시 알려드려요. 실제 생성 여부는 게임에서 확인하세요."/>
        <TextBlock Text="안내 기준" FontWeight="Bold" Foreground="{StaticResource Green}" FontSize="18"/>
