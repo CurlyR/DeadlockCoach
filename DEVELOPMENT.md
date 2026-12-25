@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## Tab 투자 보너스 패널 · v1.14.3
+
+- `InvestmentReader.cs`의 구간별 영혼과 누적 효과, 게이지 높이는 [클라이언트 6961의 heroes.vdata](https://github.com/SteamTracking/GameTracking-Deadlock/blob/3306fcdcd04b80a7549d2dc5828a98dfb4bb1b0f/game/citadel/pak01_dir/scripts/heroes.vdata#L645-L820)의 `m_MapModCostBonuses`를 따릅니다. 게임 업데이트 때 세 종류의 `flBonus`와 `flPercentOnGraph`를 함께 대조하세요.
+- 기본 HUD의 200×345 보너스 패널에서 제목 배경, 빈 본문, 무채색 막대 테두리와 왼쪽 능력치 창의 색상을 확인합니다. 1080p 기준 왼쪽에서 610~1140, 위에서 140~1060 범위를 검사합니다. 게이지의 각 구간 높이는 서로 다릅니다. 원래 막대의 채움 비율로 현재 단계를 추정하고 정확한 보유 영혼이나 구매 내역은 표시하지 않습니다.
+- `InvestmentLayer.cs`는 게임에 포커스가 있고 Tab을 누르는 동안에만 동작합니다. 두 번 연속 위치·종류·단계가 일치하면 오른쪽 빈칸에 `InvestmentCard.cs`의 142×331 표를 그립니다. 키를 놓거나 포커스가 바뀌면 숨깁니다. 기존 글자나 색이 있는 정상 패널은 제외합니다. 화면 위치가 달라지거나 판독이 늦으면 이전 결과를 버립니다.
+- `InvestmentTests.cs`에서 11단계, 색상, 정상 패널 제외, 코치 창이 다시 읽히는 상황과 표시 중단 조건을 검사합니다. `COACH_INVESTMENT_SAMPLE`은 1080p 생명 투자 8단계 화면으로 7개 크기를 검사하는 로컬 선택 항목입니다. 실제 경기의 마우스 이동과 사용자별 HUD 배율은 별도로 확인해야 합니다.
+
 ## 난투 준비 시간과 브로커 아이콘 · v1.14.2
 
 - `BrawlHud.cs`와 `MatchMode.cs`에서 난투 점수판이 보이면 오른쪽 위의 라운드 시작 문구도 확인합니다. 1080p 기준 228×38 영역의 글자 색과 획 분포를 검사합니다. 전투 중에도 보이는 중앙 시계만으로는 준비 상태를 판정하지 않습니다.
@@ -351,16 +358,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.2` 다음 수정 버전을 `v1.14.3`으로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.3.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.3` 다음 수정 버전을 `v1.14.4`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.4.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.3"
+git commit -m "Release v1.14.4"
 git push origin main
-git tag -a v1.14.3 -m "Deadlock Coach v1.14.3"
-git push origin v1.14.3
+git tag -a v1.14.4 -m "Deadlock Coach v1.14.4"
+git push origin v1.14.4
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

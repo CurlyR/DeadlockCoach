@@ -93,7 +93,7 @@ namespace LaneCoach {
     void SetOverlay(bool enabled){
         showOnGame=enabled;
         Get<ToggleButton>("OverlaySwitch").IsChecked=enabled;
-        if(!enabled){HideOverlay();HideDraftLayer();}
+        if(!enabled){HideOverlay();HideDraftLayer();HideInvestment();}
     }
     void ChangeOverlay(bool enabled){
         SetOverlay(enabled);
