@@ -32,8 +32,12 @@ namespace LaneCoach {
             new DraftRead{Ids=draftChoices.ToArray(),Enhanced=draftChoices.Select(draftUp.Contains).ToArray(),
                 Bonuses=draftChoices.Select(id=>Bundle(sourceDraft,id)).ToArray()};
     }
+    string UnconfirmedNames(DraftRead read){
+        return String.Join("  ·  ",read.Ids.Select(id=>id==0?"?":draftItems[id].Name));
+    }
     string ChoiceText(DraftRead read,int hero,bool manual){
         if(read==null)return ItemPrompt();
+        if(read.Covered>=0)return UnconfirmedNames(read);
         var pick=PickDraft(read.Ids,id=>read.Enhanced[Array.IndexOf(read.Ids,id)],hero,read);
         if(pick.Id==0)return ItemPrompt();
         return PickLine(pick,read.Ids,!manual&&read.Arc);
@@ -53,7 +57,10 @@ namespace LaneCoach {
         Add(skill,BrawlLine(BrawlUpgradeText(hero,small),17,white),1);
         body.Children.Add(skill);
         var item=Row(small?96:88,-1);item.Height=29;
-        Add(item,BrawlLine(manual?"직접 비교":"아이템",15,gold),0);
+        string label=manual?"직접 비교":read==null?"아이템":"아이템 추천";
+        if(read!=null&&read.Covered>=0)
+            label=DraftPosition(read.Covered,true)+(read.RetryTitle?" 확인 중":" 가림");
+        Add(item,BrawlLine(label,15,gold),0);
         Add(item,BrawlLine(ChoiceText(read,hero,manual),17,read==null?grey:gold),1);
         body.Children.Add(item);
         return new Border{Width=460,Height=small?72:105,Background=B("F3102023"),BorderBrush=B("47796D"),
@@ -70,12 +77,15 @@ namespace LaneCoach {
     }
     void DisplayBrawlStrip(D.Rectangle client,double now){
         int hero=DraftHeroId;
-        bool small=now>=skillsUntil&&GetAsyncKeyState(0x12)>=0;
+        // Keep the strip clear of a tooltip even during the first vote.
+        bool hover=pendingDraft!=null&&pendingDraft.Arc&&HoveringWheel(client);
+        bool small=hover||now>=skillsUntil&&GetAsyncKeyState(0x12)>=0;
         var manual=ManualComparison();
         string key="strip/"+hero+"/"+RoundLabel+"/"+small+"/"+draftEditing+"/"+ItemPrompt()+"/"+
             BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
             (manual==null?"":manual.RewardKey());
-        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,manual,draftEditing&&!CheckingOffers,small),true);
+        ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,manual,draftEditing&&!CheckingOffers,small),
+            true,dock:hover?DraftHoverBounds(client):(Rect?)null);
     }
     FrameworkElement ChoiceHeader(DraftRead read,PickAdvice advice,int hero){
         var columns=Row(308,12,-1);columns.Width=read.Ids.Length*320-8;columns.Height=50;
@@ -83,7 +93,7 @@ namespace LaneCoach {
         string label=advice.Reason,choice=PickLine(advice,read.Ids,read.Arc);
         if(read.Covered>=0){
             label=DraftPosition(read.Covered,true)+(read.RetryTitle?" 후보 확인 중":" 가림 · 커서를 옮겨 주세요");
-            choice=String.Join("  ·  ",read.Ids.Select(id=>id==0?"?":draftItems[id].Name));
+            choice=UnconfirmedNames(read);
         }
         item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+label,13,gold));
         item.Children.Add(BrawlLine(choice,read.Covered>=0?17:20,white));

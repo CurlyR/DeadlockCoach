@@ -122,8 +122,7 @@ namespace LaneCoach {
         // Counter hints on Tab are independent of minimap recognition.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         bool preparing=canDraw&&eligible&&BrawlPreparing(now);
-        if(preparing&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
-        else if(preparing&&coveredDraft!=null&&!draftEditing)DisplayCovered(client);
+        if(preparing&&!draftEditing&&(liveDraft!=null||coveredDraft!=null))DisplayDraft(client,liveDraft??coveredDraft);
         else if(preparing)DisplayBrawlStrip(client,now);
         else if(canDraw&&tabHeld&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
@@ -137,18 +136,40 @@ namespace LaneCoach {
         }else HideDraftLayer();
     }
     void HideDraftLayer(){if(draftOverlay!=null&&draftOverlay.IsVisible)draftOverlay.Hide();}
-    void DisplayCovered(D.Rectangle client){
-        var read=coveredDraft;
-        int hero=DraftHeroId;
-        string key="covered/"+read.Covered+"/"+read.Broker+"/"+hero+"/"+RoundLabel+"/"+read.RetryTitle+"/"+read.RewardKey();
-        ShowDraftLayer(client,key,960,50,()=>ChoiceHeader(read,new PickAdvice(),hero),false,true);
+    // GameClock.ActiveClient is in physical desktop pixels, even on a
+    // secondary monitor. An open tooltip need not hide any of the icons.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetPhysicalCursorPos(out D.Point point);
+    static bool OverDraftItem(D.Rectangle client,D.Point cursor){
+        if(!client.Contains(cursor))return false;
+        double scale=client.Height/1080.0;
+        double x=Math.Abs((cursor.X-client.Left-client.Width*.5)/scale);
+        double y=(cursor.Y-client.Top)/scale;
+        // Include the whole wheel sector, its label and the two smaller
+        // bonus icons. The holiday Broker places its side offers higher.
+        return x<=212&&y>=234&&y<=613||Math.Abs(x-426)<=212&&y>=412&&y<=851;
     }
-    void DisplayDraft(D.Rectangle client){
-        var read=liveDraft;
+    static bool HoveringWheel(D.Rectangle client,bool tooltip=false){
+        D.Point cursor;
+        return client.Width>=client.Height&&client.Height>0&&
+            (tooltip||GetPhysicalCursorPos(out cursor)&&OverDraftItem(client,cursor));
+    }
+    static Rect DraftHoverBounds(D.Rectangle client){
+        // Below the 16–84% OCR strip and to the right of the 530px hero
+        // scan. Narrow clients can shrink the strip without moving it up.
+        double scale=client.Height/1080.0;
+        double w=Math.Min(460*scale,client.Width*.5-300*scale);
+        return new Rect(client.Right-24*scale-w,client.Top+918*scale,w,w*72/460);
+    }
+    void DisplayDraft(D.Rectangle client,DraftRead read){
         int hero=DraftHeroId;
         string key="pick/"+autoHero+"/"+BrawlSelection+"/"+hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
-            read.RewardKey();
-        ShowDraftLayer(client,key,read.Ids.Length*320,128,()=>DraftLayer(read,hero),false,true);
+            read.Broker+"/"+read.Covered+"/"+read.RetryTitle+"/"+read.RewardKey();
+        if(read.Arc&&HoveringWheel(client,coveredDraft!=null&&!coveredDraft.RetryTitle)){
+            ShowDraftLayer(client,"hover/"+key,460,72,()=>BrawlStrip(hero,read,false,true),dock:DraftHoverBounds(client));
+        }else if(read.Covered>=0)
+            ShowDraftLayer(client,key,960,50,()=>ChoiceHeader(read,new PickAdvice(),hero),false,true);
+        else ShowDraftLayer(client,key,read.Ids.Length*320,128,()=>DraftLayer(read,hero),false,true);
     }
     FrameworkElement DraftLayer(DraftRead read,int hero){
         var row=new StackPanel{Orientation=Orientation.Horizontal};
@@ -177,7 +198,7 @@ namespace LaneCoach {
         panel.Children.Add(row);
         return panel;
     }
-    void ShowDraftLayer(D.Rectangle client,string key,int width,int height,Func<FrameworkElement> make,bool skill=false,bool items=false){
+    void ShowDraftLayer(D.Rectangle client,string key,int width,int height,Func<FrameworkElement> make,bool skill=false,bool items=false,Rect? dock=null){
         if(draftOverlay==null){
             draftOverlay=new Window{Title="데드락 코치 · 스킬 및 아이템 안내",WindowStyle=WindowStyle.None,
                 WindowStartupLocation=WindowStartupLocation.Manual,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,
@@ -195,20 +216,17 @@ namespace LaneCoach {
         }
         var src=HwndSource.FromHwnd(handle);if(src==null||src.CompositionTarget==null)return;
         double scale=src.CompositionTarget.TransformToDevice.M11;
-        double factor=Math.Min(client.Height/1080.0,client.Width*.93/width);
-        draftOverlay.Width=width*factor/scale;draftOverlay.Height=height*factor/scale;
-        double left=skill?client.Right-client.Width*.025-width*factor:client.Left+(client.Width-width*factor)/2;
-        // The tall side tooltip can start above the item wheel. Keep the
-        // header clear of its title without covering the round indicators.
-        if(items&&height>50&&coveredDraft!=null&&coveredDraft.Covered!=1){
-            double shift=Math.Min(290*factor,Math.Max(0,(client.Width*.95-width*factor)*.5));
-            left+=(1-coveredDraft.Covered)*shift;
+        Rect bounds;
+        if(dock.HasValue)bounds=dock.Value;
+        else{
+            double factor=Math.Min(client.Height/1080.0,client.Width*.93/width);
+            double left=skill?client.Right-client.Width*.025-width*factor:client.Left+(client.Width-width*factor)/2;
+            double top=skill?client.Top+client.Height*.095:items?client.Top+client.Height*.106:
+                client.Bottom-client.Height*.04-height*factor;
+            bounds=new Rect(left,top,width*factor,height*factor);
         }
-        draftOverlay.Left=left/scale;
-        // Keep item advice above the wheel and the player's ability strip.
-        double top=skill?client.Top+client.Height*.095:items?client.Top+client.Height*.106:
-            client.Bottom-client.Height*.04-height*factor;
-        draftOverlay.Top=top/scale;
+        draftOverlay.Width=bounds.Width/scale;draftOverlay.Height=bounds.Height/scale;
+        draftOverlay.Left=bounds.Left/scale;draftOverlay.Top=bounds.Top/scale;
         if(!draftOverlay.IsVisible)draftOverlay.Show();
     }
  }

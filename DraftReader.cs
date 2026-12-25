@@ -224,15 +224,30 @@ namespace LaneCoach {
     // Reuse the built-in icon fingerprints. The active-item banner can
     // obscure the bottom edge, so tolerate a few pixels of vertical shift.
     internal static uint DraftIcon(Bitmap crop,int slot,Dictionary<string,uint> names,bool broker=false,bool shifted=false){
-        return DraftTile(crop,slot,shifted).RecognizeDraftIcon(names,broker,0);
+        return DraftTile(crop,slot,shifted).RecognizeDraftIcon(names,broker);
     }
-    // An enhancement can wash out the green and blue channels. A new tile
-    // keeps this corroboration separate from normal and Broker comparisons.
-    internal static bool ConfirmEnhanced(Bitmap crop,int slot,Dictionary<string,uint> names,uint expected){
-        if(expected==0)return false;
+    // A cyan wash obscures the usual brightness pattern. Require the same
+    // winner on the red channel with and without the four outer corners.
+    // Only a strong pair can stand on its own if the heading was unreadable.
+    internal static uint EnhancedIcon(Bitmap crop,int slot,Dictionary<string,uint> names,uint hint){
         var tile=DraftTile(crop,slot,false);
         for(int i=0;i<tile.data.Length;i+=4)tile.data[i]=tile.data[i+1]=tile.data[i+2];
-        return tile.RecognizeDraftIcon(names,false,expected)==expected;
+        double whole,gap,inside,lead;
+        var best=tile.RankDraftArea(false,false,out whole,out gap);
+        uint id;
+        if(best==null||whole<.65||gap<.025||!uint.TryParse(best.Id,out id)||!names.ContainsValue(id)||
+            hint!=0&&hint!=id)return 0;
+        if(tile.RankDraftArea(true,false,out inside,out lead)!=best)return 0;
+        // Very close matches in both regions can share a common silhouette.
+        if(whole>=.97&&inside>=.97&&gap>=.065&&lead>=.09)return id;
+        if(hint==0)return whole>=.85&&gap>=.10&&inside>=.85&&lead>=.12?id:0;
+        if(gap>=.06&&inside>=.60&&lead>=.12)return id;
+        // A round active item can resemble other circular icons in red.
+        // Require a clear third vote from its original, full-colour interior.
+        if(whole<.84||inside<.85||lead<.075)return 0;
+        double normal,margin;
+        return DraftTile(crop,slot,false).RankDraftArea(true,false,out normal,out margin)==best&&
+            normal>=.75&&margin>=.12?id:0;
     }
     static QuickBuy DraftTile(Bitmap crop,int slot,bool shifted){
         // Resample the icon alone rather than copying a full 4K draft.
@@ -246,38 +261,37 @@ namespace LaneCoach {
             return new QuickBuy(tile,1080);
         }
     }
-    uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker,uint expected){
+    ShopItem RankDraftArea(bool interior,bool broker,out double high,out double gap){
+        ShopItem best=null;high=0;double second=0;
+        for(int dx=-2;dx<=2;dx+=2)
+        for(int dy=-4;dy<=4;dy+=2)
+        for(int size=128;size<=140;size+=4){
+            if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
+            if(interior){
+                if(broker)RankRoundIcon(BrokerIndex.All,ref best,ref high,ref second);
+                else{
+                    RankRoundIcon(ShopBook.All,ref best,ref high,ref second);
+                    RankRoundIcon(BrawlIndex.All,ref best,ref high,ref second);
+                }
+            }else if(broker)RankBroker(ref best,ref high,ref second);
+            else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
+        }
+        gap=high-second;
+        return best;
+    }
+    uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker){
         // A circular active item can expose the animated background in
         // all four corners. Keep full-tile matches first. Only retry a
         // plausible but uncertain match, using stricter interior evidence.
         ShopItem full=null;
         for(int pass=0;pass<2;pass++){
-            ShopItem best=null;double high=0,second=0;
-            for(int dx=-2;dx<=2;dx+=2)
-            for(int dy=-4;dy<=4;dy+=2)
-            for(int size=128;size<=140;size+=4){
-                if(!Feature((80+dx)/1080.0,(80-dy)/1080.0,size/1080.0))continue;
-                if(pass==1){
-                    if(broker)RankRoundIcon(BrokerIndex.All,ref best,ref high,ref second);
-                    else{
-                        RankRoundIcon(ShopBook.All,ref best,ref high,ref second);
-                        RankRoundIcon(BrawlIndex.All,ref best,ref high,ref second);
-                    }
-                }else if(broker)RankBroker(ref best,ref high,ref second);
-                else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
-            }
+            double high,margin;
+            var best=RankDraftArea(pass==1,broker,out high,out margin);
             if(best==null||high<.40)return 0;
-            if(expected!=0){
-                // The full tile AND its interior must separately rank the
-                // same nearly legible heading ahead of every other item.
-                if(best.Id!=expected.ToString()||high<(pass==0?.65:.60)||high-second<(pass==0?.06:.12))return 0;
-                if(pass==0)continue;
-                return expected;
-            }
             double gap=pass==1?.10:!broker?.09:high>=.97?.08:high>=.90?.09:.12;
             if(pass==0)full=best;
-            if(high<(pass==1?.92:.79)||high-second<gap){
-                if(!broker||pass!=1||best!=full||high<.82||high-second<.05||!ConfirmBrokerRows(best.Id))continue;
+            if(high<(pass==1?.92:.79)||margin<gap){
+                if(!broker||pass!=1||best!=full||high<.82||margin<.05||!ConfirmBrokerRows(best.Id))continue;
             }
             uint id;
             return uint.TryParse(best.Id,out id)&&names.ContainsValue(id)?id:0;

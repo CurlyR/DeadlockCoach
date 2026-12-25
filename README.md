@@ -4,6 +4,11 @@ Windows 11 x64용 비공식 일반전·랭크전·길거리 난투 도우미입�
 
 [최신 실행 파일 받기](https://github.com/CurlyR/DeadlockCoach/releases/latest/download/DeadlockCoach.exe) · [개발 안내](https://github.com/CurlyR/DeadlockCoach/blob/main/DEVELOPMENT.md) · [릴리스 내역](https://github.com/CurlyR/DeadlockCoach/releases)
 
+## 길거리 난투 강화 아이템과 설명창 · v1.14.6
+
+- 강화 시공의 돌처럼 이름이 짧거나 아이콘이 원형인 후보가 `?`로 남는 경우를 줄였습니다. 여러 칸에 강화 효과가 있어도 각 칸의 이름과 아이콘을 따로 확인합니다.
+- 아이템에 커서를 올리면 설명을 읽을 수 있도록 스킬과 추천을 오른쪽 아래 두 줄로 옮깁니다. 커서를 선택지 밖으로 옮기면 위쪽에 전체 비교표가 돌아옵니다. 브로커 선택에도 적용됩니다.
+
 ## 길거리 난투 강화 아이템 인식 · v1.14.5
 
 - 강화 효과 때문에 아이콘 색이 달라지고 한글 이름이 흐려져 왼쪽 후보가 `?`로 남던 문제를 수정했습니다. 세 위치 모두에 적용되며, 초월 쿨다운과 같은 강화 아이템은 이름과 아이콘을 함께 확인합니다.

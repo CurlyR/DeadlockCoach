@@ -23,6 +23,50 @@ namespace LaneCoach {
         }
         g.Restore(saved);
     }
+    void CheckEnhancedCatalog(){
+        // Tint synthetic contrast cells, without storing screenshots or art.
+        // Rotate the samples through the left, top and right slots.
+        int count=0;
+        using(var plate=new D.Bitmap(1920,734))
+        using(var wash=new D.SolidBrush(D.Color.FromArgb(166,0,190,245))){
+            foreach(var item in ShopBook.All.Concat(QuickBuy.BrawlShapes)){
+                uint id=uint.Parse(item.Id);
+                if(!draftNames.ContainsValue(id))continue;
+                int slot=count++%3,x=960+(slot-1)*426,y=slot==1?220:466;
+                ShapeFixture(plate,item,x,y,132);
+                using(var g=D.Graphics.FromImage(plate))g.FillRectangle(wash,x-66,y-66,132,132);
+                Assert(QuickBuy.EnhancedIcon(plate,slot,draftNames,0)==id,"enhanced icon without OCR "+item.Id);
+            }
+        }
+        Assert(count==draftItems.Count-brokerDraftIds.Count,"complete non-Broker catalog");
+        Console.WriteLine("Enhanced icon fixtures passed for {0} draft items",count);
+    }
+    void CheckTintedWheel(){
+        var ids=new uint[]{915014646,3270001687,3294954488};
+        using(var plate=new D.Bitmap(1920,734)){
+            for(int i=0;i<3;i++){
+                int x=534+i*426,y=i==1?220:466;
+                ShapeFixture(plate,ShopBook.ById[ids[i].ToString()],x,y,132);
+                // A gradient dominates normal luminance in every slot.
+                for(int u=x-66;u<x+66;u++)for(int v=y-66;v<y+66;v++)
+                    plate.SetPixel(u,v,D.Color.FromArgb(plate.GetPixel(u,v).R,160+u-x,210));
+                using(var g=D.Graphics.FromImage(plate))
+                    DrawEnhancedTag(g,i,"ENHANCED",D.Color.FromArgb(63,220,255),0);
+                Assert(QuickBuy.DraftIcon(plate,i,draftNames)==0,"tinted fixture must require recovery");
+            }
+            var reader=new DraftReader();
+            var prompt=new DraftReader.Label("다시 굴리기",.5,.745,.04);
+            var name=new DraftReader.Label("초월 쿨다운",.278,.77,.04);
+            var read=reader.RecoverHeadings(plate,draftNames,brokerDraftIds,new[]{prompt,name},null);
+            Assert(read!=null&&read.Covered<0&&read.Ids.SequenceEqual(ids)&&read.Enhanced.All(v=>v),
+                "three simultaneous enhanced offers");
+            Assert(reader.RecoverHeadings(plate,draftNames,brokerDraftIds,new[]{prompt},null)==null,
+                "do not recommend without a matching title");
+            var wrong=new DraftReader.Label("저거노트",.50,.435,.04);
+            read=reader.RecoverHeadings(plate,draftNames,brokerDraftIds,new[]{prompt,name,wrong},null);
+            Assert(read==null||read.Covered==1,"do not overrule a conflicting exact name");
+        }
+    }
     void CheckEnhancedRead(){
         const uint cooldown=915014646,superior=3261353684;
         var ids=new uint[]{cooldown,3028234315,1250307611};
@@ -31,6 +75,14 @@ namespace LaneCoach {
         Assert(DraftReader.EnhancedHint("쿨다운",draftNames)==0&&DraftReader.EnhancedHint("초원클다운",draftNames)==0&&
             DraftReader.EnhancedHint("절대쿨다운",draftNames)==0&&DraftReader.EnhancedHint("초월쿨다운",draftNames)==0,
             "no substring, second error or exact title reinterpretation");
+        Assert(DraftReader.EnhancedHint("시공의들",draftNames)==3270001687&&
+            DraftReader.EnhancedHint("시공의손",draftNames)==0&&DraftReader.EnhancedHint("시공의",draftNames)==0&&
+            DraftReader.EnhancedHint("폭발강화",draftNames)==0,"short names require a single Hangul component change");
+        var shortNames=new System.Collections.Generic.Dictionary<string,uint>{{"반격",1},{"광전사",2},{"시공의돌",3}};
+        Assert(DraftReader.EnhancedHint("반걱",shortNames)==1&&DraftReader.EnhancedHint("광전서",shortNames)==2&&
+            DraftReader.EnhancedHint("반살",shortNames)==0,"two and three syllable hints");
+        shortNames.Add("시공의달",4);
+        Assert(DraftReader.EnhancedHint("시공의들",shortNames)==0,"ambiguous vowel substitution");
         var tied=new System.Collections.Generic.Dictionary<string,uint>{{"초월쿨다운",cooldown},{"초월물다운",superior}};
         Assert(DraftReader.EnhancedHint("초월클다운",tied)==0,"two plausible items are not evidence");
         using(var plate=new D.Bitmap(1920,734)){
@@ -41,48 +93,53 @@ namespace LaneCoach {
                     var r=plate.GetPixel(u,v).R;
                     plate.SetPixel(u,v,D.Color.FromArgb(r,169,210));
                 }
-                Assert(QuickBuy.ConfirmEnhanced(plate,slot,draftNames,cooldown)&&
-                    !QuickBuy.ConfirmEnhanced(plate,slot,draftNames,superior),"tinted icon must confirm the same item in each position");
+                Assert(QuickBuy.EnhancedIcon(plate,slot,draftNames,cooldown)==cooldown&&
+                    QuickBuy.EnhancedIcon(plate,slot,draftNames,superior)==0,"tinted icon must confirm the same item in each position");
             }
             using(var g=D.Graphics.FromImage(plate))g.Clear(D.Color.DarkCyan);
-            Assert(!QuickBuy.ConfirmEnhanced(plate,0,draftNames,cooldown),"flat glow is not an icon");
+            Assert(QuickBuy.EnhancedIcon(plate,0,draftNames,cooldown)==0,"flat glow is not an icon");
         }
         Console.WriteLine("Enhanced wheel title, colour overlay and ambiguity checks passed");
-        string file=Environment.GetEnvironmentVariable("COACH_COOLDOWN_SAMPLE");
+        CheckEnhancedCatalog();CheckTintedWheel();
+        CheckEnhancedScreen("COACH_COOLDOWN_SAMPLE",88,3,ids,0,"cooldown");
+        CheckEnhancedScreen("COACH_WARP_SAMPLE",16,2,new uint[]{2108215830,3270001687,3294954488},1,"warp");
+    }
+    void CheckEnhancedScreen(string variable,int heroId,int round,uint[] ids,int slot,string item){
+        string file=Environment.GetEnvironmentVariable(variable);
         if(String.IsNullOrEmpty(file))return;
         var c=new Coach();c.Init(false);
         try{
             var reader=new DraftReader();
             using(var screen=new D.Bitmap(file)){
                 var score=GameClock.MatchScreen(screen,true);
-                Assert(score!=null&&score.Round==3&&score.Countdown,"Baba preparation screen");
+                Assert(score!=null&&score.Round==round&&score.Countdown,item+" preparation screen");
                 c.ModeSample(score,1,-1);c.ModeSample(score,1.6,-1);
-                c.draftHero.SelectedIndex=c.builds.FindIndex(hero=>hero.Id==88)+1;
+                c.draftHero.SelectedIndex=c.builds.FindIndex(hero=>hero.Id==heroId)+1;
                 foreach(int height in new[]{720,768,900,1080,1200,1440,1600,2160}){
                     int top=(int)(height*.16);
                     using(var frame=height==screen.Height?new D.Bitmap(screen):new D.Bitmap(screen,height*16/9,height))
                     using(var crop=frame.Clone(new D.Rectangle(0,top,frame.Width,(int)(height*.84)-top),D.Imaging.PixelFormat.Format32bppRgb)){
                         var read=reader.Image(crop,c.draftNames,c.brokerDraftIds);
                         Assert(read!=null&&!read.Broker&&read.Arc&&read.Covered<0&&!read.RetryTitle&&read.Ids.SequenceEqual(ids)&&
-                            read.Enhanced.SequenceEqual(new[]{true,false,false}),"enhanced cooldown and both other offers "+height);
+                            read.Enhanced.SequenceEqual(new[]{slot==0,slot==1,slot==2}),"enhanced "+item+" and both other offers "+height);
                         if(height!=1080)continue;
-                        Assert(read.Rerolls==2,"preserve remaining rerolls");
+                        if(slot==0)Assert(read.Rerolls==2,"preserve remaining rerolls");
                         c.AcceptDraft(read,2);
                         Assert(c.liveDraft==null,"two OCR sizes are still only one frame");
                         c.AcceptDraft(reader.Image(crop,c.draftNames,c.brokerDraftIds),2.5);
                         Assert(c.liveDraft!=null&&c.coveredDraft==null&&c.BrawlPreparing(2.5)&&c.draftChoices.SequenceEqual(ids)&&
-                            c.draftUp.SetEquals(new[]{cooldown})&&c.miniRecommendation.Contains("추천")&&
-                            c.SelectedRound==3&&c.DraftHeroId==88,"show the complete Baba recommendation");
-                        c.RenderShot(c.DraftLayer(c.liveDraft,88),960,128,"brawl-enhanced-cooldown");
-                        using(var g=D.Graphics.FromImage(crop))g.FillRectangle(D.Brushes.DarkSlateGray,460,390,150,151);
+                            c.draftUp.SetEquals(new[]{ids[slot]})&&c.miniRecommendation.Contains("추천")&&
+                            c.SelectedRound==round&&c.DraftHeroId==heroId,"show the complete recommendation "+item);
+                        c.RenderShot(c.DraftLayer(c.liveDraft,heroId),960,128,"brawl-enhanced-"+item);
+                        using(var g=D.Graphics.FromImage(crop))g.FillRectangle(D.Brushes.DarkSlateGray,460+426*slot,slot==1?144:390,150,151);
                         var covered=reader.Image(crop,c.draftNames,c.brokerDraftIds);
-                        Assert(covered==null||covered.Covered==0,"damaged title and missing icon cannot confirm a choice");
+                        Assert(covered==null||covered.Covered==slot,"damaged title and missing icon cannot confirm a choice "+item);
                         c.AcceptDraft(covered,3);
                         Assert(c.liveDraft==null,"drop the old recommendation on loss of evidence");
                     }
                 }
             }
-            Console.WriteLine("Optional Baba round 3 enhanced cooldown screenshot passed at eight sizes");
+            Console.WriteLine("Optional {0} round {1} enhanced {2} screenshot passed at eight sizes",heroId==16?"Calico":"Baba",round,item);
         }finally{c.win.Close();}
     }
     void CheckDraftEnhanced(){

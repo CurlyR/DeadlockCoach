@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 길거리 난투 강화 아이템과 설명창 · v1.14.6
+
+- `DraftEnhanced.cs`는 짧은 한글 강화 표시의 화살표 안쪽까지 검사합니다. `DraftHeadings.cs`는 강화 후보의 이름 옆에 붙는 회색 테두리를 제외하고, 한글 2~4음절 이름에서는 초성·중성·종성 중 하나만 다른 유일한 후보를 아이콘과 대조합니다. 서로 다른 위치의 제목은 섞지 않습니다.
+- `DraftReader.cs`는 강화 색상이 입혀진 후보마다 적색 채널의 전체와 내부를 비교합니다. 원형 아이콘끼리 비슷할 때는 이름과 원본 밝기 기준의 내부 비교도 일치해야 합니다. 후보명이 빠졌을 때는 두 영역 모두 유사도와 2위와의 격차가 충분한 경우에만 복구합니다. 화면 전체에서 두 아이콘 이상과 그중 하나의 정확한 제목이 필요합니다. 두 번의 독립된 화면 판독을 거쳐 추천합니다.
+- `DraftLive.cs`와 `BrawlLayout.cs`는 선택 화면의 실제 커서 위치나 툴팁 가림 판정을 이용해 안내를 오른쪽 아래로 옮깁니다. 이때 기존의 짧은 안내를 사용하며 커서 확인을 위해 추가로 화면을 캡처하지 않습니다.
+- `DraftEnhancedTests.cs`는 일반·난투 전용 아이콘 172종의 합성 표본과 동시 강화 세 칸, 이름 충돌을 검사합니다. `COACH_WARP_SAMPLE`과 `COACH_COOLDOWN_SAMPLE`에 칼리코 2라운드와 바바 3라운드 선택 화면을 각각 지정하면 원본 포함 8개 크기로 검사합니다. `COACH_TOOLTIP_SAMPLE`은 칼리코 3라운드 브로커 설명창 표본입니다. `BrawlPreparationTests.cs`에서 후보와 추천, 여러 화면 비율의 배치 및 설명창과의 겹침을 검사합니다.
+
 ## 길거리 난투 강화 아이템 인식 · v1.14.5
 
 - `DraftHeadings.cs`는 일반 난투 선택 화면에서 두 아이콘과 그중 한 곳의 정확한 제목이 확인될 때만 나머지 한 후보의 강화 표시와 제목을 대조합니다. 다섯 음절 이상 한글 전체 이름에서 한 음절만 다르고 후보가 하나일 때만 추가 검사합니다. 상점, 툴팁 가림, 다른 제목과의 충돌, 중복은 계속 제외합니다.
@@ -373,16 +380,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.5` 다음 수정 버전을 `v1.14.6`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.6.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.6` 다음 수정 버전을 `v1.14.7`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.7.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.6"
+git commit -m "Release v1.14.7"
 git push origin main
-git tag -a v1.14.6 -m "Deadlock Coach v1.14.6"
-git push origin v1.14.6
+git tag -a v1.14.7 -m "Deadlock Coach v1.14.7"
+git push origin v1.14.7
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

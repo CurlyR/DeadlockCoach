@@ -9,7 +9,7 @@ namespace LaneCoach {
  internal sealed partial class DraftReader {
     // The snowflake art and the dark outline can cause OCR to miss the
     // entire heading. Stack only the three title bands, preserving order.
-    internal uint[] IsolatedTitles(Bitmap crop,Dictionary<string,uint> names,bool holiday,string[] texts=null){
+    internal uint[] IsolatedTitles(Bitmap crop,Dictionary<string,uint> names,bool holiday,string[] texts=null,int enhanced=0){
         var ids=new uint[3];
         double scale=crop.Height/734.0;
         using(var bands=new Bitmap(380,246,PixelFormat.Format32bppRgb)){
@@ -30,6 +30,10 @@ namespace LaneCoach {
                 Marshal.Copy(bits.Scan0,scan,0,scan.Length);
                 for(int i=0;i<scan.Length;i+=4){
                     bool ink=scan[i+2]>=139&&scan[i+1]>=119&&scan[i]>=89;
+                    // A grey rim beside a short title can look like a digit.
+                    // Keep warm lettering and exclude grey only on boosted rows.
+                    if(ink&&enhanced!=0&&(enhanced&(1<<(i/bits.Stride/82)))!=0)
+                        ink=scan[i+2]-scan[i]>=13;
                     scan[i]=scan[i+1]=scan[i+2]=(byte)(ink?0:255);
                 }
                 Marshal.Copy(scan,0,bits.Scan0,scan.Length);
@@ -57,14 +61,23 @@ namespace LaneCoach {
     // A complete Korean heading with one misread syllable is a hint, never
     // a standalone match. Do not accept prefixes, missing words or ties.
     internal static uint EnhancedHint(string text,Dictionary<string,uint> names){
-        if(String.IsNullOrEmpty(text)||text.Length<5||names.ContainsKey(text)||
+        if(String.IsNullOrEmpty(text)||text.Length<2||names.ContainsKey(text)||
            text.Any(c=>c<'가'||c>'힣'))return 0;
         uint found=0;
         foreach(var pair in names){
             if(pair.Key.Length!=text.Length)continue;
-            int errors=0;
-            for(int i=0;i<text.Length;i++)if(pair.Key[i]!=text[i]&&++errors>1)break;
-            if(errors!=1)continue;
+            int changed=-1;
+            for(int i=0;i<text.Length;i++)if(pair.Key[i]!=text[i]){
+                if(changed>=0){changed=-1;break;}
+                changed=i;
+            }
+            if(changed<0)continue;
+            // On short names only one consonant or vowel may differ.
+            // Hangul syllables encode 19 initials, 21 vowels and 28 finals.
+            if(text.Length<5){
+                int a=text[changed]-'가',b=pair.Key[changed]-'가';
+                if(b<0||b>'힣'-'가'||(a/588!=b/588?1:0)+(a/28%21!=b/28%21?1:0)+(a%28!=b%28?1:0)>1)continue;
+            }
             if(pair.Value==0||found!=0&&found!=pair.Value)return 0;
             found=pair.Value;
         }
@@ -77,12 +90,26 @@ namespace LaneCoach {
         double y=holiday?(i==1?.449:.688):(i==1?.435:.77);
         return Math.Abs(p.Y-y)<.06?i:-1;
     }
-    static bool AgreesWithKnown(Label[] parts,Dictionary<string,uint> names,uint[] icons,double step,int missing){
+    // Reuse the two OCR sizes if the isolated band lost a letter. Only a
+    // heading over this slot counts. Conflicting candidates veto the retry.
+    static bool AddHint(Label[] parts,int slot,double step,Dictionary<string,uint> names,ref uint hint){
+        if(parts==null)return true;
+        foreach(var p in parts){
+            if(HeadingSlot(p,step,false)!=slot)continue;
+            var exact=Match(p,names);
+            uint id=exact!=null?exact.Id:EnhancedHint(p.Text,names);
+            if(id==0)continue;
+            if(hint!=0&&id!=hint)return false;
+            hint=id;
+        }
+        return true;
+    }
+    static bool AgreesWithKnown(Label[] parts,Dictionary<string,uint> names,uint[] icons,double step){
         if(parts==null)return false;
         foreach(var p in parts){
             int i=HeadingSlot(p,step,false);
             uint id;
-            if(i>=0&&i!=missing&&names.TryGetValue(p.Text,out id)&&id==icons[i])return true;
+            if(i>=0&&icons[i]!=0&&names.TryGetValue(p.Text,out id)&&id==icons[i])return true;
         }
         return false;
     }
@@ -103,44 +130,60 @@ namespace LaneCoach {
         var parts=WheelPrompt(primary,step)?primary:other;
         if(parts==null||!WheelPrompt(parts,step)||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
         if(frame==null)frame=new FrameIcons(crop,names);
-        // Only use the extra OCR pass when two independent icons establish
-        // the layout. Never infer a third name from the pair or its tier.
+        // An enhanced icon may require a separate colour comparison. Always
+        // require at least two independently identified icons before accepting.
         for(int layout=0;layout<3;layout++){
             bool broker=layout!=1,holiday=layout==0;
             if(!broker&&parts.Any(p=>BrokerAnchor.IsMatch(p.Text)))continue;
             var icons=new uint[3];
+            int enhanced=0;
+            bool covered=false;
             for(int i=0;i<3;i++){
                 icons[i]=frame.Get(i,broker,holiday);
-                if(i==1&&icons[0]==0&&icons[1]==0)break;
+                if(icons[i]!=0)continue;
+                double x=.5+(i-1)*step,y=i==1?.30:.59;
+                if(HasDescription(primary,x,y,step)||other!=null&&HasDescription(other,x,y,step)){
+                    covered=true;break;
+                }
+                if(!broker&&DraftEnhanced.Visible(crop,i))enhanced|=1<<i;
+                if(i==1&&icons[0]==0&&icons[1]==0&&enhanced==0)break;
             }
-            if(icons.Distinct().Count()!=3||!icons.Contains(0u))continue;
-            int missing=Array.IndexOf(icons,0u);
-            double x=.5+(missing-1)*step,y=missing==1?.30:.59;
-            if(HasDescription(primary,x,y,step)||other!=null&&HasDescription(other,x,y,step))continue;
+            int known=icons.Count(id=>id!=0);
+            if(covered||known==3||known<2&&enhanced==0||
+               icons.Where(id=>id!=0).Distinct().Count()!=known)continue;
             var texts=new string[3];
-            var titles=IsolatedTitles(crop,names,holiday,texts);
+            var titles=IsolatedTitles(crop,names,holiday,texts,enhanced);
             bool conflict=false,agreement=false;
-            for(int i=0;i<3;i++)if(i!=missing&&titles[i]!=0){
+            for(int i=0;i<3;i++)if(icons[i]!=0&&titles[i]!=0){
                 if(titles[i]!=icons[i])conflict=true;else agreement=true;
             }
             if(conflict)continue;
-            if(!broker&&DraftEnhanced.Visible(crop,missing)){
-                // Resampling can damage a different title in the isolated
-                // bands. An exact name over its own known icon still counts.
-                agreement=agreement||AgreesWithKnown(primary,names,icons,step,missing)||
-                    AgreesWithKnown(other,names,icons,step,missing);
-                if(agreement&&titles[missing]==0){
-                    uint hint=EnhancedHint(texts[missing],names);
-                    if(hint!=0&&!brokers.Contains(hint)&&!icons.Contains(hint)&&QuickBuy.ConfirmEnhanced(crop,missing,names,hint))
-                        titles[missing]=hint;
+            if(enhanced!=0){
+                // Several offers can be tinted. Restore them separately,
+                // then check for an exact title paired with its own icon.
+                for(int i=0;i<3;i++){
+                    if((enhanced&(1<<i))==0||known>=2&&titles[i]!=0)continue;
+                    uint hint=titles[i]!=0?titles[i]:EnhancedHint(texts[i],names);
+                    if(!AddHint(primary,i,step,names,ref hint)||!AddHint(other,i,step,names,ref hint))continue;
+                    uint id=QuickBuy.EnhancedIcon(crop,i,names,hint);
+                    if(id==0||brokers.Contains(id)||icons.Contains(id))continue;
+                    icons[i]=id;
+                    agreement|=titles[i]==id;
                 }
+                agreement=agreement||AgreesWithKnown(primary,names,icons,step)||
+                    AgreesWithKnown(other,names,icons,step);
             }
-            // A failed retry can still tell the player which slot is being
-            // checked. It must never be scored as a complete choice.
-            if(!agreement||titles[missing]==0||brokers.Contains(titles[missing])!=broker||icons.Contains(titles[missing]))
-                return WithRollCount(new DraftRead{Covered=missing,RetryTitle=true,Arc=true,Broker=broker,
-                    Ids=icons,Enhanced=new bool[3]},parts);
-            icons[missing]=titles[missing];
+            if(icons.Count(id=>id!=0)<2||!agreement&&known<2)continue;
+            int missing=Array.IndexOf(icons,0u);
+            if(missing<0&&!agreement)continue;
+            if(missing>=0){
+                // A failed retry can identify the uncertain slot without
+                // supplying an unverified choice to the recommendation engine.
+                if(!agreement||titles[missing]==0||brokers.Contains(titles[missing])!=broker||icons.Contains(titles[missing]))
+                    return WithRollCount(new DraftRead{Covered=missing,RetryTitle=true,Arc=true,Broker=broker,
+                        Ids=icons,Enhanced=new bool[3]},parts);
+                icons[missing]=titles[missing];
+            }
             if(Disagrees(primary,names,icons,step,holiday)||other!=null&&Disagrees(other,names,icons,step,holiday))continue;
             var read=new DraftRead{Arc=true,Broker=broker,Ids=icons,Enhanced=new bool[3]};
             for(int i=0;i<3;i++)ReadRewards(read,parts,crop,names,i,.5+(i-1)*step,i==1?.435:.77,step);

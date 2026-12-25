@@ -37,7 +37,8 @@ namespace LaneCoach {
                     if(!Ink(row[column[x]])){width=0;continue;}
                     if(++width==2)runs++;
                     if(x<w/2-4)before++;
-                    if(x>=w/2+21)after++;
+                    // The narrow Korean arrow starts a little closer to the centre.
+                    if(x>=w/2+19)after++;
                 }
                 // The right-hand arrow is beside the label. Allow for the
                 // shorter Korean word, the longer English word and tilt.

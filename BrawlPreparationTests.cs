@@ -5,9 +5,61 @@ using D=System.Drawing;
 
 namespace LaneCoach {
  partial class Coach {
+    void CheckDraftHoverPlacement(){
+        foreach(int h in new[]{720,1080,1440,2160})
+        foreach(int w in new[]{h*4/3,h*16/9,h*21/9}){
+            // Physical screen coordinates include negative monitor origins.
+            var client=new D.Rectangle(-w-17,65,w,h);
+            double scale=h/1080.0;
+            Func<int,int,D.Point> cursor=(x,y)=>new D.Point(client.Left+w/2+(int)Math.Round(x*scale),
+                client.Top+(int)Math.Round(y*scale));
+            foreach(int x in new[]{-426,0,426}){
+                int y=x==0?392:638;
+                Assert(OverDraftItem(client,cursor(x,y))&&OverDraftItem(client,cursor(x+168,y+35))&&
+                    OverDraftItem(client,cursor(x,y+151))&&OverDraftItem(client,cursor(x-194,y))&&
+                    OverDraftItem(client,cursor(x-110,y-118)),"hover covers icon, rim, label and bonuses");
+            }
+            Assert(OverDraftItem(client,cursor(426,453))&&!OverDraftItem(client,cursor(0,715))&&
+                !OverDraftItem(client,cursor(0,835))&&!OverDraftItem(client,cursor(0,77))&&
+                !OverDraftItem(client,D.Point.Empty),"Broker hover and full comparison away from items");
+            var dock=DraftHoverBounds(client);
+            Assert(dock.Top>client.Top+h*.84&&dock.Left>client.Left+w*.5+265*scale&&
+                dock.Right<=client.Right&&dock.Bottom<client.Bottom&&dock.Width>400*scale,
+                "hover strip stays outside OCR and ability HUD at "+w+"x"+h);
+        }
+        var screen=new D.Rectangle(0,0,1920,1080);
+        var bounds=DraftHoverBounds(screen);
+        Assert(OverDraftItem(screen,new D.Point(960,403))&&bounds.Left==1436&&bounds.Top==918&&
+            !bounds.IntersectsWith(new System.Windows.Rect(375,16,449,457))&&
+            !bounds.IntersectsWith(new System.Windows.Rect(1176,166,418,542)),
+            "Calico upper and Warden side tooltip bounds");
+        var read=new DraftRead{Arc=true,Broker=true,Ids=new uint[]{4163013390,743563447,143512191},Enhanced=new bool[3]};
+        string sample=Environment.GetEnvironmentVariable("COACH_TOOLTIP_SAMPLE");
+        if(!String.IsNullOrEmpty(sample)){
+            using(var game=new D.Bitmap(sample)){
+                int top=(int)(game.Height*.16);
+                using(var crop=game.Clone(new D.Rectangle(0,top,game.Width,(int)(game.Height*.84)-top),D.Imaging.PixelFormat.Format32bppRgb)){
+                    var actual=new DraftReader().Image(crop,draftNames,brokerDraftIds);
+                    Assert(actual!=null&&actual.Arc&&actual.Broker&&actual.Covered<0&&actual.Ids.SequenceEqual(read.Ids),
+                        "tooltip can overlap advice while leaving three readable items");
+                    read=actual;
+                }
+            }
+            Console.WriteLine("Optional Calico round 3 Broker tooltip screenshot passed");
+        }
+        var pick=ChoiceText(read,16,false);
+        Assert(pick.Contains("위쪽")&&pick.Contains("유쾌한 늙은 요정"),"Calico keeps the recommended Broker item while reading");
+        ReadRound(3,1);ReadRound(3,1.4);
+        RenderShot(BrawlStrip(16,read,false,true),460,72,"brawl-tooltip-dock");
+        ResetBrawlPlan();
+        read.Covered=1;read.Ids[1]=0;
+        Assert(ChoiceText(read,16,false)=="호두까기 인형  ·  ?  ·  자정의 종소리","covered hover shows known names without ranking");
+        Console.WriteLine("Brawl tooltip position and compact recommendations passed");
+    }
     void CheckBrawlPreparation(){
         var c=new Coach();c.Init(false);
         try{
+            c.CheckDraftHoverPlacement();
             ModeRead prep,fight;
             using(var game=ScoreSample(1080,0,0)){
                 fight=GameClock.MatchScreen(game,true);
