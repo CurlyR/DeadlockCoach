@@ -11,7 +11,8 @@ namespace LaneCoach {
     static readonly Brush foeBrush=B("FFAD91");
     readonly int[] lanePicks=new int[4];
     readonly Button[] laneCards=new Button[4],pickSlots=new Button[4];
-    readonly TextBlock[] laneLines=new TextBlock[3];
+    readonly TextBlock[] laneLines=new TextBlock[3],laneTitles=new TextBlock[3];
+    static readonly string[] laneLabels={"구도","공격","주의"};
     int laneAutoSelf,pickIndex;
     LaneAnalysis laneBook;
     LanePlan lanePlan;
@@ -37,10 +38,10 @@ namespace LaneCoach {
             Get<StackPanel>(i<2?"LaneAllies":"LaneFoes").Children.Add(b);
         }
         var lines=Get<StackPanel>("LanePlanBody");
-        string[] titles={"구도","공격","주의"};
         for(int i=0;i<3;i++){
             var row=Row(62,-1);row.Height=48;
-            Add(row,Text(titles[i],16,i==0?gold:i==1?green:foeBrush,true),0);
+            laneTitles[i]=Text(laneLabels[i],16,i==0?gold:i==1?green:foeBrush,true);
+            Add(row,laneTitles[i],0);
             var line=laneLines[i]=Text("",17,white);
             line.TextWrapping=TextWrapping.Wrap;line.LineHeight=22;
             Add(row,line,1);
@@ -79,7 +80,9 @@ namespace LaneCoach {
         bool manual=lanePicks[0]!=0;
         bool duplicate=!manual&&laneAutoSelf!=0&&LaneOccupied(laneAutoSelf,0);
         int waiting=PreviewAlly;
-        string key=waiting+"/"+BeforeStart+"/"+String.Join(",",lanePicks)+"/"+String.Join(",",laneDetected)+"/"+scanOn+"/"+laneAutoSelf+"/"+(self!=null)+"/"+(autoHero&&hudOn)+"/"+showOnGame;
+        var step=RoleMoment(s);
+        bool afterLane=s>=480&&ClockReady;
+        string key=afterLane+"/"+(int)step+"/"+waiting+"/"+BeforeStart+"/"+String.Join(",",lanePicks)+"/"+String.Join(",",laneDetected)+"/"+scanOn+"/"+laneAutoSelf+"/"+(self!=null)+"/"+(autoHero&&hudOn)+"/"+showOnGame;
         if(key==laneKey)return;
         laneKey=key;
         int n=0;
@@ -93,7 +96,16 @@ namespace LaneCoach {
             waiting>0?"예상 아군  "+LaneName(waiting)+"  ·  출발 후 교환 결과를 다시 확인해요.":
             n==4?(showOnGame?"출발 배정 기준 · 로밍 중이면 영웅을 눌러 바꾸세요.":"Ctrl+F10으로 게임 위에 상대법을 켤 수 있어요."):
             ScanEnabled?(BeforeStart?"라인 교환 대기 · 짚라인 출발 후 상대를 확인해요.":"상단 초상화 확인 중 · 빈칸은 직접 선택할 수 있어요."):"빈칸을 눌러 내 라인의 영웅을 고르세요.";
+        Txt("LaneTitle").Text=step==RoleStep.None?"라인전 분석":"역할별 운영";
+        if(afterLane&&!duplicate&&step==RoleStep.None)
+            Txt("LanePrompt").Text="‘나’ 칸에서 영웅을 고르면 역할별 행동을 알려 드려요.";
         lanePlan=duplicate?null:laneBook.Compare(LaneId(0),LaneId(1),LaneId(2),LaneId(3));
+        if(step!=RoleStep.None){
+            PaintRolePanel(step);
+            if(PickingLane)RefreshLanePicker();
+            return;
+        }
+        for(int i=0;i<3;i++)laneTitles[i].Text=laneLabels[i];
         int target=lanePlan==null?0:lanePlan.Target;
         Txt("LaneTarget").Text=target!=0?(LaneId(2)==0||LaneId(3)==0?"상대   ":"먼저 노릴 상대   ")+LaneName(target):"";
         Txt("LanePlanTitle").Text=target==0?"라인전 기본기":n==4?"우리 조합 운영법":"선택한 영웅 기준";

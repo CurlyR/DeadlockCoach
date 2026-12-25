@@ -130,8 +130,11 @@ namespace LaneCoach {
         queues.Remove(PlayMode.Unknown);
         active.Remove(PlayMode.Unknown);
         bool scoreboard=ui.Any(a=>Round.IsMatch(a.Text))&&words.Overlaps(new[]{"총라운드시간","totalroundtime"});
-        bool brawl=round||scoreboard||draftOrdinal&&(draftTitle||roundStarts)||
-            draftTitle&&roundStarts||new[]{items,choice,roll,remaining,skip}.Count(v=>v)>=2;
+        // Regular Broker offers also show reroll, remaining and skip.
+        // Do not let those controls switch a lane game to Street Brawl.
+        bool broker=ui.Any(a=>DraftReader.BrokerTitle(a.Text));
+        bool brawl=round||scoreboard||roundStarts&&(draftTitle||draftOrdinal)||
+            !broker&&(draftOrdinal&&draftTitle||(items||choice)&&new[]{items,choice,roll,remaining,skip}.Count(v=>v)>=2);
         if(archive&&queues.Count==0)return null;
         bool result=words.Overlaps(new[]{"victory","defeat","victorious","defeated","승리","패배","매치승리","매치패배","wonmatch","lostmatch"});
         bool again=words.Contains("playagain")||words.Contains("다시플레이");

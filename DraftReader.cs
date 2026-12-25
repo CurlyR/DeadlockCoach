@@ -71,6 +71,7 @@ namespace LaneCoach {
         @"^(?:allitems|brows[e]?builds|builds|quickbuy|sellitems?|inventory|corruptanitem|모든아이템|전체아이템|빌드탐색|빠른구매|아이템판매|보관함|아이템타락)$");
     static readonly Regex BrokerAnchor=new Regex(
         @"^(?:(?:the)?broker(?:'?soffer)?|(?:브로커|암상인)(?:의제안)?)$");
+    internal static bool BrokerTitle(string text){return BrokerAnchor.IsMatch(text);}
     static Candidate Match(Label title,Dictionary<string,uint> names){
         uint id;
         string key=title.Text;
@@ -98,7 +99,7 @@ namespace LaneCoach {
         var parts=labels.Where(l=>l.Text.Length>0&&l.H>=.010&&l.H<.18).Take(131).ToArray();
         if(parts.Length>130||parts.Any(l=>ShopAnchor.IsMatch(l.Text)))return null;
         if(frame==null)frame=new FrameIcons(crop,names);
-        bool brokerTitle=parts.Any(l=>BrokerAnchor.IsMatch(l.Text));
+        bool brokerTitle=parts.Any(l=>BrokerTitle(l.Text));
         if(brokerTitle&&brokers==null)return null;
         bool specific=parts.Any(l=>DraftAnchor.IsMatch(l.Text));
         bool brawl=specific||parts.Any(l=>l.Text=="아이템선택"||l.Text=="selectitems");
@@ -192,31 +193,43 @@ namespace LaneCoach {
         for(int i=0;i<3;i++)ReadRewards(result,parts,crop,names,i,.5+(i-1)*step,i==1?.435:.77,step);
         return result;
     }
-    internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers=null){
+    // Avoid extra OCR sizes and seasonal icon searches on ordinary play
+    // frames. The logo is stylized and can disappear even on a valid offer.
+    internal static bool BrokerCue(Label[] parts,Dictionary<string,uint> names,HashSet<uint> brokers){
+        if(parts.Length>130||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return false;
+        foreach(var p in parts){
+            uint id;
+            if(BrokerTitle(p.Text)||WheelButton.IsMatch(p.Text)||
+                names.TryGetValue(p.Text,out id)&&brokers.Contains(id))return true;
+        }
+        return false;
+    }
+    internal DraftRead Image(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers=null,bool lane=false){
         if(crop==null||crop.Width<400||crop.Height<200)return null;
         int width=Math.Min(1480,Math.Max(1140,crop.Width));
-        Label[] primary,other=null;
+        Label[] primary=ReadAt(crop,width),other=null;
+        if(lane&&brokers!=null&&!BrokerCue(primary,names,brokers))brokers=null;
         var frame=new FrameIcons(crop,names);
-        var first=ReadAt(crop,width,names,brokers,frame,out primary);
+        var first=WithRollCount(Parse(primary,names,crop,brokers,frame),primary);
         if(first!=null||brokers==null)return first;
         // Prefer all three items at either scale over a partial observation.
         // Two reads of the same captured frame are still only one vote.
         if(width!=1140){
-            var second=ReadAt(crop,1140,names,brokers,frame,out other);
+            other=ReadAt(crop,1140);
+            var second=WithRollCount(Parse(other,names,crop,brokers,frame),other);
             if(second!=null)return second;
         }
         if(primary.Any(p=>ShopAnchor.IsMatch(p.Text))||other!=null&&other.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
         return CoveredWheel(primary,crop,names,brokers,frame)??(other==null?null:CoveredWheel(other,crop,names,brokers,frame))??
             RecoverHeadings(crop,names,brokers,primary,other,frame);
     }
-    DraftRead ReadAt(Bitmap crop,int width,Dictionary<string,uint> names,HashSet<uint> brokers,FrameIcons frame,out Label[] parts){
+    Label[] ReadAt(Bitmap crop,int width){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);
         using(var reduced=new Bitmap(crop,width,height)){
             var result=ocr.Recognize(reduced);
             // Without legible prompts all three icons can help an already
             // confirmed brawl. They cannot trigger a switch into brawl.
-            parts=result==null?new Label[0]:Labels(result,width,height).ToArray();
-            return WithRollCount(Parse(parts,names,crop,brokers,frame),parts);
+            return result==null?new Label[0]:Labels(result,width,height).ToArray();
         }
     }
  }
@@ -301,7 +314,7 @@ namespace LaneCoach {
  }
  static partial class GameClock {
     static readonly DraftReader draftOcr=new DraftReader();
-    internal static DraftRead ReadDraft(Dictionary<string,uint> names,HashSet<uint> brokers,bool probe){
+    internal static DraftRead ReadDraft(Dictionary<string,uint> names,HashSet<uint> brokers,bool probe,bool lane=false){
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr game=ForegroundGame();
@@ -322,7 +335,14 @@ namespace LaneCoach {
             int top=(int)(rc.B*.16),height=(int)(rc.B*.84)-top;
             using(var crop=ReadPart(game,origin.X+(rc.R-width)/2,origin.Y+top,width,height)){
                 if(GetForegroundWindow()!=game)return null;
-                var result=draftOcr.Image(crop,names,brokers);
+                var result=draftOcr.Image(crop,names,brokers,lane);
+                // The wheel itself is shared. During a mode transition a
+                // visible Brawl score strip vetoes regular-game statistics.
+                if(lane&&result!=null&&result.Broker&&GetForegroundWindow()==game){
+                    var strip=BrawlHud.ScoreBox(rc.R,rc.B);
+                    using(var score=ReadPart(game,origin.X+strip.X,origin.Y+strip.Y,strip.Width,strip.Height))
+                        if(BrawlHud.CroppedRound(score,rc.B)>0)return null;
+                }
                 return GetForegroundWindow()==game?result:null;
             }
         }catch(Exception){return null;}

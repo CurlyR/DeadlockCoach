@@ -216,7 +216,8 @@ namespace LaneCoach {
     }
     void PositionOverlay(OverlayLayout layout,double scale,int laneTime=-1){
         var bounds=layout.Bounds;
-        bool notice=ShowLaneNotice(laneTime);
+        bool laneNotice=ShowLaneNotice(laneTime);
+        bool notice=laneNotice||TryRoleNotice(laneTime);
         var laneBox=D.Rectangle.Empty;
         laneStrip.Visibility=notice?Visibility.Visible:Visibility.Collapsed;
         if(notice){
@@ -224,7 +225,7 @@ namespace LaneCoach {
             laneBox=new D.Rectangle(layout.Card.Left,layout.Card.Top-height-4,layout.Card.Width,height);
             bounds=D.Rectangle.Union(bounds,laneBox);
             laneStrip.Opacity=mapSettings[2]/100.0;
-            PaintLaneNotice(laneTime);
+            if(laneNotice)PaintLaneNotice(laneTime);
         }
         PositionUltimateStrip(layout,laneTime,ref bounds);
         if(notice)PositionPart(laneStrip,laneBox,bounds);

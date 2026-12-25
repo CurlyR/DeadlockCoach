@@ -21,6 +21,7 @@ namespace LaneCoach {
  partial class Coach {
     const string BrokerMap="https://www.reddit.com/r/DeadlockTheGame/comments/1yrdhob/all_broker_locations_christmas_2026_update/";
     readonly List<BrokerItem> brokerItems=new List<BrokerItem>();
+    readonly Dictionary<uint,int> brokerTiers=new Dictionary<uint,int>();
     readonly List<BrokerItem> brokerSelected=new List<BrokerItem>();
     readonly uint[] brokerClaims=new uint[5];
     readonly Button[] brokerStages=new Button[5];
@@ -34,6 +35,42 @@ namespace LaneCoach {
     bool BrokerClaimed(int tier){return tier>=1&&tier<=4&&brokerClaims[tier]!=0;}
     int BrokerHeroId{get{return brokerHero.SelectedIndex<=0?0:builds[brokerHero.SelectedIndex-1].Id;}}
     Figure BrokerStat(BrokerItem item){return stats.Item(BrokerHeroId,item.Id);}
+    int BrokerOfferTier(uint[] ids){
+        if(ids==null||ids.Length!=3||ids[0]==ids[1]||ids[1]==ids[2]||ids[0]==ids[2])return 0;
+        int tier,second,third;
+        return brokerTiers.TryGetValue(ids[0],out tier)&&brokerTiers.TryGetValue(ids[1],out second)&&
+            brokerTiers.TryGetValue(ids[2],out third)&&tier==second&&tier==third?tier:0;
+    }
+    sealed class BrokerChoice {
+        public int Index=-1,Hero;
+        public readonly Figure[] Rates=new Figure[3];
+    }
+    BrokerChoice BestBroker(uint[] ids,int heroId){
+        var choice=new BrokerChoice();
+        if(BrokerOfferTier(ids)==0)return choice;
+        // Compare the same population for all three offers, in the active
+        // regular queue. A sparse hero sample changes the whole comparison.
+        var book=stats;
+        if(heroId>0){
+            choice.Hero=heroId;
+            for(int i=0;i<3;i++){
+                var f=book.Item(heroId,ids[i]);
+                if(f==null||f.Count<50){choice.Hero=0;break;}
+                choice.Rates[i]=f;
+            }
+        }
+        if(choice.Hero==0)for(int i=0;i<3;i++)choice.Rates[i]=book.Item(0,ids[i]);
+        if(choice.Rates.Any(f=>f==null))return choice;
+        // Compare exact win fractions before rounding the displayed percent.
+        // Prefer more observations on a tie, then keep the first offer.
+        choice.Index=0;
+        for(int i=1;i<3;i++){
+            var a=choice.Rates[i];var b=choice.Rates[choice.Index];
+            long diff=(long)a.Wins*b.Count-(long)b.Wins*a.Count;
+            if(diff>0||diff==0&&a.Count>b.Count)choice.Index=i;
+        }
+        return choice;
+    }
     static Button BrokerButton(string title,Action act){
         var b=new Button{Content=title,Padding=new Thickness(4,3,4,3),Height=40,Margin=new Thickness(3,0,3,0),
             Background=B("203438"),BorderBrush=B("344E4C")};
@@ -41,8 +78,10 @@ namespace LaneCoach {
         return b;
     }
     void InitBroker(){
-        foreach(var line in ResourceText("broker.tsv").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))
-            brokerItems.Add(new BrokerItem(line));
+        foreach(var line in ResourceText("broker.tsv").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+            var item=new BrokerItem(line);
+            brokerItems.Add(item);brokerTiers.Add(item.Id,item.Tier);
+        }
         Bind("BrokerBtn",()=>OpenBroker(CurrentHero??pickedHero));
         Bind("BuildBroker",()=>OpenBroker(displayHero??CurrentHero));
         var body=Get<StackPanel>("BrokerBody");
@@ -83,7 +122,7 @@ namespace LaneCoach {
         Add(guide,legend,1);
         brokerOrder=BrokerButton("",delegate{brokerSort=(brokerSort+1)%3;ShowBrokerList();});
         brokerOrder.Height=34;brokerOrder.Foreground=green;
-        brokerOrder.ToolTip="목록을 코치 등급 → 승률 → 획득 비중 순으로 정렬해요. 아래 후보 비교는 코치 등급 순이에요.";
+        brokerOrder.ToolTip="목록을 코치 등급 → 승률 → 획득 비중 순으로 정렬해요. 아래 후보는 선택한 순서로 보여줘요.";
         Add(guide,brokerOrder,2);
         body.Children.Add(guide);
         brokerGrid=new WrapPanel{Height=264};
@@ -91,6 +130,8 @@ namespace LaneCoach {
         var compare=Row(-1,394,138);
         compare.Height=52;
         brokerCompare=Text("",18,B("F4F2E9"),true);
+        brokerCompare.ToolTip="세 후보 중 실제 승률이 가장 높은 아이템을 추천해요. 승률이 같으면 획득 건수가 많은 쪽을 우선해요.\n"+
+            "선택한 영웅의 획득 기록이 하나라도 50건 미만이면 세 후보 모두 같은 모드의 전체 영웅 통계로 비교해요.";
         Add(compare,brokerCompare,0);
         brokerUndo=BrokerButton("",delegate{brokerClaims[brokerTier]=0;ShowBrokerList();});
         brokerUndo.Foreground=gold;
@@ -185,20 +226,26 @@ namespace LaneCoach {
         brokerUndo.Content=claim==null?"":claim.Name+" 획득   ·   기록 취소";
         brokerReset.IsEnabled=brokerSelected.Count!=0;
         bool example=brokerSelected.Count==0;
-        var cards=example?stage.Take(3).ToList():brokerSelected.OrderByDescending(BrokerScore).ToList();
-        bool best=cards.Count>=2&&BrokerScore(cards[1])>=0&&BrokerScore(cards[0])>BrokerScore(cards[1]);
-        brokerCompare.Text=example?(best?"통계 상위 예시":"아이템 예시")+"   ·   실제 후보는 게임에서 확인하세요":
-            "내 후보 "+cards.Count+"개   ·   "+(best?"코치 점수가 높은 순서예요":"효과와 무작위 불이익을 함께 확인하세요");
+        var cards=example?stage.Take(3).ToList():brokerSelected;
+        var choice=cards.Count==3&&!example?BestBroker(cards.Select(i=>i.Id).ToArray(),BrokerHeroId):null;
+        if(example)brokerCompare.Text="아이템 예시   ·   실제 후보는 게임에서 확인하세요";
+        else if(choice==null)brokerCompare.Text="내 후보 "+cards.Count+"개   ·   세 개를 모두 고르면 승률이 가장 높은 아이템을 추천해요";
+        else if(choice.Index<0)brokerCompare.Text="추천 보류   ·   "+StatsModeLabel+" 전체 영웅의 획득 기록이 없는 후보가 있어요";
+        else{
+            int best=choice.Index;
+            string cohort=DraftWho(choice.Hero);
+            if(choice.Hero!=BrokerHeroId)cohort+=" (영웅별 표본 부족)";
+            brokerCompare.Text="추천   "+cards[best].Name+"   "+choice.Rates[best].Rate+"    ·    "+StatsModeLabel+" "+cohort;
+        }
         brokerCards.Children.Clear();
-        foreach(var item in cards)
-            brokerCards.Children.Add(BrokerCard(item,!example&&best&&cards[0]==item));
+        for(int i=0;i<cards.Count;i++)
+            brokerCards.Children.Add(BrokerCard(cards[i],choice==null?BrokerStat(cards[i]):choice.Rates[i],choice!=null&&choice.Index==i));
     }
-    Border BrokerCard(BrokerItem item,bool first){
-        var f=BrokerStat(item);
+    Border BrokerCard(BrokerItem item,Figure f,bool first){
         var body=new StackPanel();
         var title=Row(-1,102);title.Height=30;
         Add(title,Text(item.Name,19,B("FAF5EA"),true),0);
-        var grade=Text((first?"후보 1위   ":"")+(f==null?"—":f.Grade),17,GradeBrush(f),true);
+        var grade=Text(first?"승률 1위":f==null?"—":f.Grade,17,first?green:GradeBrush(f),true);
         grade.HorizontalAlignment=HorizontalAlignment.Right;
         Add(title,grade,1);
         body.Children.Add(title);

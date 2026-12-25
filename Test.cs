@@ -328,7 +328,7 @@ namespace LaneCoach{
         Assert(ReadTime("05:12")==312&&ReadTime("530")==330&&ReadTime("2:78")==-1,"input");
         Shot("home");
         CheckBuildGuide();CheckHeroGuide();CheckLaneAnalysis();CheckLanePanel();CheckUltimateEye();CheckUltimateTracker();CheckTopBar();
-        CheckStats();CheckBrokerTiming();
+        CheckStats();CheckBrokerTiming();CheckBrokerRates();CheckLaneBroker();CheckRoleActions();
         CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
         CheckDraftRewards();CheckDraftEnhanced();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();
         CheckMapBuffers();CheckScanBudget();CheckModeRead();CheckMatchModes();CheckBrawlCoach();CheckBrawlHud();CheckBrawlRematch();CheckBrokerContrast();CheckBrawlPreparation();CheckInvestment();

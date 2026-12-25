@@ -38,6 +38,9 @@ jobs:
             throw "Set AssemblyVersion in Coach.cs to $version before tagging."
           }
 
+      - name: Verify the build list was reviewed for this release
+        run: ./maintenance/review-gallery.ps1 -Verify
+
       - name: Run the tests and build the standalone EXE
         run: |
           ./build.ps1 -Test

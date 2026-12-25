@@ -23,6 +23,7 @@ namespace LaneCoach {
         return SameChoices(a,b)&&a.RewardKey()==b.RewardKey();
     }
     void DropDraftSignal(){
+        ClearLaneBroker();
         pendingDraft=liveDraft=coveredDraft=null;pendingAt=-100;
         draftEpoch++;nextDraft=0;
         if(draftOverlay!=null&&draftOverlay.IsVisible)draftOverlay.Hide();
@@ -35,6 +36,11 @@ namespace LaneCoach {
         else if(BrowsingDraft)PaintDraft();
     }
     void AcceptDraft(DraftRead read,double at,double received=-1){
+        if(read!=null&&read.Broker&&LaneBrokerMode){
+            ClearLiveDraft();
+            AcceptLaneBroker(read,at,Math.Max(at,received));return;
+        }
+        if(pendingBrokerOffer!=null)ClearLaneBroker();
         if(read==null||draftMode.SelectedIndex>=2||(!DraftActive&&(!AutoMode||!read.Brawl||!read.Specific||
             read.Broker||read.Ids.All(brokerDraftIds.Contains)))){
             ClearLiveDraft();return;
@@ -83,6 +89,7 @@ namespace LaneCoach {
         RefreshDraft(false);
     }
     void BreakWindowReads(bool active){
+        ClearLaneBroker();
         heroSignal.BreakSequence();roundVote=0;nextHeroScan=nextDraft=nextDraftSweep=0;BreakModeReads();
         if(active&&DraftActive)ShowSkillReminder(12);
     }
@@ -94,26 +101,33 @@ namespace LaneCoach {
             if(BrowsingDraft)PaintDraft();
         }
         if(BrowsingDraft&&DraftHeroId!=draftHeroId)PaintDraft();
-        bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!tabHeld;
+        bool lane=LaneBrokerMode;
+        bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&(draftMode.SelectedIndex<2||lane)&&!tabHeld;
+        if(pendingBrokerOffer!=null&&(!eligible||!lane||now-brokerResponse>1.8))ClearLaneBroker();
         if(eligible&&draftHeld&&!draftEditing)ApplyDraft(null);
         if(!eligible||(pendingDraft!=null||coveredDraft!=null)&&now-lastDraftResponse>1.8)ClearLiveDraft();
         // Stagger large scans during ordinary play. Never stall a Brawl,
         // a pending choice or recovery from a tooltip.
-        bool defer=modeBusy&&pendingDraft==null&&coveredDraft==null&&StableLanes(now);
+        bool offers=pendingDraft!=null||coveredDraft!=null||pendingBrokerOffer!=null;
+        bool defer=modeBusy&&!offers&&StableLanes(now);
         if(eligible&&!draftBusy&&!defer&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
-            var brokerIds=DraftActive?brokerDraftIds:null;
+            var mode=CurrentMode;
+            var brokerIds=DraftActive||lane?brokerDraftIds:null;
             // While fighting, check only the small central prompt area.
             // Periodic full reads cover unusual layouts and UI languages.
-            bool probe=DraftPrompt.Probe(now,DraftActive,pendingDraft!=null||coveredDraft!=null,ref nextDraftSweep);
-            nextDraft=now+(pendingDraft!=null?.40:DraftActive?.70:clock.FreshAt(now)?3.0:1.7);
+            bool probe=DraftPrompt.Probe(now,DraftActive,offers,ref nextDraftSweep);
+            // Reuse the small prompt probe while a Broker offer may be
+            // available. Never schedule a parallel full-screen OCR worker.
+            bool watchBroker=lane&&(!clock.FreshAt(now)||clock.Time(now)>=BrokerInterval-30);
+            nextDraft=now+(offers?.40:DraftActive?.70:watchBroker?1.0:clock.FreshAt(now)?3.0:1.7);
             ThreadPool.QueueUserWorkItem(delegate{
-                var sample=GameClock.ReadDraft(draftNames,brokerIds,probe);
+                var sample=GameClock.ReadDraft(draftNames,brokerIds,probe,lane);
                 if(closing)return;
                 win.Dispatcher.BeginInvoke(new Action(delegate{
                     draftBusy=false;
-                    if(closing||gen!=clock.Generation||epoch!=draftEpoch||version!=framesVersion||
+                    if(closing||gen!=clock.Generation||epoch!=draftEpoch||version!=framesVersion||mode!=CurrentMode||
                        !hudOn||!foreground||tabHeld||(Blocking&&!BrowsingDraft)||Now-now>1.6)return;
                     AcceptDraft(sample,now,Now);
                 }));
@@ -122,7 +136,8 @@ namespace LaneCoach {
         // Counter hints on Tab are independent of minimap recognition.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
         bool preparing=canDraw&&eligible&&BrawlPreparing(now);
-        if(preparing&&!draftEditing&&(liveDraft!=null||coveredDraft!=null))DisplayDraft(client,liveDraft??coveredDraft);
+        if(canDraw&&eligible&&lane&&LaneBrokerShowing)DisplayLaneBroker(client);
+        else if(preparing&&!draftEditing&&(liveDraft!=null||coveredDraft!=null))DisplayDraft(client,liveDraft??coveredDraft);
         else if(preparing)DisplayBrawlStrip(client,now);
         else if(canDraw&&tabHeld&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){

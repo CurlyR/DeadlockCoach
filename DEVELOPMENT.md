@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 브로커 승률 추천과 라인전 이후 행동 · v1.14.7
+
+- `LaneBroker.cs`와 `DraftLive.cs`는 일반전·랭크전, 자동 모드에서 큐를 놓쳤지만 경기 시계가 연결된 경우에 기존 선택 판독을 공유합니다. 자동 모드에서 큐가 미확인일 때는 일반전 통계를 표시합니다. 난투 점수판이 보이면 일반전 판독을 버립니다. 리롤과 건너뛰기 문구만으로 난투에 진입하지 않습니다. 난투 선택 기록과 브로커 획득 여부는 변경하지 않습니다.
+- `Broker.cs`에서 같은 입고 단계 세 후보의 실제 승률을 반올림 전에 비교합니다. 영웅별 획득 건수가 셋 모두 50건 이상이면 해당 영웅, 아니면 세 후보 모두 현재 모드의 전체 영웅 기준입니다. 동률이면 건수가 많은 쪽, 그다음 화면 순서입니다. 비교 대상 중 통계가 비어 있으면 추천하지 않습니다.
+- `RoleActions.cs`는 8분부터 나의 직접 선택 또는 현재 자동 판독을 사용합니다. 12·20·30분에 기본 행동을 바꿉니다. 팀 영혼이 적보다 5% 이상 적을 때, 확인된 보스 재등장 45초 전부터, 10분부터 5분 주기의 단지·다리 시간 전후 45초에는 순서대로 별도 행동을 적용합니다. 건물 파괴나 운반자 위치를 추정하지 않습니다. `Overlay.cs`는 기존 라인 안내 자리를 재사용하고 우선 경고 중에는 숨깁니다.
+- `BrokerRateTests.cs`, `LaneBrokerTests.cs`, `RoleActionTests.cs`는 승률 비교·모드 전환·가림·6개 역할의 7가지 상황을 검사합니다. 기존 `COACH_TOOLTIP_SAMPLE`에서는 공통 후보 영역과 실제 난투 점수판을 따로 확인합니다.
+
 ## 길거리 난투 강화 아이템과 설명창 · v1.14.6
 
 - `DraftEnhanced.cs`는 짧은 한글 강화 표시의 화살표 안쪽까지 검사합니다. `DraftHeadings.cs`는 강화 후보의 이름 옆에 붙는 회색 테두리를 제외하고, 한글 2~4음절 이름에서는 초성·중성·종성 중 하나만 다른 유일한 후보를 아이콘과 대조합니다. 서로 다른 위치의 제목은 섞지 않습니다.
@@ -168,7 +175,7 @@
 ### 입고와 획득 기록
 
 - `Broker.cs`는 **다가오는 목표 → 브로커 가이드**와 영웅 빌드 창의 **브로커**에서 엽니다. `broker.tsv`의 67개 항목은 입고 단계별로 14·16·19·18개입니다. 마지막 필드의 아이템 ID로 통계를 연결합니다. [Valve 행사 공지](https://steamcommunity.com/games/1422450/announcements/detail/675140507765047884), [아이템 효과와 패치 변경 내역](https://maxdps.com/deadlock/patch-notes/unlisted), [위치 지도](https://www.reddit.com/r/DeadlockTheGame/comments/1yrdhob/all_broker_locations_christmas_2026_update/)를 참고하세요.
-- 플레이어가 게임에서 받은 제안 세 개를 직접 고릅니다. **획득 기록**과 취소는 해당 단계의 알림을 제어합니다. 이 기록은 메모리에만 두고 새 경기에서 초기화합니다. 영혼 잔액, 일반 상점 목표, 빠른 구매 순서는 그대로 둡니다.
+- v1.14.7부터 실제 게임 안에서는 세 제안을 자동으로 비교합니다. 가이드 안에서는 플레이어가 게임에서 받은 제안 세 개를 직접 고릅니다. **획득 기록**과 취소는 해당 단계의 알림을 제어합니다. 이 기록은 메모리에만 두고 새 경기에서 초기화합니다. 영혼 잔액, 일반 상점 목표, 빠른 구매 순서는 그대로 둡니다.
 - `BrokerTiming.cs`는 경기 시계를 기준으로 420·840·1,260·1,680초 각각 30초 전부터 35초 후까지 큰 창과 오버레이에 알립니다. 시계 정지, 자동 시계의 오래된 판독, 위험·복귀·저체력, 균열·수정 착지 등의 우선 안내가 있거나 해당 단계 획득을 기록하면 생략합니다. 알림 구간 밖에서도 가이드가 열립니다.
 - **자동**은 한국 시간 2026년 12월 23일 06:54:34 이상, 26일 17:00 미만에 동작합니다. 종료 시각은 코치가 정한 임시 기준이며 서버 운영 종료는 [공식 발표에서 크리스마스 무렵으로만 예고](https://deadlock.wiki/Update%3ADecember_22%2C_2026)됐습니다. `%LOCALAPPDATA%/DeadlockCoach/HUD/broker-alerts.txt`에 저장하는 `auto`, `on`, `off` 설정은 알림에만 적용합니다. 실제 운영 기간이 변경되면 알림 기준과 아래 통계 집계 범위를 별도로 검토하세요.
 
@@ -336,6 +343,8 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 배포 전 확인
 
+- [ ] 매 버전 [디시 원문 150435번](https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435)을 다시 읽고 [빌드 확인 절차](AGENTS.md)를 따릅니다. `maintenance/review-gallery.ps1`은 갱신일과 번호·순서·작성자·지역·유형을 확인합니다. `-Record`로 새 버전의 확인 기록을 갱신합니다. GitHub Actions는 버전과 목록의 일치 여부를 검사합니다. 원문 조회는 배포 준비 시 수행하며 게임 실행 중에는 조회하지 않습니다.
+
 - [ ] 출발 전 예상 아군과 수동 선택 시 문구 숨김을 확인합니다. 대기 중 라인 교체 후 00:00을 넘기면 이전 결과를 버리고, 새 표본을 두 번 확인한 뒤 상대와 운영법이 나타나는지 검사합니다.
 - [ ] `TopBarTests.cs`와 실제 경기 화면에서 세 쌍의 첫 배정, 출발 후 초상화 재배치와 수동 선택 유지, 한 칸 수동 수정과 자동 인식 복귀, 조합 초기화를 점검합니다. Tab, Alt+Tab, 난투 전환 후 이전 화면의 궁극기 상태가 남지 않아야 합니다.
 - [ ] `UltimateEyeTests.cs`와 `UltimateTrackerTests.cs`로 눈 표시와 원호 추정을 검사합니다. 07:59와 08:00에 게임 위 궁극기 표시 대상, 전체·끔 전환, 전원 미확인 시 숨김을 확인합니다. 조건부 궁극기에 초 단위 예측이 붙지 않는지 확인하세요.
@@ -380,16 +389,19 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.6` 다음 수정 버전을 `v1.14.7`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.7.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.7` 다음 수정 버전을 `v1.14.8`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.8.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
-git add -- Coach.cs
+./maintenance/review-gallery.ps1 -ArticlePath $article -Record
+./maintenance/review-gallery.ps1 -Verify
+./build.ps1 -Test
+git add -- Coach.cs maintenance/build-review.json
 git diff --cached
-git commit -m "Release v1.14.7"
+git commit -m "Release v1.14.8"
 git push origin main
-git tag -a v1.14.7 -m "Deadlock Coach v1.14.7"
-git push origin v1.14.7
+git tag -a v1.14.8 -m "Deadlock Coach v1.14.8"
+git push origin v1.14.8
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

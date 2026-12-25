@@ -85,7 +85,10 @@ namespace LaneCoach {
             c.BreakTopBar();c.PaintLanePanel(151);c.PositionOverlay(layout,1,151);
             Assert(c.ultLabels.All(t=>t.Text=="미확인")&&c.ultStrip.Visibility==Visibility.Collapsed,"no stale cooldowns on focus loss");
             c.AcceptTop(first,480,c.Now-.5);c.AcceptTop(first,480,c.Now);c.PositionOverlay(layout,1,480);
-            Assert(c.ultStrip.Visibility==Visibility.Visible&&c.ultGrid.Columns==3&&c.laneStrip.Visibility==Visibility.Collapsed,"eight minute handoff");
+            Assert(c.ultStrip.Visibility==Visibility.Visible&&c.ultGrid.Columns==3&&!c.ShowLaneNotice(480)&&
+                c.laneStrip.Visibility==Visibility.Visible&&c.laneStripHead.Text.Contains(c.lessons[7].Role)&&
+                Canvas.GetTop(c.ultStrip)+c.ultStrip.Height<Canvas.GetTop(c.laneStrip),
+                "at eight minutes all ultimates sit above role actions, with lane tactics retired");
             var covered=TestLineup(17,18,35,58,7,84,79,78,72,67,0,11);
             c.AcceptTop(covered,480,c.Now);
             Assert(c.ultLabels[4].Text=="미확인"&&c.LaneId(2)==27,"keep assigned hero but hide obscured status");
