@@ -326,7 +326,7 @@ namespace LaneCoach {
     void PollAutoEvents(double now){
         if((!autoEvents&&!deathPlan)||!hudOn||!foreground||!ClockReady||eventBusy||now<nextEvent)return;
         bool detail=tabHeld||GetAsyncKeyState(0x12)<0;
-        var area=map;bool usable=!mapPaused&&!badLayout;
+        var area=Radar;bool usable=!mapPaused&&!badLayout;
         int gen=clock.Generation,frames=framesVersion,version=eventVersion,s=clock.Time(now);
         bool clocked=autoEvents&&s>=15;
         eventBusy=true;nextEvent=now+(detail?.32:.55);

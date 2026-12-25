@@ -9,7 +9,7 @@ namespace LaneCoach {
  // heading nor the yellow/green side determines whether the map is aligned.
  static class MapGuard {
     // Read half of the 420-unit reference grid in each direction.
-    const int N=210;
+    const int N=210,MaxBlob=1200;
     const byte Enemy=1,Home=2,Middle=3,Lime=4,Yellow=5;
     struct Blob {
         public int Area,Kind;
@@ -23,15 +23,15 @@ namespace LaneCoach {
         if(r>192&&g>160&&r>=g&&b<g-80)return Yellow;
         return 0;
     }
-    static byte[] Mask(Bitmap map){
-        var mask=new byte[N*N];
+    static byte[] Mask(Bitmap map,MapBuffers work){
+        var mask=work.Mask(N*N);
         int w=map.Width,h=map.Height;
-        var row=new byte[w*4];
+        var row=work.Pixels(w*4);
         var bits=map.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
         try{
             for(int y=1;y<N-1;y++){
                 int sy=(2*y+1)*h/(2*N);
-                Marshal.Copy(IntPtr.Add(bits.Scan0,sy*bits.Stride),row,0,row.Length);
+                Marshal.Copy(IntPtr.Add(bits.Scan0,sy*bits.Stride),row,0,w*4);
                 for(int x=1;x<N-1;x++){
                     int i=4*((2*x+1)*w/(2*N));
                     mask[y*N+x]=Mark(row[i+2],row[i+1],row[i]);
@@ -40,9 +40,8 @@ namespace LaneCoach {
         }finally{map.UnlockBits(bits);}
         return mask;
     }
-    static List<Blob> Locate(byte[] mask){
+    static List<Blob> Locate(byte[] mask,int[] queue){
         var blobs=new List<Blob>();
-        var queue=new int[1200];
         for(int i=N;i<N*N-N;i++){
             int kind=mask[i];
             if(kind<Enemy||kind>Middle)continue;
@@ -52,7 +51,7 @@ namespace LaneCoach {
                 int p=queue[k];sx+=p%N;sy+=p/N;
                 for(int dy=-N;dy<=N;dy+=N)for(int j=p+dy-1;j<=p+dy+1;j++){
                     if(mask[j]!=kind)continue;
-                    if(n==queue.Length)return null;
+                    if(n==MaxBlob)return null;
                     queue[n++]=j;mask[j]|=128;
                 }
             }
@@ -95,9 +94,29 @@ namespace LaneCoach {
         }
     }
     public static int Inspect(Bitmap map){
+        Rectangle ignored;
+        return Inspect(map,out ignored);
+    }
+    public static int Inspect(Bitmap map,out Rectangle adjustment){
+        adjustment=Rectangle.Empty;
         if(map==null||map.Width<180||map.Width>4096||Math.Abs(map.Width-map.Height)>4)return 0;
-        var mask=Mask(map);
-        var blobs=Locate(mask);
+        using(var work=MapBuffers.Rent())return InspectMask(Mask(map,work),work.Indices(MaxBlob),map.Width,out adjustment);
+    }
+    // The measured midpoints of the base arcs and the opposing lane diamonds
+    // lie slightly off the centre of the padded 420-unit reference square.
+    // Return a square relative to this crop, in physical pixels. Leave room
+    // for antialiasing and partially covered base icons on a normal map.
+    static Rectangle Correction(Blob top,Blob bottom,int width,double scale){
+        double x=(top.X+bottom.X)*.5,y=(top.Y+bottom.Y)*.5;
+        if(Math.Abs(scale-1)<.022)scale=1;
+        double dx=x-212.3*scale,dy=y-209.4*scale;
+        if(scale==1&&Math.Abs(dx)<3.5&&Math.Abs(dy)<3.5)return Rectangle.Empty;
+        int size=(int)Math.Round(width*scale);
+        return new Rectangle((int)Math.Round(width*dx/420),(int)Math.Round(width*dy/420),size,size);
+    }
+    static int InspectMask(byte[] mask,int[] queue,int width,out Rectangle adjustment){
+        adjustment=Rectangle.Empty;
+        var blobs=Locate(mask,queue);
         if(blobs==null)return 0;
         int result=0;
         foreach(var top in blobs)if(top.Kind==Enemy)
@@ -118,7 +137,10 @@ namespace LaneCoach {
             // Small calibration errors are normal. Leave a neutral band
             // between a verified default layout and a clear displacement.
             double cosine=fit.A/scale;
-            if(cosine>.992&&scale>=.89&&scale<=1.11)return 1;
+            if(cosine>.992&&scale>=.89&&scale<=1.11){
+                if(cosine>.998)adjustment=Correction(top,bottom,width,scale);
+                return 1;
+            }
             if(cosine<.966||scale<.82||scale>1.19)result=-1;
         }
         return result;

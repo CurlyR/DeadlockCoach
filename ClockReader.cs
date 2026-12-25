@@ -19,6 +19,7 @@ namespace LaneCoach
     internal sealed class ClockReader
     {
         private OcrEngine engine;
+        private readonly byte[] pixels = new byte[320 * 168 * 4];
         private static readonly double[] Thresholds = { .65, .70, .50 };
         private static readonly Regex TimePattern = new Regex(
             @"^([0-9OIil]{1,2})([:.;·•∙꞉∶。]?)([0-9OIil]{2})$", RegexOptions.CultureInvariant);
@@ -118,7 +119,6 @@ namespace LaneCoach
                 int w = Math.Max(1, (int)Math.Round(crop.Width * scale));
                 int h = Math.Max(1, (int)Math.Round(crop.Height * scale));
                 int width = w + 32, height = h + 32;
-                var pixels = new byte[w * h * 4];
                 using (var enlarged = new Bitmap(w, h, PixelFormat.Format32bppRgb))
                 {
                     using (var g = Graphics.FromImage(enlarged))
@@ -129,7 +129,7 @@ namespace LaneCoach
                     }
                     BitmapData bits = enlarged.LockBits(new Rectangle(0, 0, w, h),
                         ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-                    try { Marshal.Copy(bits.Scan0, pixels, 0, pixels.Length); }
+                    try { Marshal.Copy(bits.Scan0, pixels, 0, w * h * 4); }
                     finally { enlarged.UnlockBits(bits); }
                 }
                 int high = 0, low = 255;

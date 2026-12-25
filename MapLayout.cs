@@ -134,7 +134,7 @@ namespace LaneCoach {
         Canvas.SetLeft(v,x);Canvas.SetTop(v,y);c.Children.Add(v);
     }
     OverlayLayout RegularLayout(D.Rectangle client){
-        var p=new OverlayLayout(client,map);
+        var p=new OverlayLayout(client,Radar);
         int w=Math.Min(client.Width-12,(int)Math.Round(p.Card.Width*mapSettings[0]/100.0));
         int h=(int)Math.Round(w*66.0/392);
         int x=mapSettings[1]==1?client.Left+10:mapSettings[1]==2?client.Right-w-10:p.Map.Left+(p.Map.Width-w)/2;
@@ -156,7 +156,7 @@ namespace LaneCoach {
             Position=new Point(SlotCenterX+x*SlotScale,SlotCenterY-y*SlotScale);
             Tier=tier;Floor=floor;
         }
-        public Point At(bool flip){return flip?slotTurn.Transform(Position):Position;}
+        public Point At(bool flip){return GlyphPoint(Position,flip);}
         public string Label{get{return new[]{"소형","중형","대형"}[Tier]+(Floor==""?"":" "+Floor);}}
         public int Start{get{return 120+180*Tier;}}
         // https://deadlock.wiki/Denizens
@@ -329,7 +329,7 @@ namespace LaneCoach {
         // Dark labels must not cover other native icons in the next capture.
         var avoid=new List<Rect>();
         foreach(var location in jungle.Select(j=>j.At(flip)).Concat(
-            Enumerable.Range(0,slotSites.Length).Select(i=>SoloPosition(i,flip))))
+            slotSites.Select(s0=>GlyphPoint(s0.Center,flip))))
             avoid.Add(new Rect(location.X-6,location.Y-6,12,12));
         int remaining=detail?8:CompactMinimap?1:3;
         var recorded=Enumerable.Range(0,jungle.Length).Where(i=>CampCooling(i,s))

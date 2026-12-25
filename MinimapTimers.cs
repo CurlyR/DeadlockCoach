@@ -61,7 +61,7 @@ namespace LaneCoach {
                 watch.Reset();if(i>=5)vaults[i].Forget();continue;
             }
             bool icon=(data.Present[side]&(1<<i))!=0;
-            Point site=SoloPosition(i,flipped);
+            Point site=GlyphPoint(slotSites[i].Center,flipped);
             bool clear=!icon&&(data.Empty[side]&(1<<i))!=0&&!Covered(frame,site);
             bool restored;
             int cleared=watch.Observe(icon?1:clear?-1:0,s,stamp,out restored);

@@ -2,6 +2,14 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 미니맵 정렬과 화면 판독 최적화 · v1.14.4
+
+- `MapGuard.cs`에서 본진의 호 또는 양 팀 라인 표식의 상대 각도와 배율을 확인한 뒤 기준점의 절대 위치도 계산합니다. 회전이나 큰 확대는 보정하지 않습니다. 작은 흔들림은 무시하며 캡처 영역을 벗어나는 제안은 제외합니다.
+- `Hud.cs`는 같은 후보를 두 번 확인할 때까지 해당 화면을 표식·타이머 판정에 사용하지 않습니다. 확인 후에는 판독과 그리기가 같은 `Radar` 영역을 사용합니다. 원래 설정은 저장 상태 그대로 유지하고 포커스, 해상도, 프로필이 바뀌면 재확인합니다. 정글 탐색과 표식 중심에는 진영별 아이콘 오차를 같은 방식으로 보정합니다.
+- `MapGuardTests.cs`는 이동과 축소, 보정 중단, 음수 모니터 좌표와 100·125·150% 배율을 검사합니다. 선택 자료 `eventtest/3860275398.jpg`와 `eventtest/3860275900.jpg`가 있으면 정글 재판독과 슬롯머신 8곳의 투영 오차도 검사합니다.
+- `Match.cs`는 창·프로세스·스레드가 전부 같을 때만 최대 1초 동안 이름 확인 결과를 공유합니다. 포커스는 매번 확인합니다. 시계와 일반 맵 또는 양 팀 총액 판독이 안정적이면 모드 검사에서 점수판을 먼저 보고 12초 이상 지나면 전체 화면도 다시 읽습니다. 난투와 모드 전환 확인은 앞당긴 판독을 유지합니다.
+- 미니맵의 설정용 사본은 첫 판독과 미리보기 갱신 때만 만듭니다. `Player.cs`의 작업 배열은 동시에 접근할 경우 별도로 할당합니다. 시계·영혼 숫자 판독기는 각자의 배열을 재사용하고, 큰 OCR 영상은 작은 블록으로 전달합니다. `CheckMapBuffers`와 `CheckScanBudget`에서 크기 변경, 배열 분리, 창 전환, 난투와 전체 판독 복귀를 검사합니다.
+
 ## Tab 투자 보너스 패널 · v1.14.3
 
 - `InvestmentReader.cs`의 구간별 영혼과 누적 효과, 게이지 높이는 [클라이언트 6961의 heroes.vdata](https://github.com/SteamTracking/GameTracking-Deadlock/blob/3306fcdcd04b80a7549d2dc5828a98dfb4bb1b0f/game/citadel/pak01_dir/scripts/heroes.vdata#L645-L820)의 `m_MapModCostBonuses`를 따릅니다. 게임 업데이트 때 세 종류의 `flBonus`와 `flPercentOnGraph`를 함께 대조하세요.
@@ -358,16 +366,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.3` 다음 수정 버전을 `v1.14.4`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.4.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.4` 다음 수정 버전을 `v1.14.5`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.5.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.4"
+git commit -m "Release v1.14.5"
 git push origin main
-git tag -a v1.14.4 -m "Deadlock Coach v1.14.4"
-git push origin v1.14.4
+git tag -a v1.14.5 -m "Deadlock Coach v1.14.5"
+git push origin v1.14.5
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

@@ -31,19 +31,24 @@ namespace LaneCoach
         public static PointF[] Find(Bitmap fullMap)
         {
             if (fullMap==null || fullMap.Width<128 || fullMap.Height<128) return None;
-            byte[] pixels = new byte[Size*Size*4];
+            using (var work = MapBuffers.Rent()) return FindPortraits(fullMap,work);
+        }
+
+        static PointF[] FindPortraits(Bitmap fullMap,MapBuffers work)
+        {
+            byte[] pixels = work.Pixels(Size*Size*4);
             using(var map=new Bitmap(Size,Size,PixelFormat.Format32bppArgb)) {
                 var rect = new Rectangle(0,0,Size,Size);
                 using(var graphics = Graphics.FromImage(map)) {
                     graphics.DrawImage(fullMap,rect,0,0,fullMap.Width,fullMap.Height,GraphicsUnit.Pixel);
                 }
                 var data=map.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-                try { Marshal.Copy(data.Scan0,pixels,0,pixels.Length); }
+                try { Marshal.Copy(data.Scan0,pixels,0,Size*Size*4); }
                 finally { map.UnlockBits(data); }
             }
-            var mask = new byte[Size*Size];
+            var mask = work.Mask(Size*Size);
             int vivid=0;
-            for (int i=0; i<mask.Length; i++) {
+            for (int i=0; i<Size*Size; i++) {
                 int j=i*4, r=pixels[j+2], g=pixels[j+1], b=pixels[j];
                 if (r<137 || r-g<78 || r-b<94 || g>125 || b>119) continue;
                 // The hero badge is more saturated than lane diamonds and creeps.

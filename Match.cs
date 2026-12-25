@@ -90,6 +90,27 @@ namespace LaneCoach {
             basis=s;at=sampled=now;Synced=true;held=false;
         }
     }
+    // The .NET Framework ProcessName lookup enumerates process information.
+    // Share only the name decision, never the focus check or a process handle.
+    internal sealed class WindowOwner {
+        readonly Func<uint,bool> isGame;
+        IntPtr window;
+        uint owner,thread;
+        bool allowed;
+        double checkedAt;
+        public WindowOwner(Func<uint,bool> lookup){isGame=lookup;}
+        public bool Matches(IntPtr win,uint pid,uint tid,double now){
+            lock(this){
+                if(win==IntPtr.Zero||pid==0||tid==0){window=IntPtr.Zero;return false;}
+                if(window!=win||owner!=pid||thread!=tid||now<checkedAt||now-checkedAt>=1){
+                    window=IntPtr.Zero; // a failed lookup must invalidate the previous result
+                    allowed=isGame(pid);
+                    owner=pid;thread=tid;checkedAt=now;window=win;
+                }
+                return allowed;
+            }
+        }
+    }
     static partial class GameClock {
         [StructLayout(LayoutKind.Sequential)] struct Rect {public int L,T,R,B;}
         [StructLayout(LayoutKind.Sequential)] struct Point {public int X,Y;}
@@ -106,15 +127,20 @@ namespace LaneCoach {
             int width=(int)Math.Round(h*.058);
             return new Rectangle((w-width)/2,(int)Math.Round(h*.012),width,(int)Math.Round(h*.019));
         }
-        static IntPtr ForegroundGame(){
-            IntPtr win=GetForegroundWindow();
-            uint pid;
-            if(win==IntPtr.Zero||IsIconic(win)||GetWindowThreadProcessId(win,out pid)==0)return IntPtr.Zero;
+        static readonly WindowOwner foregroundOwner=new WindowOwner(IsGameProcess);
+        static bool IsGameProcess(uint pid){
             using(var process=Process.GetProcessById((int)pid)){
                 string name=process.ProcessName.ToLowerInvariant();
-                if(name!="deadlock" && name!="project8" && name!="citadel")return IntPtr.Zero;
+                return name=="deadlock"||name=="project8"||name=="citadel";
             }
-            return win;
+        }
+        static IntPtr ForegroundGame(){
+            IntPtr win=GetForegroundWindow();
+            uint pid=0;
+            uint tid=win==IntPtr.Zero||IsIconic(win)?0:GetWindowThreadProcessId(win,out pid);
+            if(!foregroundOwner.Matches(win,pid,tid,Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency))return IntPtr.Zero;
+            uint current;
+            return GetForegroundWindow()==win&&GetWindowThreadProcessId(win,out current)==tid&&current==pid?win:IntPtr.Zero;
         }
         internal static Rectangle ClockBox(int w,int h,Func<Rectangle,Bitmap> capture){
             var layout=Layout;

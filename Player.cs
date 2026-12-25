@@ -2,9 +2,58 @@
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace LaneCoach
 {
+    // These synchronous readers share one scratch space, never their results.
+    // An overlapping reader gets private storage instead of waiting. Don't keep
+    // a very large one-off capture (the normal 4K minimap fits in 1024²).
+    internal sealed class MapBuffers : IDisposable
+    {
+        const int MaxArea = 1024*1024;
+        static readonly MapBuffers shared = new MapBuffers();
+        static int busy;
+        byte[] pixels, mask;
+        int[] indices;
+        int pixelBytes;
+        internal readonly int[] Columns = new int[424], Dots = new int[2048];
+
+        private MapBuffers() {}
+        internal static MapBuffers Rent()
+        {
+            return Interlocked.CompareExchange(ref busy,1,0)==0 ? shared : new MapBuffers();
+        }
+        public void Dispose()
+        {
+            if (this != shared) return;
+            if (pixelBytes > 0) Array.Clear(pixels,0,pixelBytes);
+            pixelBytes = 0;
+            Interlocked.Exchange(ref busy,0);
+        }
+        // Backing arrays may be larger than the current image. Copy and scan
+        // only the requested length, and preserve each reader's own limits.
+        internal byte[] Pixels(int bytes)
+        {
+            if (bytes > 4*MaxArea) return new byte[bytes];
+            if (pixels == null || pixels.Length < bytes) pixels = new byte[bytes];
+            pixelBytes = bytes;
+            return pixels;
+        }
+        internal byte[] Mask(int length)
+        {
+            if (mask == null || mask.Length < length) mask = new byte[length];
+            else Array.Clear(mask,0,length);
+            return mask;
+        }
+        internal int[] Indices(int count)
+        {
+            if (count > MaxArea/14) return new int[count];
+            if (indices == null || indices.Length < count) indices = new int[count];
+            return indices;
+        }
+    }
+
     internal static class Player
     {
         private static readonly PointF Unknown = new PointF(-1, -1);
@@ -18,13 +67,19 @@ namespace LaneCoach
             int w = fullMap.Width, h = fullMap.Height;
             int size = Math.Min(w,h);
             if (size < 120 || Math.Max(w,h) > 4096) return Unknown;
-            byte[] data = new byte[w*h*4];
+            using (var work = MapBuffers.Rent()) return FindMarker(fullMap,w,h,size,work);
+        }
+
+        static PointF FindMarker(Bitmap fullMap,int w,int h,int size,MapBuffers work)
+        {
+            int bytes = w*h*4;
+            byte[] data = work.Pixels(bytes);
             var rect = new Rectangle(0,0,w,h);
             BitmapData bits = fullMap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             try
             {
                 if (bits.Stride == w*4)
-                    Marshal.Copy(bits.Scan0, data, 0, data.Length);
+                    Marshal.Copy(bits.Scan0, data, 0, bytes);
                 else
                     for (int y = 0; y < h; ++y)
                         Marshal.Copy(IntPtr.Add(bits.Scan0, y*bits.Stride), data, y*w*4, w*4);
@@ -32,13 +87,14 @@ namespace LaneCoach
             finally { fullMap.UnlockBits(bits); }
 
             // Only saturated green pixels are used as possible ring edges.
-            var candidates = new int[Math.Max(64, w*h/14)];
+            int limit = Math.Max(64, w*h/14);
+            var candidates = work.Indices(limit);
             int count = 0;
-            for (int i = 0; i < data.Length; i+=4)
+            for (int i = 0; i < bytes; i+=4)
             {
                 int g = data[i+1];
                 if (g < 170 || g-data[i] < 74 || g-data[i+2] < 61) continue;
-                if (count >= candidates.Length) return Unknown;
+                if (count >= limit) return Unknown;
                 candidates[count++] = i/4;
             }
             if (count < 9) return Unknown;

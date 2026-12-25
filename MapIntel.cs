@@ -26,17 +26,17 @@ namespace LaneCoach {
         return 0;
     }
     // Sample at HUD scale, retaining no image data after this call.
-    static byte[] Mask(D.Bitmap map){
+    static byte[] Mask(D.Bitmap map,MapBuffers work){
         int w=map.Width,h=map.Height;
-        var result=new byte[N*N];
-        var row=new byte[4*w];
-        var column=new int[N];
+        var result=work.Mask(N*N);
+        var row=work.Pixels(4*w);
+        var column=work.Columns;
         for(int x=0;x<N;x++)column[x]=4*((2*x+1)*w/(2*N));
         var bits=map.LockBits(new D.Rectangle(0,0,w,h),DI.ImageLockMode.ReadOnly,DI.PixelFormat.Format32bppRgb);
         try{
             for(int y=0;y<N;y++){
                 int sy=(2*y+1)*h/(2*N);
-                Marshal.Copy(IntPtr.Add(bits.Scan0,sy*bits.Stride),row,0,row.Length);
+                Marshal.Copy(IntPtr.Add(bits.Scan0,sy*bits.Stride),row,0,w*4);
                 for(int x=0;x<N;x++){
                     int j=column[x];result[y*N+x]=Color(row[j+2],row[j+1],row[j]);
                 }
@@ -126,7 +126,9 @@ namespace LaneCoach {
     }
     public static MapEvidence Read(D.Bitmap crop){
         if(crop==null||crop.Width<244||crop.Width!=crop.Height||crop.Width>4096)return null;
-        var m=Mask(crop);
+        using(var work=MapBuffers.Rent())return Analyze(Mask(crop,work));
+    }
+    static MapEvidence Analyze(byte[] m){
         var data=new MapEvidence{Base=HomeBase(m)};
         // Friendly side in the bottom half, left/right lane colours swap.
         if(Diamond(m,68,245,8,Yellow|Lime))data.Guardians|=1;

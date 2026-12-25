@@ -24,6 +24,7 @@ namespace LaneCoach {
     public bool CampsFlipped;
     public bool AlternateChecked;
     public int AlternateAlignment;
+    public D.Rectangle Adjustment;
     public D.PointF Me=new D.PointF(-1,-1);
     public D.PointF[] Others=new D.PointF[0];
     public BitmapSource Map,ClockArea,ShopArea;
@@ -48,7 +49,16 @@ namespace LaneCoach {
         try{using(var g=D.Graphics.FromImage(bmp))g.CopyFromScreen(x,y,0,0,bmp.Size);return bmp;}
         catch{bmp.Dispose();throw;}
     }
-    public static ViewFrame Frame(Region map,bool readWaves,bool preview=false,Region? other=null,bool? campSide=null) {
+    internal static bool AlignedCrop(ViewFrame frame,D.Bitmap crop,D.Rectangle box,int side){
+        D.Rectangle delta;
+        frame.Alignment=MapGuard.Inspect(crop,out delta);
+        if(delta.IsEmpty)return frame.Alignment>=0;
+        delta.Offset(box.Location);
+        if(delta.Width<180||!new D.Rectangle(0,0,side,side).Contains(delta))frame.Alignment=-1;
+        else frame.Adjustment=delta;
+        return false;
+    }
+    public static ViewFrame Frame(Region map,bool readWaves,bool preview,Region? other,bool? campSide,bool track) {
         IntPtr old=IntPtr.Zero;
         try{
             IntPtr win=ForegroundGame();
@@ -60,7 +70,7 @@ namespace LaneCoach {
             var frame=new ViewFrame{Height=h,Client=new D.Rectangle(origin.X,origin.Y,rc.R,rc.B)};
             int side=(int)Math.Round(h*.49);
             using(var source=ReadPart(win,origin.X+rc.R-side,origin.Y+h-side,side,side)){
-                frame.Map=ViewFrame.From(source);
+                if(preview)frame.Map=ViewFrame.From(source);
                 if(preview&&rc.R>=rc.B){
                     frame.ClockArea=HudPreview(win,origin,rc.R,h,false);
                     frame.ShopArea=HudPreview(win,origin,rc.R,h,true);
@@ -70,14 +80,17 @@ namespace LaneCoach {
                         frame.AlternateAlignment=MapGuard.Inspect(alternate);
                     frame.AlternateChecked=true;
                 }
-                using(var crop=source.Clone(map.Box(h),D.Imaging.PixelFormat.Format32bppRgb)){
-                    frame.Alignment=MapGuard.Inspect(crop);
+                var box=map.Box(h);
+                using(var crop=source.Clone(box,D.Imaging.PixelFormat.Format32bppRgb)){
+                    // Keep layout detection alive before clock lock, without running
+                    // readers whose results the dashboard would discard.
+                    if(!AlignedCrop(frame,crop,box,side)||!track)return GetForegroundWindow()==win?frame:null;
                     frame.Me=Player.Locate(crop);
                     frame.Flip=Movement.YellowSide(crop);
                     frame.Others=Visitors.Find(crop);
                     frame.BridgeMask=BridgeReader.Find(crop);
                     frame.Intel=MapIntelReader.Read(crop);
-                    if(campSide.HasValue&&frame.Alignment>=0){
+                    if(campSide.HasValue){
                         frame.CampsFlipped=campSide.Value;
                         frame.Camps=Coach.ReadCampIcons(crop,frame.CampsFlipped);
                     }
@@ -102,15 +115,40 @@ namespace LaneCoach {
 #if TEST
     ImageSource diagram;
 #endif
+    // A match-local correction is separate from the user's saved HUD profile.
+    // Readers and every overlay layer must use the same physical square.
+    int registeredVersion=-1,proposedVersion=-1;
+    Region registeredMap;
+    D.Rectangle proposedMap;
+    double proposedAt;
+    bool laneLandmarks;
+    Region Radar{get{return registeredVersion==framesVersion?registeredMap:map;}}
+    bool Calibrating(ViewFrame frame,double at){
+        var r=frame.Adjustment;
+        if(r.IsEmpty){proposedVersion=-1;return false;}
+        goodTime=-100;
+        if(proposedVersion==framesVersion&&at>proposedAt&&at-proposedAt<=2&&
+           Math.Abs(proposedMap.X-r.X)<=3&&Math.Abs(proposedMap.Y-r.Y)<=3&&Math.Abs(proposedMap.Width-r.Width)<=3){
+            double h=frame.Height;
+            ForgetMap();
+            registeredMap=new Region(r.X/h,r.Y/h,r.Width/h,r.Height/h);
+            registeredVersion=framesVersion;
+            proposedVersion=-1;nextFrame=0;
+        }else{
+            proposedVersion=framesVersion;proposedMap=r;proposedAt=at;
+        }
+        return true;
+    }
     void UpdateHud(double now){
         if(!hudOn||tabHeld)return;
-        bool preview=now>=nextPreview;if(preview)nextPreview=now+1.5;
+        bool track=ClockReady;
+        bool preview=latestMap==null||now>=nextPreview;if(preview)nextPreview=now+1.5;
         frameBusy=true;
-        nextFrame=now+((clock.Manual||clock.Game)?.23:.90);
-        var version=framesVersion;Region radar=map;bool readWaves=returnOn;Region? other=OtherLayout(now);
+        nextFrame=now+(track?.23:.90);
+        var version=framesVersion;Region radar=Radar;bool readWaves=returnOn;Region? other=OtherLayout(now);
         bool? campSide=CampTimersEnabled&&ClockMoving&&clock.Time(now)>=120?(bool?)flipped:null;
         ThreadPool.QueueUserWorkItem(delegate{
-            var data=GameClock.Frame(radar,readWaves,preview,other,campSide);
+            var data=GameClock.Frame(radar,readWaves,preview,other,campSide,track);
             if(!closing)win.Dispatcher.BeginInvoke(new Action(delegate{
                 frameBusy=false;
                 if(version!=framesVersion||data==null)return;
@@ -119,11 +157,13 @@ namespace LaneCoach {
                     LoadProfile(1-profileIndex);profilePinned=true;
                     ProfileNotice("지도 배치를 세 번 확인해 자동으로 선택했어요.");return;
                 }
+                if(Calibrating(data,now))return;
                 GuardMap(data.Alignment);
+                laneLandmarks=data.Alignment==1;
                 bool active=(clock.Manual||clock.Synced&&!clock.Lost(Now));
                 if(active || clock.Game){
-                    mapH=data.Height;latestMap=data.Map;
-                    if(active&&!MapSuspended&&data.Alignment>=0){goodTime=now;lastClient=data.Client;See(data,now);}
+                    if(data.Map!=null){mapH=data.Height;latestMap=data.Map;}
+                    if(track&&active&&!MapSuspended&&data.Alignment>=0){goodTime=now;lastClient=data.Client;See(data,now);}
                 }
                 PaintHud(clock.Time(Now));
             }));

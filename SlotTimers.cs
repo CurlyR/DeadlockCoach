@@ -31,11 +31,10 @@ namespace LaneCoach {
     }
     void ObserveSlotPosition(System.Drawing.PointF me,double stamp){
         var player=new Point(me.X*424,me.Y*424);
-        if(flipped)player=slotTurn.Transform(player);
         int index=-1;
         double closest=double.MaxValue,second=double.MaxValue;
         for(int i=0;i<slotSites.Length;i++){
-            double d=(player-slotSites[i].Center).Length;
+            double d=(player-GlyphPoint(slotSites[i].Center,flipped)).Length;
             if(d<closest){second=closest;closest=d;index=i;}
             else if(d<second)second=d;
         }

@@ -5,6 +5,37 @@ using System.Linq;
 
 namespace LaneCoach {
  partial class Coach {
+    void CheckScanBudget(){
+        int calls=0;
+        var identity=new WindowOwner(pid=>{calls++;return pid==10;});
+        var first=new IntPtr(100);var second=new IntPtr(101);
+        Assert(identity.Matches(first,10,20,1)&&identity.Matches(first,10,20,1.2)&&calls==1,"share process name within a poll burst");
+        Assert(!identity.Matches(second,11,21,1.21)&&!identity.Matches(second,11,21,1.25)&&calls==2,"never reuse game decision for another app");
+        Assert(identity.Matches(second,10,21,1.26)&&identity.Matches(second,10,22,1.27)&&calls==4,"window owner and thread changes");
+        Assert(!identity.Matches(IntPtr.Zero,0,0,1.28)&&identity.Matches(second,10,22,1.29)&&calls==5,"minimize invalidates the decision");
+        Assert(identity.Matches(second,10,22,2.30)&&calls==6,"bounded name lifetime");
+        var c=new Coach();c.Init(false);
+        c.nextFullMode=14;
+        c.clock.Observe(30,1,true);c.clock.Observe(31,2,true);
+        var totals=new VitalsSample{Allies=12000,Enemies=14000};
+        c.vitals.Observe(totals,1);
+        Assert(!c.ScoreOnly(2),"a clock alone cannot suppress full scans");
+        c.laneLandmarks=true;c.goodTime=1.95;
+        Assert(c.ScoreOnly(2)&&!c.ScoreOnly(3.6),"landmarks must be current even with a fresh clock");
+        c.laneLandmarks=false;
+        c.vitals.Observe(totals,2);
+        Assert(c.ScoreOnly(2.1)&&!c.ScoreOnly(3.8),"only fresh two-team evidence permits a score-only check");
+        c.nextFullMode=2.1;
+        Assert(!c.ScoreOnly(2.1),"periodic full sweep");
+        c.nextFullMode=14;
+        c.matchMode.Vote(new ModeRead(PlayMode.Unknown,ModeCue.Menu),2.1);
+        Assert(!c.ScoreOnly(2.2),"pending vote has priority");
+        c.BreakModeReads();
+        Assert(!c.ScoreOnly(2.3),"full read on refocus");
+        c.nextFullMode=14;
+        c.matchMode.Confirm(ModeRead.FromScore(1));
+        Assert(!c.ScoreOnly(2.4),"preserve Brawl exit and countdown checks");
+    }
     void CheckMatchModes(){
         var c=new Coach();c.Init(false);
         var standard=new ModeRead(PlayMode.Standard,ModeCue.Queue);

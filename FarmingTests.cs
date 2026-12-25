@@ -8,6 +8,42 @@ using D=System.Drawing;
 
 namespace LaneCoach {
  partial class Coach {
+    void CheckMapBuffers(){
+        // Force overlapping leases without depending on thread-pool scheduling.
+        using(var a=MapBuffers.Rent())
+        using(var b=MapBuffers.Rent()){
+            Assert(a.Pixels(64)!=b.Pixels(64)&&a.Mask(64)!=b.Mask(64)&&
+                   a.Indices(64)!=b.Indices(64)&&a.Columns!=b.Columns&&a.Dots!=b.Dots,
+                   "overlapping map reads have independent scratch space");
+        }
+        using(var large=new D.Bitmap(842,842))
+        using(var map=new D.Bitmap(420,420)){
+            using(var g=D.Graphics.FromImage(large))g.Clear(D.Color.Black);
+            using(var g=D.Graphics.FromImage(map))g.Clear(D.Color.Black);
+            for(int y=-13;y<=13;y++)for(int x=-13;x<=13;x++){
+                int r=x*x+y*y;
+                if(r>=25&&r<=49)map.SetPixel(260+x,250+y,D.Color.Lime);
+                if(r>=81&&r<=169)map.SetPixel(150+x,150+y,D.Color.FromArgb(252,60,12));
+                if(r<64&&x>=0)map.SetPixel(150+x,150+y,D.Color.White);
+            }
+            var missing=new D.PointF(-1,-1);
+            Assert(Player.Locate(large)==missing,"blank high-resolution map");
+            var me=Player.Locate(map);
+            var others=Visitors.Find(map);
+            Assert(me.X>.60&&me.Y>.57&&others.Length==1,"smaller map after buffer growth");
+            var first=others[0];
+            var evidence=MapIntelReader.Read(map);
+            Assert(MapGuard.Inspect(large)==0&&Waves.Find(large)==0&&Visitors.Find(large).Length==0,
+                   "no previous markers in blank map");
+            var blank=MapIntelReader.Read(large);
+            Assert(others[0]==first&&first.X>.33&&first.X<.38&&
+                   evidence.Present!=blank.Present&&evidence.Empty!=blank.Empty,
+                   "returned frame arrays survive scratch reuse");
+            using(var g=D.Graphics.FromImage(map))g.FillRectangle(D.Brushes.Lime,0,0,100,140);
+            Assert(Player.Locate(map)==missing,"candidate limit uses current size, not capacity");
+        }
+    }
+
     void CheckFarming(){
         var jungle=new D.PointF(.35f,.57f);
         var middle=new D.PointF(.5f,.57f);

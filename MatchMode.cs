@@ -83,7 +83,7 @@ namespace LaneCoach {
             return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height),alreadyBrawl);
         }
     }
-    internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,out int seconds){
+    internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,bool scoreOnly,out int seconds){
         seconds=-1;
         IntPtr prev=IntPtr.Zero;
         try{
@@ -94,7 +94,7 @@ namespace LaneCoach {
                rc.B>4320||rc.R<rc.B||rc.R>rc.B*4||rc.R>8192)return null;
             // A confirmed Brawl normally needs just the score strip. If it
             // is hidden, still check the full client for a menu or lane HUD.
-            if(checkReturn){
+            if(checkReturn||scoreOnly){
                 var box=BrawlHud.ScoreBox(rc.R,rc.B);
                 using(var score=ReadPart(expected,p.X+box.X,p.Y+box.Y,box.Width,box.Height)){
                     int round=BrawlHud.CroppedRound(score,rc.B);
@@ -108,6 +108,7 @@ namespace LaneCoach {
                     }
                 }
             }
+            if(scoreOnly)return null;
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){
                 if(GetForegroundWindow()!=expected)return null;
                 var result=MatchScreen(full,checkReturn);

@@ -11,16 +11,16 @@ namespace LaneCoach {
     const byte Red=1, Strong=2, Seen=4;
 
     // Sample the strip directly instead of resizing a whole second minimap.
-    static bool Read(Bitmap map,byte[] mask){
+    static bool Read(Bitmap map,byte[] mask,MapBuffers work){
         int w=map.Width,h=map.Height,count=0;
-        var row=new byte[w*4];
-        var columns=new int[Size];
+        var row=work.Pixels(w*4);
+        var columns=work.Columns;
         for(int x=0;x<Size;x++)columns[x]=4*((2*x+1)*w/(2*Size));
         var data=map.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
         try {
             for(int y=Top+2;y<Bottom-2;y++){
                 int source=(2*y+1)*h/(2*Size);
-                Marshal.Copy(IntPtr.Add(data.Scan0,data.Stride*source),row,0,row.Length);
+                Marshal.Copy(IntPtr.Add(data.Scan0,data.Stride*source),row,0,w*4);
                 for(int x=32;x<390;x++){
                     int offset=columns[x],r=row[offset+2],g=row[offset+1],b=row[offset];
                     if(r<164||r>247||g<45||g>106||b<15||b>94||r-g<84||r-b<111)continue;
@@ -68,12 +68,15 @@ namespace LaneCoach {
     // crop is not enough. The caller verifies persistence over time.
     public static int Find(Bitmap map){
         if(map==null||map.Width<180||map.Width>4096||Math.Abs(map.Width-map.Height)>4)return 0;
-        var mask=new byte[(Bottom-Top)*Size];
-        if(!Read(map,mask))return 0;
-        var queue=new int[MaxRed];
-        var dots=new int[MaxRed];
+        using(var work=MapBuffers.Rent())return FindLanes(map,work);
+    }
+    static int FindLanes(Bitmap map,MapBuffers work){
+        var mask=work.Mask((Bottom-Top)*Size);
+        if(!Read(map,mask,work))return 0;
+        var queue=work.Indices(MaxRed);
+        var dots=work.Dots;
         int count=0,result=0;
-        for(int p=0;p<mask.Length;p++){
+        for(int p=0;p<(Bottom-Top)*Size;p++){
             if((mask[p]&(Red|Seen))!=Red)continue;
             int n=Group(mask,p,queue);
             int prior=count;

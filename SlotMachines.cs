@@ -13,6 +13,13 @@ namespace LaneCoach {
     // 1080p and 1440p minimaps, in the same 424-unit crop as pins and alerts.
     const double SlotCenterX=214,SlotCenterY=212,SlotScale=383.0/21504;
     static readonly RotateTransform slotTurn=new RotateTransform(180,SlotCenterX,SlotCenterY);
+    // The centre of a HUD glyph is offset slightly from the world anchor.
+    // Use the same offsets as the native icon readers, in 424-unit coordinates.
+    static readonly Transform vaultNormal=new TranslateTransform(1,2);
+    static readonly Transform vaultReverse=new MatrixTransform(-1,0,0,-1,2*SlotCenterX,2*SlotCenterY-1);
+    static Point GlyphPoint(Point site,bool reverse){
+        return reverse?new Point(2*SlotCenterX-site.X,2*SlotCenterY-site.Y-1):new Point(site.X+1,site.Y+2);
+    }
     static readonly Geometry slotCorners=Geometry.Parse(
         "M1.5 4.5 V1.5 H4.5 M9.5 1.5 H12.5 V4.5 M12.5 9.5 V12.5 H9.5 M4.5 12.5 H1.5 V9.5");
     static readonly Brush slotColor=B("DCA7FF"),slotShadow=B("E018102A");
@@ -81,7 +88,7 @@ namespace LaneCoach {
         bool visible=aligned&&!QuietMap&&objectives.Landing(seconds)==""&&!LowHealth&&!MapSuspended&&SlotsEnabled&&!showingRisk&&returning<0&&
             (slotDisplay==SlotDisplay.Always||seconds>=SlotPreview);
         layer.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
-        layer.RenderTransform=flipped?slotTurn:Transform.Identity;
+        layer.RenderTransform=flipped?vaultReverse:vaultNormal;
         if(!visible)return;
         for(int i=0;i<slotSites.Length;i++){
             int left=slotDue[i]-seconds;

@@ -97,7 +97,10 @@ namespace LaneCoach {
         bool eligible=active&&hudOn&&(!Blocking||BrowsingDraft)&&draftMode.SelectedIndex<2&&!tabHeld;
         if(eligible&&draftHeld&&!draftEditing)ApplyDraft(null);
         if(!eligible||(pendingDraft!=null||coveredDraft!=null)&&now-lastDraftResponse>1.8)ClearLiveDraft();
-        if(eligible&&!draftBusy&&now>=nextDraft){
+        // Stagger large scans during ordinary play. Never stall a Brawl,
+        // a pending choice or recovery from a tooltip.
+        bool defer=modeBusy&&pendingDraft==null&&coveredDraft==null&&StableLanes(now);
+        if(eligible&&!draftBusy&&!defer&&now>=nextDraft){
             draftBusy=true;
             int gen=clock.Generation,epoch=draftEpoch,version=framesVersion;
             var brokerIds=DraftActive?brokerDraftIds:null;

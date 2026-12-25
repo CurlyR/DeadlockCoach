@@ -75,9 +75,9 @@ namespace LaneCoach {
                 // This runs on the capture thread. Use value coordinates
                 // instead of the UI thread's RotateTransform.
                 var site=jungle[i];
-                double x=site.Position.X,y=site.Position.Y;
-                int cx=(int)Math.Round(flip?2*SlotCenterX-x:x+1);
-                int cy=(int)Math.Round(flip?2*SlotCenterY-y-1:y+2);
+                var center=site.At(flip);
+                int cx=(int)Math.Round(center.X);
+                int cy=(int)Math.Round(center.Y);
                 result[i]=CampPatchState(bits,side,cx,cy,site.Tier,row,columns,mask);
                 if(result[i]>0){found++;if(site.Tier==0)weak++;}
             }

@@ -11,7 +11,7 @@ namespace LaneCoach {
  partial class Coach {
     // Composite the real corner paths offline, without showing an overlay.
     MapEvidence WithSlotCorners(D.Bitmap map,bool reverse){
-        var sites=new Canvas{Width=424,Height=424,RenderTransform=reverse?slotTurn:Transform.Identity};
+        var sites=new Canvas{Width=424,Height=424,RenderTransform=reverse?vaultReverse:vaultNormal};
         BuildSlots(sites,false);
         var stage=new Grid();
         stage.Children.Add(new Image{Source=ViewFrame.From(map),Stretch=Stretch.Fill});

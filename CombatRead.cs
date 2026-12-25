@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using AsyncStatus=Windows.Foundation.AsyncStatus;
@@ -87,13 +88,20 @@ namespace LaneCoach {
             if(engine==null)engine=OcrEngine.TryCreateFromUserProfileLanguages();
             if(engine==null)return null;
             int w=b.Width,h=b.Height;
-            byte[] data=new byte[w*h*4];
-            var bits=b.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
-            try{System.Runtime.InteropServices.Marshal.Copy(bits.Scan0,data,0,data.Length);}
-            finally{b.UnlockBits(bits);}
-            for(int i=3;i<data.Length;i+=4)data[i]=255;
+            // Stream bounded blocks into a single WinRT buffer. A full mode
+            // scan used to put another ~7 MB array on the managed large object heap.
             using(var writer=new DataWriter()){
-                writer.WriteBytes(data);
+                var bits=b.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+                try{
+                    int rows=bits.Stride==4*w?Math.Max(1,65536/(4*w)):1;
+                    byte[] data=new byte[4*w*Math.Min(rows,h)];
+                    for(int y=0;y<h;y+=rows){
+                        if(h-y<rows&&y>0)data=new byte[4*w*(h-y)];
+                        Marshal.Copy(IntPtr.Add(bits.Scan0,y*bits.Stride),data,0,data.Length);
+                        for(int i=3;i<data.Length;i+=4)data[i]=255;
+                        writer.WriteBytes(data);
+                    }
+                }finally{b.UnlockBits(bits);}
                 using(var img=SoftwareBitmap.CreateCopyFromBuffer(writer.DetachBuffer(),BitmapPixelFormat.Bgra8,w,h,BitmapAlphaMode.Ignore)){
                     var op=engine.RecognizeAsync(img);var timer=Stopwatch.StartNew();
                     while(op.Status==AsyncStatus.Started&&timer.ElapsedMilliseconds<430)Thread.Sleep(3);

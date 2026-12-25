@@ -10,7 +10,7 @@ namespace LaneCoach {
     // Match the blue lane's guardian in MapIntel.Read, closer to the river than the walker.
     static readonly Point[] Guardians={new Point(89,178),new Point(210,180),new Point(355,180)};
     static readonly Point[] Walkers={new Point(118,125),new Point(235,117),new Point(326,127)};
-    static readonly Point[] HomeGuards={new Point(69,247),new Point(214,244),new Point(335,248)};
+    static readonly Point[] HomeGuards={new Point(68,245),new Point(214,244),new Point(340,247)};
     static readonly Point[] Camps={new Point(109,236),new Point(178,229),new Point(304,244)};
     static readonly Point[] Shops={new Point(48,247),new Point(230,237),new Point(312,247)};
     // Screen-relative centres used by BridgeReader. Never rotate a detected

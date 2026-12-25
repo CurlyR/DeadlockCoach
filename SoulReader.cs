@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,6 +19,8 @@ namespace LaneCoach
     internal sealed class SoulReader
     {
         private OcrEngine engine;
+        // Each serialized reader owns bounded scratch for the 400 x 220 crop.
+        private byte[] pixels, inkMask;
         public bool NoEngine {get;private set;}
 
         private static int Parse(string text)
@@ -65,7 +67,9 @@ namespace LaneCoach
         // left, localized unit text and the smaller red number underneath.
         private int ReadMask(byte[] src, int w, int h, int threshold)
         {
-            byte[] mask = new byte[w*h];
+            if (inkMask == null) inkMask = new byte[400*220];
+            byte[] mask = inkMask;
+            Array.Clear(mask,0,w*h);
             int[] top = new int[w], bottom = new int[w];
             int count = 0;
             for (int x = 0; x < w; x++)
@@ -158,7 +162,8 @@ namespace LaneCoach
                 double scale = Math.Min(400.0/crop.Width, 220.0/crop.Height);
                 int w = Math.Max(1,(int)Math.Round(scale*crop.Width));
                 int h = Math.Max(1,(int)Math.Round(scale*crop.Height));
-                byte[] src = new byte[4*w*h];
+                if (pixels == null) pixels = new byte[4*400*220];
+                byte[] src = pixels;
                 using (Bitmap enlarged = new Bitmap(w,h,PixelFormat.Format32bppRgb))
                 {
                     using (var g = Graphics.FromImage(enlarged))
@@ -168,7 +173,7 @@ namespace LaneCoach
                         g.DrawImage(crop, new Rectangle(0,0,w,h));
                     }
                     var bits = enlarged.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
-                    try { Marshal.Copy(bits.Scan0,src,0,src.Length); }
+                    try { Marshal.Copy(bits.Scan0,src,0,4*w*h); }
                     finally { enlarged.UnlockBits(bits); }
                 }
                 // Test the transient gold digits before the pale green filters,

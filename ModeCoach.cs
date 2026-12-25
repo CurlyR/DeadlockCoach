@@ -9,7 +9,7 @@ namespace LaneCoach {
     readonly ModeTracker matchMode=new ModeTracker();
     bool modeBusy,boardOpen;
     int modeEpoch;
-    double nextMode,countdownUntil=-100;
+    double nextMode,countdownUntil=-100,nextFullMode;
     uint modeProcess;
     bool CanCheckMode{get{return hudOn&&(AutoMode||DraftActive);}}
     string badgeKey="";
@@ -109,7 +109,7 @@ namespace LaneCoach {
         }else if(CurrentMode==PlayMode.Standard)Txt("Stage").Text="일반전 준비";
     }
     void BreakModeReads(){
-        matchMode.Break();modeEpoch++;nextMode=0;countdownUntil=-100;
+        matchMode.Break();modeEpoch++;nextMode=nextFullMode=0;countdownUntil=-100;
     }
     void ResetAutoMode(){
         BreakModeReads();matchMode.Clear();badgeKey="";
@@ -172,8 +172,17 @@ namespace LaneCoach {
             nextMode=Math.Min(nextMode,at+.65);
         }
     }
+    // Stable lane evidence only changes scheduling. It cannot choose
+    // Standard vs Ranked or overrule a Brawl vote.
+    bool StableLanes(double now){
+        if(DraftActive||matchMode.Pending||tabHeld||clock.Paused||clock.Reconnecting||!clock.FreshAt(now))return false;
+        bool recentMap=laneLandmarks&&!MapSuspended&&now>=goodTime&&now-goodTime<1.5;
+        return recentMap||vitals.Fresh(now)&&vitals.Reading.Allies>0&&vitals.Reading.Enemies>0;
+    }
+    bool ScoreOnly(double now){return now<nextFullMode&&StableLanes(now);}
     void PollMode(bool active,double now){
         if(!active||!CanCheckMode||modeBusy||now<nextMode)return;
+        if(draftBusy&&StableLanes(now))return;
         IntPtr handle=GameClock.GameHandle();
         if(handle==IntPtr.Zero)return;
         uint pid=GameClock.ProcessOf(handle);
@@ -182,7 +191,8 @@ namespace LaneCoach {
             clock.Reset();ResetMatchData();ResetAutoMode();
         }
         modeProcess=pid;
-        bool probe=DraftActive&&!tabHeld;Region crop=map;
+        bool probe=DraftActive&&!tabHeld,scoreOnly=ScoreOnly(now);Region crop=Radar;
+        if(!scoreOnly)nextFullMode=now+12;
         int gen=modeEpoch,version=framesVersion;
         // Keep scanning across the end of each draft, even in the mini window.
         nextMode=now+(DraftActive?(observedRound==0||liveDraft!=null?1.4:2.6):
@@ -190,7 +200,7 @@ namespace LaneCoach {
         modeBusy=true;
         ThreadPool.QueueUserWorkItem(delegate{
             int s;
-            var result=GameClock.ReadMode(handle,crop,probe,out s);
+            var result=GameClock.ReadMode(handle,crop,probe,scoreOnly,out s);
             if(closing)return;
             win.Dispatcher.BeginInvoke(new Action(delegate{
                 modeBusy=false;

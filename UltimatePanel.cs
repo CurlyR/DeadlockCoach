@@ -70,9 +70,10 @@ namespace LaneCoach {
         overlayStage.Children.Add(ultStrip);
     }
     void PositionUltimateStrip(OverlayLayout layout,int s,ref D.Rectangle bounds){
-        ultStrip.Visibility=Visibility.Collapsed;
         if(s<0||!OverlayEnabled||!ScanEnabled||!foreground||!ClockMoving||ultMode==2||
-           tabHeld||showingRisk||Respawning||returning>=0||LowHealth||Now<peekUntil)return;
+           tabHeld||showingRisk||Respawning||returning>=0||LowHealth||Now<peekUntil){
+            ultStrip.Visibility=Visibility.Collapsed;return;
+        }
         bool all=ultMode==1||s>=480;
         int n=0;bool any=false;
         double now=Now;
@@ -85,7 +86,7 @@ namespace LaneCoach {
             t.Text=(id==0?"상대 "+(i+1):LaneName(id))+"  "+label.Replace("쿨 약 ","약 ");
             t.Foreground=UltimateColor(label);
         }
-        if(!any)return;
+        if(!any){ultStrip.Visibility=Visibility.Collapsed;return;}
         for(int i=0;i<6;i++)ultBoxes[i].Visibility=i<n?Visibility.Visible:Visibility.Collapsed;
         ultGrid.Columns=all?3:n;ultGrid.Rows=all?2:1;
         int height=(int)Math.Round(layout.Card.Width*(all?50.0:28.0)/392);
