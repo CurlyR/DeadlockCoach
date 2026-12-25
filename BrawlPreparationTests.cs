@@ -19,6 +19,17 @@ namespace LaneCoach {
                         g.FillRectangle(D.Brushes.AntiqueWhite,x,box.Top+10,7,18);
                 prep=GameClock.MatchScreen(game,true);
                 Assert(prep.Countdown&&prep.Round==1,"score plus preparation caption");
+                using(var g=D.Graphics.FromImage(game)){
+                    g.FillRectangle(D.Brushes.Black,box);
+                    for(int x=box.Left+75;x<box.Right-5;x+=12)
+                        g.FillRectangle(D.Brushes.AntiqueWhite,x,box.Top+10,7,18);
+                }
+                Assert(GameClock.MatchScreen(game,true).Countdown,"caption shifted on the regular wheel");
+                using(var g=D.Graphics.FromImage(game)){
+                    g.FillRectangle(D.Brushes.Black,box);
+                    g.FillRectangle(D.Brushes.AntiqueWhite,box.Left+104,box.Top+10,80,18);
+                }
+                Assert(!GameClock.MatchScreen(game,true).Countdown,"a broad patch is not a countdown");
             }
             foreach(var name in new[]{"3860313141","3860331472","3860335744"}){
                 string file=Path.Combine("eventtest",name+".jpg");

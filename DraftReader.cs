@@ -224,6 +224,17 @@ namespace LaneCoach {
     // Reuse the built-in icon fingerprints. The active-item banner can
     // obscure the bottom edge, so tolerate a few pixels of vertical shift.
     internal static uint DraftIcon(Bitmap crop,int slot,Dictionary<string,uint> names,bool broker=false,bool shifted=false){
+        return DraftTile(crop,slot,shifted).RecognizeDraftIcon(names,broker,0);
+    }
+    // An enhancement can wash out the green and blue channels. A new tile
+    // keeps this corroboration separate from normal and Broker comparisons.
+    internal static bool ConfirmEnhanced(Bitmap crop,int slot,Dictionary<string,uint> names,uint expected){
+        if(expected==0)return false;
+        var tile=DraftTile(crop,slot,false);
+        for(int i=0;i<tile.data.Length;i+=4)tile.data[i]=tile.data[i+1]=tile.data[i+2];
+        return tile.RecognizeDraftIcon(names,false,expected)==expected;
+    }
+    static QuickBuy DraftTile(Bitmap crop,int slot,bool shifted){
         // Resample the icon alone rather than copying a full 4K draft.
         float scale=crop.Height/734f;
         float x=crop.Width*.5f+(slot-1)*426*scale,y=(shifted?(slot==1?230:406):(slot==1?220:466))*scale;
@@ -232,10 +243,10 @@ namespace LaneCoach {
                 g.DrawImage(crop,new RectangleF(0,0,160,160),
                     new RectangleF(x-80*scale,y-80*scale,160*scale,160*scale),GraphicsUnit.Pixel);
             }
-            return new QuickBuy(tile,1080).RecognizeDraftIcon(names,broker);
+            return new QuickBuy(tile,1080);
         }
     }
-    uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker){
+    uint RecognizeDraftIcon(Dictionary<string,uint> names,bool broker,uint expected){
         // A circular active item can expose the animated background in
         // all four corners. Keep full-tile matches first. Only retry a
         // plausible but uncertain match, using stricter interior evidence.
@@ -256,6 +267,13 @@ namespace LaneCoach {
                 else {Rank(ref best,ref high,ref second);RankBrawl(ref best,ref high,ref second);}
             }
             if(best==null||high<.40)return 0;
+            if(expected!=0){
+                // The full tile AND its interior must separately rank the
+                // same nearly legible heading ahead of every other item.
+                if(best.Id!=expected.ToString()||high<(pass==0?.65:.60)||high-second<(pass==0?.06:.12))return 0;
+                if(pass==0)continue;
+                return expected;
+            }
             double gap=pass==1?.10:!broker?.09:high>=.97?.08:high>=.90?.09:.12;
             if(pass==0)full=best;
             if(high<(pass==1?.92:.79)||high-second<gap){

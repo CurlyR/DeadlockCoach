@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 길거리 난투 강화 아이템 인식 · v1.14.5
+
+- `DraftHeadings.cs`는 일반 난투 선택 화면에서 두 아이콘과 그중 한 곳의 정확한 제목이 확인될 때만 나머지 한 후보의 강화 표시와 제목을 대조합니다. 다섯 음절 이상 한글 전체 이름에서 한 음절만 다르고 후보가 하나일 때만 추가 검사합니다. 상점, 툴팁 가림, 다른 제목과의 충돌, 중복은 계속 제외합니다.
+- `DraftReader.cs`는 이 경우에만 160×160 아이콘의 빨강 성분을 비교합니다. 전체와 안쪽의 지문 비교가 모두 같은 후보를 지지해야 합니다. 한 화면에 대한 재판독은 한 표로만 계산하며 일반 상점 및 브로커 판독 기준은 그대로 유지합니다.
+- `DraftEnhanced.cs`는 저해상도에서 뭉친 짧은 강화 글자와 화살표를 확인합니다. `BrawlHud.cs`는 기존 카운트다운 영역 안에서 문구가 오른쪽으로 치우친 경우도 검사합니다.
+- `COACH_COOLDOWN_SAMPLE`에 1920×1080 바바 3라운드 원본 캡처 경로를 지정하면 8개 크기에서 강화 초월 쿨다운, 마력 사슬 갑옷, 저거노트의 순서와 강화 여부를 검사합니다. 원본 크기에서는 두 번 확인한 뒤의 추천 창과 아이콘이 가려진 경우까지 확인합니다.
+
 ## 미니맵 정렬과 화면 판독 최적화 · v1.14.4
 
 - `MapGuard.cs`에서 본진의 호 또는 양 팀 라인 표식의 상대 각도와 배율을 확인한 뒤 기준점의 절대 위치도 계산합니다. 회전이나 큰 확대는 보정하지 않습니다. 작은 흔들림은 무시하며 캡처 영역을 벗어나는 제안은 제외합니다.
@@ -366,16 +373,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.4` 다음 수정 버전을 `v1.14.5`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.5.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.5` 다음 수정 버전을 `v1.14.6`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.6.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.5"
+git commit -m "Release v1.14.6"
 git push origin main
-git tag -a v1.14.5 -m "Deadlock Coach v1.14.5"
-git push origin v1.14.5
+git tag -a v1.14.6 -m "Deadlock Coach v1.14.6"
+git push origin v1.14.6
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

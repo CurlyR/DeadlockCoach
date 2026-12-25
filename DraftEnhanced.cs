@@ -47,7 +47,10 @@ namespace LaneCoach {
                     if(runs>=4&&after>=2)strokes++;
                 }
             }
-            return rows>=6&&letters>=55&&arrowRows>=5&&arrow>=29&&strokes>=3;
+            // Downsampling a short Korean label to 720p can merge two strokes.
+            // Require additional ink on both sides before accepting that case.
+            bool compact=scale<.8&&strokes>=2&&rows>=10&&letters>=125&&arrowRows>=7&&arrow>=31;
+            return rows>=6&&letters>=55&&arrowRows>=5&&arrow>=29&&(strokes>=3||compact);
         }finally{crop.UnlockBits(bits);}
     }
  }

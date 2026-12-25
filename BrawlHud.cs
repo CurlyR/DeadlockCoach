@@ -101,6 +101,11 @@ namespace LaneCoach {
     }
     internal static bool CountdownVisible(Bitmap caption){
         if(caption==null||caption.Width<110||caption.Height<18)return false;
+        // The regular item wheel can shift the caption to the right.
+        // Try a second alignment inside the same captured strip.
+        return CaptionAt(caption,114)||CaptionAt(caption,138);
+    }
+    static bool CaptionAt(Bitmap caption,int center){
         // Require several text strokes across the full line, with clear
         // space above and below. Reject a large number or FPS counter alone.
         int lines=0,inside=0,outside=0;
@@ -108,7 +113,7 @@ namespace LaneCoach {
         for(int y=-18;y<=18;y+=2){
             int hits=0,runs=0,streak=0,widest=0;
             for(int x=-88;x<88;x+=2){
-                Color c=caption.GetPixel((114+x)*caption.Width/228,(19+y)*caption.Height/38);
+                Color c=caption.GetPixel((center+x)*caption.Width/228,(19+y)*caption.Height/38);
                 if(c.R<148||c.G<130||c.B<96||c.R<c.G-6||c.G<c.B-7||c.R-c.G>=53||c.G-c.B>=64){
                     streak=0;continue;
                 }
