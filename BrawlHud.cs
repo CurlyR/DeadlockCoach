@@ -92,6 +92,36 @@ namespace LaneCoach {
         var size=ScoreSize(height);
         return new Rectangle(width/2-size.Width/2,0,size.Width,size.Height);
     }
+    // The score and clock are present during combat too. Look for the
+    // separate "Round begins in" caption above the coach's overlay.
+    internal static Rectangle CountdownBox(int width,int height){
+        double scale=height/1080.0;
+        int w=(int)Math.Round(228*scale);
+        return new Rectangle(width-w-w/2,(int)Math.Round(45*scale),w,(int)Math.Round(38*scale));
+    }
+    internal static bool CountdownVisible(Bitmap caption){
+        if(caption==null||caption.Width<110||caption.Height<18)return false;
+        // Require several text strokes across the full line, with clear
+        // space above and below. Reject a large number or FPS counter alone.
+        int lines=0,inside=0,outside=0;
+        var columns=new int[4];
+        for(int y=-18;y<=18;y+=2){
+            int hits=0,runs=0,streak=0,widest=0;
+            for(int x=-88;x<88;x+=2){
+                Color c=caption.GetPixel((114+x)*caption.Width/228,(19+y)*caption.Height/38);
+                if(c.R<148||c.G<130||c.B<96||c.R<c.G-6||c.G<c.B-7||c.R-c.G>=53||c.G-c.B>=64){
+                    streak=0;continue;
+                }
+                if(++streak==2)runs++;
+                widest=Math.Max(widest,streak);
+                if(Math.Abs(y)<=10){inside++;columns[(x+88)/44]++;hits++;}
+                if(Math.Abs(y)>=14)outside++;
+            }
+            if(hits>=18&&runs>=5&&widest<=19)lines++;
+        }
+        foreach(int count in columns)if(count<15)return false;
+        return inside>=165&&inside<=740&&outside<90&&lines>=5;
+    }
     internal static int CroppedRound(Bitmap crop,int clientHeight){
         if(crop==null||clientHeight<540||crop.Size!=ScoreSize(clientHeight))return 0;
         return ReadScore(new Strip(crop,clientHeight));

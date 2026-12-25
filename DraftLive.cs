@@ -29,7 +29,7 @@ namespace LaneCoach {
     }
     void ClearLiveDraft(){
         if(liveDraft==null&&pendingDraft==null&&coveredDraft==null)return;
-        if(DraftActive&&liveDraft!=null)ShowSkillReminder(18);
+        if(DraftActive&&liveDraft!=null){ShowSkillReminder(18);nextMode=0;}
         DropDraftSignal();
         if(!draftEditing&&!draftHeld)ApplyDraft(null);
         else if(BrowsingDraft)PaintDraft();
@@ -118,9 +118,10 @@ namespace LaneCoach {
         }
         // Counter hints on Tab are independent of minimap recognition.
         bool canDraw=showOnGame&&!mini&&active&&!closing&&(!Blocking||BrowsingDraft);
-        if(canDraw&&eligible&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
-        else if(canDraw&&eligible&&coveredDraft!=null&&BrawlStripAllowed&&!draftEditing)DisplayCovered(client);
-        else if(canDraw&&BrawlStripAllowed)DisplayBrawlStrip(client,now);
+        bool preparing=canDraw&&eligible&&BrawlPreparing(now);
+        if(preparing&&liveDraft!=null&&!draftEditing)DisplayDraft(client);
+        else if(preparing&&coveredDraft!=null&&!draftEditing)DisplayCovered(client);
+        else if(preparing)DisplayBrawlStrip(client,now);
         else if(canDraw&&tabHeld&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
             var hints=CounterHints(0);

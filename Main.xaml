@@ -324,7 +324,7 @@
         <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" Text="짚라인 출발 후 상대를 확인해 8분 전까지 상대법을 보여요. 미니 창을 열거나 게임 밖으로 전환하면 잠시 숨겨요."/>
        </StackPanel>
        <StackPanel x:Name="BrawlPreview" Visibility="Collapsed">
-        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,18" Text="오른쪽 위에는 두 줄로 안내해요. Alt를 누르고 있으면 아래처럼 자세히 볼 수 있어요. 아이템 세 가지는 예시예요."/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,18" Text="난투 준비 시간에만 안내해요. Alt를 누르면 스킬을 자세히 볼 수 있어요. 아래 아이템은 예시예요."/>
         <Grid>
          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20"/><ColumnDefinition/></Grid.ColumnDefinitions>
          <StackPanel>

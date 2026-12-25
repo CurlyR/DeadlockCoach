@@ -2,6 +2,14 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 난투 준비 시간과 브로커 아이콘 · v1.14.2
+
+- `BrawlHud.cs`와 `MatchMode.cs`에서 난투 점수판이 보이면 오른쪽 위의 라운드 시작 문구도 확인합니다. 1080p 기준 228×38 영역의 글자 색과 획 분포를 검사합니다. 전투 중에도 보이는 중앙 시계만으로는 준비 상태를 판정하지 않습니다.
+- `ModeCoach.cs`와 `BrawlLayout.cs`는 카운트다운이 보이는 동안 약 0.65초마다 모드 판독을 예약합니다. 문구가 사라지면 안내를 내리고, 판독이 지연되면 1.25초 뒤 만료합니다. 아이템 선택 중에는 문구가 밀리거나 가려지므로 최근 1.8초 안에 읽은 선택창도 준비 상태로 인정합니다. 창 전환 시 카운트다운을 초기화합니다.
+- `ModeReader.cs`는 난투 후 상단 중앙에 아트리움 제목과 연습 공간 부제가 함께 보이면 메뉴로 판정합니다. 두 번 확인하면 경기 기록을 지웁니다. 난투 고정 모드에서는 로비 영웅을 새 경기의 영웅으로 고정하지 않습니다.
+- `BrokerShapes.cs`와 `DraftReader.cs`는 전체 아이콘과 원형 내부 비교에서 같은 후보가 1위지만 신뢰도가 부족할 때만 브로커 아이콘의 가로줄별 평균 밝기를 빼고 재검사합니다. 원형 내부의 유사도가 0.82 이상이고 2위와 차이가 0.05 이상이어야 재검사합니다. 보정 후 전체 비교는 0.88과 0.12, 원형은 0.92와 0.08을 각각 요구합니다. 같은 프레임을 재검사해도 한 표로만 셉니다.
+- `BrokerContrastTests.cs`와 `BrawlPreparationTests.cs`는 반투명 가림, 빈칸, 준비와 전투 전환, 포커스 이탈과 로비 복귀를 검사합니다. 로컬에서 `COACH_COOKIE_SAMPLE`은 재생 창 안에 1659×933 게임 화면이 있는 브로커 캡처, `COACH_ATRIUM_SAMPLE`은 아트리움 캡처로 선택 검사를 실행합니다. 실제 게임 중의 판독 지연과 화면 배율별 동작은 별도 확인이 필요합니다.
+
 ## 길거리 난투 연속 경기 인식 · v1.14.1
 
 - `MatchMode.cs`에서 전체 화면과 상단 점수판을 읽는 두 경로 모두 `ModeRead.FromScore`로 판독 출처를 남깁니다. 기존 점수판 영역을 다시 사용하며 별도 캡처는 추가하지 않습니다.
@@ -343,16 +351,16 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.1` 다음 수정 버전을 `v1.14.2`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.2.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
+`v1.14.2` 다음 수정 버전을 `v1.14.3`으로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.3.0")]`으로 바꾸고 테스트하세요. 아래 예시는 `Coach.cs`만 변경한 경우입니다. 다른 변경 파일은 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
 git add -- Coach.cs
 git diff --cached
-git commit -m "Release v1.14.2"
+git commit -m "Release v1.14.3"
 git push origin main
-git tag -a v1.14.2 -m "Deadlock Coach v1.14.2"
-git push origin v1.14.2
+git tag -a v1.14.3 -m "Deadlock Coach v1.14.3"
+git push origin v1.14.3
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

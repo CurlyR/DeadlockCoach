@@ -239,6 +239,7 @@ namespace LaneCoach {
         // A circular active item can expose the animated background in
         // all four corners. Keep full-tile matches first. Only retry a
         // plausible but uncertain match, using stricter interior evidence.
+        ShopItem full=null;
         for(int pass=0;pass<2;pass++){
             ShopItem best=null;double high=0,second=0;
             for(int dx=-2;dx<=2;dx+=2)
@@ -256,7 +257,10 @@ namespace LaneCoach {
             }
             if(best==null||high<.40)return 0;
             double gap=pass==1?.10:!broker?.09:high>=.97?.08:high>=.90?.09:.12;
-            if(high<(pass==1?.92:.79)||high-second<gap)continue;
+            if(pass==0)full=best;
+            if(high<(pass==1?.92:.79)||high-second<gap){
+                if(!broker||pass!=1||best!=full||high<.82||high-second<.05||!ConfirmBrokerRows(best.Id))continue;
+            }
             uint id;
             return uint.TryParse(best.Id,out id)&&names.ContainsValue(id)?id:0;
         }

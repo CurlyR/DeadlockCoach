@@ -93,7 +93,7 @@ namespace LaneCoach {
                 draftTitle|=t=="아이템선택"||t=="selectitems";
                 draftOrdinal|=Choice.IsMatch(t);
             }
-            if(a.X>.70&&a.Y>.10&&a.Y<.36)
+            if(a.X>.70&&a.Y>.035&&a.Y<.36)
                 roundStarts|=t=="라운드시작까지"||t=="roundbeginsin";
             if(Middle(a)){
                 ranked|=ChangeHero.IsMatch(t);
@@ -146,6 +146,12 @@ namespace LaneCoach {
         if(searching||playing)return null;
         if((words.Contains("플레이")||words.Contains("play"))&&(words.Contains("관전")||words.Contains("watch"))&&
             words.Overlaps(new[]{"영웅","heroes","소식","news","프로필","profile"}))return new ModeRead(PlayMode.Unknown,ModeCue.Menu);
+        // Leaving Brawl can go directly to the Atrium without a menu.
+        if(alreadyBrawl&&ui.Any(a=>Math.Abs(a.X-.5)<.065&&a.Y>.08&&a.Y<.15&&
+                (Clean(a.Text)=="아트리움"||Clean(a.Text)=="atrium"))&&
+            ui.Any(a=>Math.Abs(a.X-.5)<.065&&a.Y>.13&&a.Y<.21&&
+                (Clean(a.Text)=="연습"||Clean(a.Text)=="연습공간"||Clean(a.Text)=="practicerange")))
+            return new ModeRead(PlayMode.Unknown,ModeCue.Menu);
         int number=alreadyBrawl?RoundNumber(ui):0;
         return number>0?new ModeRead(PlayMode.Brawl,ModeCue.None,number):null;
     }

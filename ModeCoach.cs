@@ -9,7 +9,7 @@ namespace LaneCoach {
     readonly ModeTracker matchMode=new ModeTracker();
     bool modeBusy,boardOpen;
     int modeEpoch;
-    double nextMode;
+    double nextMode,countdownUntil=-100;
     uint modeProcess;
     bool CanCheckMode{get{return hudOn&&(AutoMode||DraftActive);}}
     string badgeKey="";
@@ -109,7 +109,7 @@ namespace LaneCoach {
         }else if(CurrentMode==PlayMode.Standard)Txt("Stage").Text="일반전 준비";
     }
     void BreakModeReads(){
-        matchMode.Break();modeEpoch++;nextMode=0;
+        matchMode.Break();modeEpoch++;nextMode=0;countdownUntil=-100;
     }
     void ResetAutoMode(){
         BreakModeReads();matchMode.Clear();badgeKey="";
@@ -166,6 +166,11 @@ namespace LaneCoach {
         if(matchMode.Pending)nextMode=at+.60;
         if(sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at,sample.Scoreboard);
         else roundVote=0;
+        countdownUntil=-100;
+        if(DraftActive&&sample!=null&&sample.Countdown&&sample.Round==observedRound){
+            countdownUntil=at+1.25;
+            nextMode=Math.Min(nextMode,at+.65);
+        }
     }
     void PollMode(bool active,double now){
         if(!active||!CanCheckMode||modeBusy||now<nextMode)return;

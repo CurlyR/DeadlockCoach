@@ -35,6 +35,8 @@ namespace LaneCoach {
     // A Brawl spectator can show a full teammate skill bar. Once we know
     // our own hero, only explicit re-selection or a match boundary may change it.
     bool BrawlLocked{get{return DraftActive&&heroSignal.Id!=0;}}
+    bool BrawlInPlay{get{return DraftActive&&matchMode.Cue!=ModeCue.Queue&&
+        matchMode.Cue!=ModeCue.Menu&&matchMode.Cue!=ModeCue.End;}}
     int BrawlSelection{get{return draftHero==null?-1:draftHero.SelectedIndex;}}
     int EffectiveHeroId{get{
         if(DraftActive&&BrawlSelection>0)return BrawlSelection<=builds.Count?builds[BrawlSelection-1].Id:0;
@@ -52,7 +54,7 @@ namespace LaneCoach {
         RefreshHeroBadge(Now);
     }
     void AcceptHero(int id,double stamp){
-        if(BrawlLocked||DraftActive&&(BrawlSelection>0||matchMode.Cue==ModeCue.Queue))return;
+        if(BrawlLocked||DraftActive&&(BrawlSelection>0||!BrawlInPlay))return;
         int previous=heroSignal.Id;
         bool found=heroSignal.Observe(id,stamp);
         if(previous!=heroSignal.Id){
@@ -83,7 +85,7 @@ namespace LaneCoach {
     }
     void UpdateHero(bool active,double now){
         if(!BrawlLocked)heroSignal.Expire(now);
-        bool eligible=active&&autoHero&&hudOn&&!BrawlLocked&&(!DraftActive||BrawlSelection==0&&matchMode.Cue!=ModeCue.Queue)&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!tabHeld;
+        bool eligible=active&&autoHero&&hudOn&&!BrawlLocked&&(!DraftActive||BrawlSelection==0&&BrawlInPlay)&&(!Blocking||BrowsingBuilds||BrowsingDraft)&&!Respawning&&!tabHeld;
         BuildHotkey(eligible&&!Blocking&&!DraftActive&&CurrentHero!=null);
         if(!eligible){heroSignal.BreakSequence();return;}
         if(heroBusy||now<nextHeroScan)return;

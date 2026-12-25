@@ -9,8 +9,9 @@ namespace LaneCoach {
     internal readonly ModeCue Cue;
     internal readonly int Round;
     internal bool Scoreboard {get;private set;}
-    internal static ModeRead FromScore(int round){
-        return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round){Scoreboard=true};
+    internal bool Countdown {get;private set;}
+    internal static ModeRead FromScore(int round,bool countdown=false){
+        return new ModeRead(PlayMode.Brawl,ModeCue.Brawl,round){Scoreboard=true,Countdown=countdown};
     }
     internal ModeRead(PlayMode mode,ModeCue cue,int round=0){Mode=mode;Cue=cue;Round=round;}
  }
@@ -71,7 +72,10 @@ namespace LaneCoach {
         // Score geometry is visible during combat even if the opening prompt
         // was missed while another window had focus. It does not require OCR.
         int round=BrawlHud.Round(image);
-        if(round>0)return ModeRead.FromScore(round);
+        if(round>0){
+            using(var caption=image.Clone(BrawlHud.CountdownBox(image.Width,image.Height),image.PixelFormat))
+                return ModeRead.FromScore(round,BrawlHud.CountdownVisible(caption));
+        }
         int width=Math.Max(1440,Math.Min(1750,image.Width));
         int height=(int)Math.Round(image.Height*(double)width/image.Width);
         using(var scaled=new Bitmap(image,width,height)){
@@ -95,7 +99,13 @@ namespace LaneCoach {
                 using(var score=ReadPart(expected,p.X+box.X,p.Y+box.Y,box.Width,box.Height)){
                     int round=BrawlHud.CroppedRound(score,rc.B);
                     if(GetForegroundWindow()!=expected)return null;
-                    if(round>0)return ModeRead.FromScore(round);
+                    if(round>0){
+                        var area=BrawlHud.CountdownBox(rc.R,rc.B);
+                        using(var caption=ReadPart(expected,p.X+area.X,p.Y+area.Y,area.Width,area.Height)){
+                            if(GetForegroundWindow()!=expected)return null;
+                            return ModeRead.FromScore(round,BrawlHud.CountdownVisible(caption));
+                        }
+                    }
                 }
             }
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){

@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.14.1.0")]
+[assembly: AssemblyVersion("1.14.2.0")]
 
 namespace LaneCoach {
  partial class Coach {

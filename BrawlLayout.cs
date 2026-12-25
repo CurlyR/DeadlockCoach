@@ -60,8 +60,13 @@ namespace LaneCoach {
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14,5,14,5),Child=body};
     }
     bool BrawlStripAllowed{
-        get{return DraftActive&&!tabHeld&&matchMode.Cue!=ModeCue.Queue&&
-            matchMode.Cue!=ModeCue.Menu&&matchMode.Cue!=ModeCue.End;}
+        get{return BrawlInPlay&&hudOn&&!tabHeld;}
+    }
+    bool BrawlPreparing(double now){
+        // The wheel moves the countdown caption down and may cover it.
+        // A fresh selection screen is itself evidence of preparation.
+        return BrawlStripAllowed&&(now<countdownUntil||
+            ((liveDraft!=null||coveredDraft!=null)&&now-lastDraftResponse<=1.8));
     }
     void DisplayBrawlStrip(D.Rectangle client,double now){
         int hero=DraftHeroId;
@@ -77,12 +82,11 @@ namespace LaneCoach {
         var item=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,8,0)};
         string label=advice.Reason,choice=PickLine(advice,read.Ids,read.Arc);
         if(read.Covered>=0){
-            label=DraftPosition(read.Covered,true)+(read.RetryTitle?" 후보 확인 중":" 후보가 가려졌어요");
-            choice=read.RetryTitle?String.Join("  ·  ",read.Ids.Select(id=>id==0?"?":draftItems[id].Name)):
-                "커서를 잠시 옮겨 주세요";
+            label=DraftPosition(read.Covered,true)+(read.RetryTitle?" 후보 확인 중":" 가림 · 커서를 옮겨 주세요");
+            choice=String.Join("  ·  ",read.Ids.Select(id=>id==0?"?":draftItems[id].Name));
         }
         item.Children.Add(BrawlLine((read.Broker?"브로커 선택":"아이템 선택")+"   ·   "+label,13,gold));
-        item.Children.Add(BrawlLine(choice,read.RetryTitle?17:20,white));
+        item.Children.Add(BrawlLine(choice,read.Covered>=0?17:20,white));
         Add(columns,item,0);
         Add(columns,new Border{Width=1,Margin=new Thickness(0,8,0,8),Background=rule},1);
         var skills=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,12,0)};
