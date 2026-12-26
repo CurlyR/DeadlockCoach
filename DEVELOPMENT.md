@@ -2,6 +2,12 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 길거리 난투 강화 아이템과 보너스 · v1.14.8
+
+- `DraftReader.cs`는 강화 제목에서 후보 하나를 추릴 수 있고 빨강 성분으로 비교한 전체와 내부가 같은 후보를 가리킬 때, 원래 색상의 내부까지 같은 후보인지 확인합니다. 빨강 성분의 점수 차가 작을수록 원래 색상의 유사도와 우세 폭을 더 엄격하게 검사합니다. 제목을 전혀 읽지 못했을 때의 기준은 유지합니다.
+- `DraftHeadings.cs`는 낮은 해상도의 강화 선택 화면에서 기존 제목 이미지의 확대율을 줄여 한글 획이 합쳐지는 현상을 줄입니다. `DraftBonusIcons.cs`는 낮은 해상도에서 첫 보너스 테두리가 일부 확인됐을 때만 흐린 테두리를 다시 검사합니다. 새 화면 캡처나 OCR 호출은 추가하지 않았습니다.
+- `COACH_NOVA_SAMPLE`에 에이브럼스 4라운드 화면을 지정하면 초근접 사격과 신비의 회복 보너스, 불사의 정신, 강화 치유의 빛을 8개 크기에서 확인합니다. 원본에서는 두 번 확인 후 추천이 뜨고 아이콘이 가려지면 기존 추천이 해제되는지 검사합니다. 원본이 없는 환경에서도 유사한 회복 아이콘 혼동과 흐린 보너스 테두리를 합성 표본으로 검사합니다.
+
 ## 브로커 승률 추천과 라인전 이후 행동 · v1.14.7
 
 - `LaneBroker.cs`와 `DraftLive.cs`는 일반전·랭크전, 자동 모드에서 큐를 놓쳤지만 경기 시계가 연결된 경우에 기존 선택 판독을 공유합니다. 자동 모드에서 큐가 미확인일 때는 일반전 통계를 표시합니다. 난투 점수판이 보이면 일반전 판독을 버립니다. 리롤과 건너뛰기 문구만으로 난투에 진입하지 않습니다. 난투 선택 기록과 브로커 획득 여부는 변경하지 않습니다.
@@ -389,7 +395,7 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.7` 다음 수정 버전을 `v1.14.8`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.8.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
+`v1.14.8` 다음 수정 버전을 `v1.14.9`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.9.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
@@ -398,10 +404,10 @@ git status --short
 ./build.ps1 -Test
 git add -- Coach.cs maintenance/build-review.json
 git diff --cached
-git commit -m "Release v1.14.8"
+git commit -m "Release v1.14.9"
 git push origin main
-git tag -a v1.14.8 -m "Deadlock Coach v1.14.8"
-git push origin v1.14.8
+git tag -a v1.14.9 -m "Deadlock Coach v1.14.9"
+git push origin v1.14.9
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

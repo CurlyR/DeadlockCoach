@@ -38,7 +38,10 @@ namespace LaneCoach {
                 }
                 Marshal.Copy(scan,0,bits.Scan0,scan.Length);
             }finally{bands.UnlockBits(bits);}
-            using(var enlarged=new Bitmap(bands,532,344)){
+            // The band has already been scaled up once on a small HUD.
+            // Too much interpolation joins Hangul strokes on boosted rows.
+            bool compact=enhanced!=0&&scale<.8;
+            using(var enlarged=new Bitmap(bands,compact?456:532,compact?295:344)){
                 var result=ocr.Recognize(enlarged);
                 if(result==null)return ids;
                 var rows=new string[3];

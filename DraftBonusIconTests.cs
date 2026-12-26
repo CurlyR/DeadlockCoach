@@ -65,6 +65,21 @@ namespace LaneCoach {
             using(var g=D.Graphics.FromImage(crop))g.Clear(orange);
             Assert(QuickBuy.ReadBonusIcon(crop,1,2)==null,"solid orange patch");
         }
+        // A tilted bonus is only about two pixels thick after downsampling.
+        // Both a faint outline alone and an icon without its rim must fail.
+        using(var source=new D.Bitmap(1920,734)){
+            using(var g=D.Graphics.FromImage(source))g.Clear(D.Color.FromArgb(28,26,24));
+            var muted=D.Color.FromArgb(201,128,22);
+            BonusFixture(source,0,1,"1439347412",muted,false,false);
+            BonusFixture(source,1,1,null,muted,false,false);
+            BonusFixture(source,2,1,"1439347412",D.Color.SlateGray,false,false);
+            foreach(int h in new[]{490,522})using(var low=new D.Bitmap(source,h*1920/734,h)){
+                var found=QuickBuy.ReadBonusIcon(low,0,1);
+                Assert(found!=null&&found.Id==1439347412&&!found.Enhanced,"faint tilted bonus "+h);
+                Assert(QuickBuy.ReadBonusIcon(low,1,1)==null&&QuickBuy.ReadBonusIcon(low,2,1)==null,
+                    "require both a faint rim and a strong icon "+h);
+            }
+        }
         int tested=0;
         foreach(string file in new[]{"draft-1.jpg","draft-2.jpg","draft-6.jpg"}){
             if(!File.Exists(file))continue;

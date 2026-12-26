@@ -67,6 +67,26 @@ namespace LaneCoach {
             Assert(read==null||read.Covered==1,"do not overrule a conflicting exact name");
         }
     }
+    void CheckEnhancedColourLead(){
+        // Mix two healing patterns in red only. Their original interiors
+        // still differ. A matching title must not resolve a near tie alone.
+        const uint nova=2956256701,other=2947183272;
+        using(var plate=new D.Bitmap(1920,734))
+        using(var alt=new D.Bitmap(132,132)){
+            ShapeFixture(alt,ShopBook.ById[other.ToString()],66,66,132);
+            foreach(int mix in new[]{6,9}){
+                ShapeFixture(plate,ShopBook.ById[nova.ToString()],1386,466,132);
+                for(int x=0;x<132;x++)for(int y=0;y<132;y++){
+                    int grey=plate.GetPixel(1320+x,400+y).G;
+                    int red=(10*grey+mix*alt.GetPixel(x,y).R)/20;
+                    plate.SetPixel(1320+x,400+y,D.Color.FromArgb(red,grey,grey));
+                }
+                Assert(QuickBuy.EnhancedIcon(plate,2,draftNames,nova)==(mix==6?nova:0u)&&
+                    QuickBuy.EnhancedIcon(plate,2,draftNames,other)==0&&QuickBuy.EnhancedIcon(plate,2,draftNames,0)==0,
+                    "close red match requires three consistent scores and a title, mix "+mix);
+            }
+        }
+    }
     void CheckEnhancedRead(){
         const uint cooldown=915014646,superior=3261353684;
         var ids=new uint[]{cooldown,3028234315,1250307611};
@@ -100,7 +120,10 @@ namespace LaneCoach {
             Assert(QuickBuy.EnhancedIcon(plate,0,draftNames,cooldown)==0,"flat glow is not an icon");
         }
         Console.WriteLine("Enhanced wheel title, colour overlay and ambiguity checks passed");
-        CheckEnhancedCatalog();CheckTintedWheel();
+        CheckEnhancedCatalog();CheckTintedWheel();CheckEnhancedColourLead();
+        Assert(DraftReader.EnhancedHint("치유의및",draftNames)==2956256701&&
+            DraftReader.EnhancedHint("치유의",draftNames)==0,"one initial error, not a truncated title");
+        CheckEnhancedScreen("COACH_NOVA_SAMPLE",6,4,new uint[]{2095565695,3585132399,2956256701},2,"nova");
         CheckEnhancedScreen("COACH_COOLDOWN_SAMPLE",88,3,ids,0,"cooldown");
         CheckEnhancedScreen("COACH_WARP_SAMPLE",16,2,new uint[]{2108215830,3270001687,3294954488},1,"warp");
     }
@@ -122,8 +145,16 @@ namespace LaneCoach {
                         var read=reader.Image(crop,c.draftNames,c.brokerDraftIds);
                         Assert(read!=null&&!read.Broker&&read.Arc&&read.Covered<0&&!read.RetryTitle&&read.Ids.SequenceEqual(ids)&&
                             read.Enhanced.SequenceEqual(new[]{slot==0,slot==1,slot==2}),"enhanced "+item+" and both other offers "+height);
+                        if(slot==2)Assert(read.Extras(0).Length==1&&read.Extras(0)[0].Id==1439347412&&
+                            !read.Extras(0)[0].Enhanced&&read.Extras(1).Length==0&&read.Extras(2).Length==0,
+                            "left bonus stays separate from the enhanced right offer "+height);
                         if(height!=1080)continue;
                         if(slot==0)Assert(read.Rerolls==2,"preserve remaining rerolls");
+                        if(slot==2){
+                            Assert(QuickBuy.EnhancedIcon(crop,slot,c.draftNames,0)==0&&
+                                QuickBuy.EnhancedIcon(crop,slot,c.draftNames,1710079648)==0,
+                                "weak red evidence needs a correct title");
+                        }
                         c.AcceptDraft(read,2);
                         Assert(c.liveDraft==null,"two OCR sizes are still only one frame");
                         c.AcceptDraft(reader.Image(crop,c.draftNames,c.brokerDraftIds),2.5);
@@ -139,7 +170,7 @@ namespace LaneCoach {
                     }
                 }
             }
-            Console.WriteLine("Optional {0} round {1} enhanced {2} screenshot passed at eight sizes",heroId==16?"Calico":"Baba",round,item);
+            Console.WriteLine("Optional {0} round {1} enhanced {2} screenshot passed at eight sizes",heroId==16?"Calico":heroId==6?"Abrams":"Baba",round,item);
         }finally{c.win.Close();}
     }
     void CheckDraftEnhanced(){

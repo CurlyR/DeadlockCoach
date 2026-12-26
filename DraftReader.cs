@@ -257,10 +257,16 @@ namespace LaneCoach {
         if(gap>=.06&&inside>=.60&&lead>=.12)return id;
         // A round active item can resemble other circular icons in red.
         // Require a clear third vote from its original, full-colour interior.
-        if(whole<.84||inside<.85||lead<.075)return 0;
+        bool strongRed=whole>=.84&&inside>=.85&&lead>=.075;
+        // On some boosted active items the white centre is still distinct
+        // in colour, but the red channel loses detail. Require an OCR hint
+        // and the same winner in all three comparisons. A weaker red match
+        // must have a much clearer lead in the original colour interior.
+        if(!strongRed&&(whole<.72||inside<.74||lead<.03))return 0;
         double normal,margin;
-        return DraftTile(crop,slot,false).RankDraftArea(true,false,out normal,out margin)==best&&
-            normal>=.75&&margin>=.12?id:0;
+        if(DraftTile(crop,slot,false).RankDraftArea(true,false,out normal,out margin)!=best)return 0;
+        bool clear=strongRed ? normal>=.75&&margin>=.12 : normal>=.88&&margin>=.17;
+        return clear?id:0;
     }
     static QuickBuy DraftTile(Bitmap crop,int slot,bool shifted){
         // Resample the icon alone rather than copying a full 4K draft.

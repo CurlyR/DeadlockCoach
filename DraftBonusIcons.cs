@@ -7,10 +7,10 @@ namespace LaneCoach {
     // citadel_item_draft_option.css: the two badges are children of the
     // option. The option owns the border colour, not necessarily the bonus.
     const int BonusTile=160;
-    static byte BonusBorder(int r,int g,int b){
-        if((r-236)*(r-236)+(g-151)*(g-151)+(b-25)*(b-25)<2601)return 1;
-        if((r-123)*(r-123)+(g-186)*(g-186)+(b-29)*(b-29)<2601)return 2;
-        if((r-206)*(r-206)+(g-144)*(g-144)+(b-255)*(b-255)<2601)return 3;
+    static byte BonusBorder(int r,int g,int b,int limit){
+        if((r-236)*(r-236)+(g-151)*(g-151)+(b-25)*(b-25)<limit)return 1;
+        if((r-123)*(r-123)+(g-186)*(g-186)+(b-29)*(b-29)<limit)return 2;
+        if((r-206)*(r-206)+(g-144)*(g-144)+(b-255)*(b-255)<limit)return 3;
         return 0;
     }
     struct BorderProbe {
@@ -39,11 +39,11 @@ namespace LaneCoach {
     static readonly BorderProbe[][] bonusRims={
         BonusRim(50,false),BonusRim(50,true),BonusRim(40,false),BonusRim(40,true)
     };
-    bool FindBonus(int number,out int cx,out int cy,out bool circle){
+    bool FindBonus(int number,int limit,out int cx,out int cy,out bool circle,out int support){
         var border=new byte[BonusTile*BonusTile];
         for(int i=0;i<border.Length;i++)
-            border[i]=BonusBorder(data[4*i+2],data[4*i+1],data[4*i]);
-        cx=cy=80;circle=false;
+            border[i]=BonusBorder(data[4*i+2],data[4*i+1],data[4*i],limit);
+        cx=cy=80;circle=false;support=0;
         int best=0;
         for(int shape=0;shape<2;shape++){
             var rim=bonusRims[(number-1)*2+shape];
@@ -62,6 +62,7 @@ namespace LaneCoach {
                 }
                 // One edge may overlap the other badge. A filled patch or
                 // a part of the main item's large halo is insufficient.
+                if(hits>support)support=hits;
                 if(sides<3||hits<34||thin<20)continue;
                 int score=4*hits+thin-Math.Abs(x-80)-Math.Abs(y-80);
                 if(score<=best)continue;
@@ -118,9 +119,14 @@ namespace LaneCoach {
             }else if(best!=item&&score>second)second=score;
         }
     }
-    DraftBonus BonusMatch(int number){
-        int x,y;bool circle;
-        if(!FindBonus(number,out x,out y,out circle))return null;
+    DraftBonus BonusMatch(int number,bool reduced){
+        int x,y,support;bool circle;
+        bool faint=!FindBonus(number,51*51,out x,out y,out circle,out support);
+        // At low resolutions the tilted rim blends with the background.
+        // Retry only a partially visible first rim, still requiring all its
+        // geometry and a stronger icon match before reporting any reward.
+        if(faint&&(!reduced||number!=1||support<12||
+            !FindBonus(number,69*69,out x,out y,out circle,out support)))return null;
         int size=number==1?100:80;
         var bonus=new DraftBonus();
         // Raster rounding can shift the overlay by one pixel. If an active
@@ -134,6 +140,7 @@ namespace LaneCoach {
             if(circle)RankRoundIcon(ShopBook.All,ref best,ref high,ref second);
             else Rank(ref best,ref high,ref second);
         }
+        if(faint&&(best==null||high<.88||high-second<.15))return null;
         if(best!=null&&high>=.79&&high-second>=.09)uint.TryParse(best.Id,out bonus.Id);
         return bonus;
     }
@@ -152,7 +159,7 @@ namespace LaneCoach {
                 g.DrawImage(crop,new RectangleF(-80,-80,160,160),
                     new RectangleF(x-80*scale,y-80*scale,160*scale,160*scale),GraphicsUnit.Pixel);
             }
-            return new QuickBuy(tile,BonusTile).BonusMatch(number);
+            return new QuickBuy(tile,BonusTile).BonusMatch(number,scale<1);
         }
     }
  }
