@@ -2,6 +2,13 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 길거리 난투 아이템 인식 · v1.14.9
+
+- `DraftTexture.cs`는 아이콘 안쪽의 밝기에 2차 곡면을 맞춰 부드러운 빛의 변화를 제거합니다. 전체 밝기와 빨강 성분에서 같은 아이템이 각각 유사도와 차점자 격차 기준을 넘어야 합니다. 일반 아이템에는 더 높은 기준을 씁니다. 비교용 무늬는 한 번 계산해 재사용합니다.
+- `DraftHeadings.cs`에서 선택 화면이 확인되고 기존 판독에서 빠진 칸만 다시 비교합니다. 이름을 하나도 확인하지 못하고 처음 읽힌 아이콘이 두 개 미만이면 왼쪽 선택 횟수와 서로 다른 세 아이콘을 모두 요구합니다. 화면 캡처와 OCR 주기는 유지합니다. `DraftHover.cs`에서는 두 크기로 읽은 리롤 횟수가 충돌할 때 가려진 이전 추천을 유지하지 않습니다.
+- 전체 검사는 PowerShell에서 `$env:COACH_ALL_DRAFT_CASES='1'`을 설정하고 `./build.ps1 -Test`를 실행합니다. `DraftCombinationTests.cs`는 일반·강화 합성 아이콘을 세 위치에서 비교하고 제목만으로 읽은 칸별 결과를 재조합해 172종의 서로 다른 세 후보 순서와 강화 여부 40,000,320건을 검사합니다. 이 숫자는 판독 뒤 아이템과 보상 연결을 확인한 횟수입니다. 보너스 수와 강화 상태 216가지, 가림과 리롤 전이 600건을 따로 검사합니다.
+- `COACH_OCR_TESTS=1`에서 `COACH_DECAY_SAMPLE`, `COACH_NOVA_SAMPLE`, `COACH_COOLDOWN_SAMPLE`, `COACH_WARP_SAMPLE`에 각 원본 화면 경로를 지정하면 여덟 크기에서 판독을 확인합니다. 전체 검사에서는 이름을 가리고 아이콘과 강화 표시를 재배치한 여섯 순서도 화면별로 비교합니다. 원본 이미지는 저장소에 올리지 않습니다.
+
 ## 길거리 난투 강화 아이템과 보너스 · v1.14.8
 
 - `DraftReader.cs`는 강화 제목에서 후보 하나를 추릴 수 있고 빨강 성분으로 비교한 전체와 내부가 같은 후보를 가리킬 때, 원래 색상의 내부까지 같은 후보인지 확인합니다. 빨강 성분의 점수 차가 작을수록 원래 색상의 유사도와 우세 폭을 더 엄격하게 검사합니다. 제목을 전혀 읽지 못했을 때의 기준은 유지합니다.
@@ -395,7 +402,7 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.8` 다음 수정 버전을 `v1.14.9`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.9.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
+`v1.14.9` 다음 수정 버전을 `v1.14.10`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.10.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
@@ -404,10 +411,10 @@ git status --short
 ./build.ps1 -Test
 git add -- Coach.cs maintenance/build-review.json
 git diff --cached
-git commit -m "Release v1.14.9"
+git commit -m "Release v1.14.10"
 git push origin main
-git tag -a v1.14.9 -m "Deadlock Coach v1.14.9"
-git push origin v1.14.9
+git tag -a v1.14.10 -m "Deadlock Coach v1.14.10"
+git push origin v1.14.10
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

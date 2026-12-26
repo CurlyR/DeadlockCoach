@@ -123,6 +123,7 @@ namespace LaneCoach {
         CheckEnhancedCatalog();CheckTintedWheel();CheckEnhancedColourLead();
         Assert(DraftReader.EnhancedHint("치유의및",draftNames)==2956256701&&
             DraftReader.EnhancedHint("치유의",draftNames)==0,"one initial error, not a truncated title");
+        CheckEnhancedScreen("COACH_DECAY_SAMPLE",4,2,new uint[]{3144988365,3270001687,690458959},0,"decay");
         CheckEnhancedScreen("COACH_NOVA_SAMPLE",6,4,new uint[]{2095565695,3585132399,2956256701},2,"nova");
         CheckEnhancedScreen("COACH_COOLDOWN_SAMPLE",88,3,ids,0,"cooldown");
         CheckEnhancedScreen("COACH_WARP_SAMPLE",16,2,new uint[]{2108215830,3270001687,3294954488},1,"warp");
@@ -149,6 +150,7 @@ namespace LaneCoach {
                             !read.Extras(0)[0].Enhanced&&read.Extras(1).Length==0&&read.Extras(2).Length==0,
                             "left bonus stays separate from the enhanced right offer "+height);
                         if(height!=1080)continue;
+                        c.CheckDraftPositions(crop,ids,slot,item);
                         if(slot==0)Assert(read.Rerolls==2,"preserve remaining rerolls");
                         if(slot==2){
                             Assert(QuickBuy.EnhancedIcon(crop,slot,c.draftNames,0)==0&&
@@ -170,7 +172,7 @@ namespace LaneCoach {
                     }
                 }
             }
-            Console.WriteLine("Optional {0} round {1} enhanced {2} screenshot passed at eight sizes",heroId==16?"Calico":heroId==6?"Abrams":"Baba",round,item);
+            Console.WriteLine("Optional {0} round {1} enhanced {2} screenshot passed at eight sizes",heroId==4?"Lady Geist":heroId==16?"Calico":heroId==6?"Abrams":"Baba",round,item);
         }finally{c.win.Close();}
     }
     void CheckDraftEnhanced(){

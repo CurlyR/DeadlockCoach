@@ -4,6 +4,11 @@ Windows 11 x64용 비공식 일반전·랭크전·길거리 난투 도우미입�
 
 [최신 실행 파일 받기](https://github.com/CurlyR/DeadlockCoach/releases/latest/download/DeadlockCoach.exe) · [개발 안내](https://github.com/CurlyR/DeadlockCoach/blob/main/DEVELOPMENT.md) · [릴리스 내역](https://github.com/CurlyR/DeadlockCoach/releases)
 
+## 길거리 난투 아이템 인식 · v1.14.9
+
+- 강화 효과가 아이콘을 덮고 이름까지 잘못 읽힐 때 **부패** 같은 아이템이 `?`로 남는 문제를 개선했습니다. 세 칸에서 아이콘 안쪽의 무늬를 다시 비교합니다. **근성**과 **쿨다운 압축**처럼 윤곽이 비슷한 일반 아이템도 함께 확인합니다.
+- 남은 리롤 횟수를 두 크기 중 한쪽에서만 읽어도 반영합니다. 설명창이 떠 있는 동안 두 판독 결과의 횟수가 다르면 이전 추천을 지웁니다.
+
 ## 길거리 난투 강화 아이템과 보너스 · v1.14.8
 
 - 강화 **치유의 빛**이 `?`로 남아 세 후보의 추천이 뜨지 않던 경우를 개선했습니다. 글자가 한 자 잘못 읽혀도 아이콘과 일치하면 강화 후보를 다시 확인합니다.

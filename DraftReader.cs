@@ -216,12 +216,12 @@ namespace LaneCoach {
         // Two reads of the same captured frame are still only one vote.
         if(width!=1140){
             other=ReadAt(crop,1140);
-            var second=WithRollCount(Parse(other,names,crop,brokers,frame),other);
-            if(second!=null)return second;
+            var second=Parse(other,names,crop,brokers,frame);
+            if(second!=null)return WithRollCount(second,primary,other);
         }
         if(primary.Any(p=>ShopAnchor.IsMatch(p.Text))||other!=null&&other.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
-        return CoveredWheel(primary,crop,names,brokers,frame)??(other==null?null:CoveredWheel(other,crop,names,brokers,frame))??
-            RecoverHeadings(crop,names,brokers,primary,other,frame);
+        var covered=CoveredWheel(primary,crop,names,brokers,frame)??(other==null?null:CoveredWheel(other,crop,names,brokers,frame));
+        return covered!=null?WithRollCount(covered,primary,other):RecoverHeadings(crop,names,brokers,primary,other,frame);
     }
     Label[] ReadAt(Bitmap crop,int width){
         int height=(int)Math.Round(crop.Height*(double)width/crop.Width);

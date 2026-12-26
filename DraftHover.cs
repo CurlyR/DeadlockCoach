@@ -22,16 +22,24 @@ namespace LaneCoach {
  internal sealed partial class DraftReader {
     static readonly Regex WheelButton=new Regex(
         @"^(?:다시[굴글]리기|남은리[롤를]|아이[템팀]건[너네][뛰튀위]기|(?:use)?rero[li]{2}|skipitem)");
-    static readonly Regex RollCount=new Regex(@"^(?:남은리[롤를][:：]?([0-9])회|([0-9])rero[li]{2}s?remaining)$");
-    static DraftRead WithRollCount(DraftRead read,Label[] parts){
-        if(read==null||!read.Arc)return read;
+    static readonly Regex RollCount=new Regex(@"^(?:남은리[롤를*][:：]?([0-9])회|([0-9])rero[li]{2}s?remaining)$");
+    static int RemainingRolls(Label[] parts){
+        if(parts==null)return -1;
         foreach(var p in parts){
             if(p.Y<.65||p.Y>.93||Math.Abs(p.X-.5)>.10)continue;
             var count=RollCount.Match(p.Text);
-            if(!count.Success)continue;
-            read.Rerolls=int.Parse(count.Groups[1].Value+count.Groups[2].Value);
-            break;
+            if(count.Success)return int.Parse(count.Groups[1].Value+count.Groups[2].Value);
         }
+        return -1;
+    }
+    static DraftRead WithRollCount(DraftRead read,Label[] parts,Label[] other=null){
+        if(read==null||!read.Arc)return read;
+        int a=RemainingRolls(parts),b=RemainingRolls(other);
+        // A disputed counter must not preserve a stale pick under a tooltip.
+        if(a>=0&&b>=0&&a!=b){
+            if(read.Covered>=0)read.RetryTitle=true;
+            read.Rerolls=-1;
+        }else read.Rerolls=Math.Max(a,b);
         return read;
     }
     static bool HasDescription(Label[] parts,double x,double y,double step){
@@ -45,7 +53,7 @@ namespace LaneCoach {
     }
     static bool WheelPrompt(Label[] parts,double step){
         return parts.Any(p=>DraftAnchor.IsMatch(p.Text)||BrokerAnchor.IsMatch(p.Text)||
-            p.Y>.62&&Math.Abs(p.X-.5)<step*.42&&WheelButton.IsMatch(p.Text));
+            p.Y>.62&&Math.Abs(p.X-.5)<step*.42&&WheelButton.IsMatch(p.Text))||RemainingRolls(parts)>=0;
     }
     internal static DraftRead CoveredWheel(Label[] parts,Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers,FrameIcons frame=null){
         if(brokers==null||crop==null||parts.Length>130||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;

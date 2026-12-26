@@ -107,10 +107,10 @@ namespace LaneCoach {
         }
         return true;
     }
-    static bool AgreesWithKnown(Label[] parts,Dictionary<string,uint> names,uint[] icons,double step){
+    static bool AgreesWithKnown(Label[] parts,Dictionary<string,uint> names,uint[] icons,double step,bool holiday){
         if(parts==null)return false;
         foreach(var p in parts){
-            int i=HeadingSlot(p,step,false);
+            int i=HeadingSlot(p,step,holiday);
             uint id;
             if(i>=0&&icons[i]!=0&&names.TryGetValue(p.Text,out id)&&id==icons[i])return true;
         }
@@ -125,6 +125,10 @@ namespace LaneCoach {
         }
         return false;
     }
+    static bool SelectionCount(Label p){
+        return p.X<.30&&p.Y<.36&&DraftAnchor.IsMatch(p.Text)&&
+            (p.Text.Contains("중")||p.Text.StartsWith("cho",StringComparison.Ordinal));
+    }
     internal DraftRead RecoverHeadings(Bitmap crop,Dictionary<string,uint> names,HashSet<uint> brokers,
                                        Label[] primary,Label[] other,FrameIcons frame=null){
         if(brokers==null||primary.Length>130||other!=null&&other.Length>130)return null;
@@ -132,11 +136,14 @@ namespace LaneCoach {
         if(step<.17||step>.41)return null;
         var parts=WheelPrompt(primary,step)?primary:other;
         if(parts==null||!WheelPrompt(parts,step)||parts.Any(p=>ShopAnchor.IsMatch(p.Text)))return null;
+        bool counter=primary.Any(SelectionCount)||other!=null&&other.Any(SelectionCount);
         if(frame==null)frame=new FrameIcons(crop,names);
-        // An enhanced icon may require a separate colour comparison. Always
+        // Some icons need a separate texture comparison. Always
         // require at least two independently identified icons before accepting.
+        DraftRead incomplete=null;
         for(int layout=0;layout<3;layout++){
             bool broker=layout!=1,holiday=layout==0;
+            bool selection=counter&&!broker;
             if(!broker&&parts.Any(p=>BrokerAnchor.IsMatch(p.Text)))continue;
             var icons=new uint[3];
             int enhanced=0;
@@ -149,10 +156,10 @@ namespace LaneCoach {
                     covered=true;break;
                 }
                 if(!broker&&DraftEnhanced.Visible(crop,i))enhanced|=1<<i;
-                if(i==1&&icons[0]==0&&icons[1]==0&&enhanced==0)break;
+                if(i==1&&icons[0]==0&&icons[1]==0&&enhanced==0&&!selection)break;
             }
             int known=icons.Count(id=>id!=0);
-            if(covered||known==3||known<2&&enhanced==0||
+            if(covered||known==3||known<2&&enhanced==0&&!selection||
                icons.Where(id=>id!=0).Distinct().Count()!=known)continue;
             var texts=new string[3];
             var titles=IsolatedTitles(crop,names,holiday,texts,enhanced);
@@ -161,38 +168,58 @@ namespace LaneCoach {
                 if(titles[i]!=icons[i])conflict=true;else agreement=true;
             }
             if(conflict)continue;
-            if(enhanced!=0){
-                // Several offers can be tinted. Restore them separately,
-                // then check for an exact title paired with its own icon.
+            if(!broker){
+                // A strong texture comparison can replace missing text.
+                // Keep the normal (unshaded) threshold stricter and never
+                // promote a conflicting heading or a duplicate icon.
+                int verified=known;
                 for(int i=0;i<3;i++){
-                    if((enhanced&(1<<i))==0||known>=2&&titles[i]!=0)continue;
-                    uint hint=titles[i]!=0?titles[i]:EnhancedHint(texts[i],names);
-                    if(!AddHint(primary,i,step,names,ref hint)||!AddHint(other,i,step,names,ref hint))continue;
-                    uint id=QuickBuy.EnhancedIcon(crop,i,names,hint);
-                    if(id==0||brokers.Contains(id)||icons.Contains(id))continue;
+                    if(icons[i]!=0)continue;
+                    bool boosted=(enhanced&(1<<i))!=0;
+                    uint hint=titles[i];
+                    if(boosted){
+                        if(hint==0)hint=EnhancedHint(texts[i],names);
+                        if(!AddHint(primary,i,step,names,ref hint)||!AddHint(other,i,step,names,ref hint)){
+                            conflict=true;break;
+                        }
+                    }
+                    uint pattern=QuickBuy.DraftTexture(crop,i,names,boosted);
+                    if(pattern!=0&&hint!=0&&pattern!=hint){conflict=true;break;}
+                    uint id=pattern;
+                    if(id!=0)verified++;
+                    else if(boosted)id=QuickBuy.EnhancedIcon(crop,i,names,hint);
+                    if(id==0)continue;
+                    if(brokers.Contains(id)||icons.Contains(id)){conflict=true;break;}
                     icons[i]=id;
                     agreement|=titles[i]==id;
                 }
-                agreement=agreement||AgreesWithKnown(primary,names,icons,step)||
-                    AgreesWithKnown(other,names,icons,step);
+                if(conflict)continue;
+                // Multiple unreadable titles require the actual selection
+                // counter as well as three strong, distinct icon matches.
+                if(verified==3&&(known>=2||selection))
+                    agreement=true;
             }
+            agreement=agreement||AgreesWithKnown(primary,names,icons,step,holiday)||
+                AgreesWithKnown(other,names,icons,step,holiday);
             if(icons.Count(id=>id!=0)<2||!agreement&&known<2)continue;
             int missing=Array.IndexOf(icons,0u);
             if(missing<0&&!agreement)continue;
             if(missing>=0){
                 // A failed retry can identify the uncertain slot without
                 // supplying an unverified choice to the recommendation engine.
-                if(!agreement||titles[missing]==0||brokers.Contains(titles[missing])!=broker||icons.Contains(titles[missing]))
-                    return WithRollCount(new DraftRead{Covered=missing,RetryTitle=true,Arc=true,Broker=broker,
-                        Ids=icons,Enhanced=new bool[3]},parts);
+                if(!agreement||titles[missing]==0||brokers.Contains(titles[missing])!=broker||icons.Contains(titles[missing])){
+                    if(incomplete==null)incomplete=new DraftRead{Covered=missing,RetryTitle=true,Arc=true,Broker=broker,
+                        Ids=icons,Enhanced=new bool[3]};
+                    continue;
+                }
                 icons[missing]=titles[missing];
             }
             if(Disagrees(primary,names,icons,step,holiday)||other!=null&&Disagrees(other,names,icons,step,holiday))continue;
             var read=new DraftRead{Arc=true,Broker=broker,Ids=icons,Enhanced=new bool[3]};
             for(int i=0;i<3;i++)ReadRewards(read,parts,crop,names,i,.5+(i-1)*step,i==1?.435:.77,step);
-            return WithRollCount(read,parts);
+            return WithRollCount(read,primary,other);
         }
-        return null;
+        return WithRollCount(incomplete,primary,other);
     }
  }
 }
