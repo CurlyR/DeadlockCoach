@@ -67,7 +67,7 @@ namespace LaneCoach {
 
  static partial class GameClock {
     static readonly CombatReader modeOcr=new CombatReader();
-    internal static ModeRead MatchScreen(Bitmap image,bool alreadyBrawl=false){
+    internal static ModeRead MatchScreen(Bitmap image,bool alreadyBrawl=false,bool inMatch=false){
         // Sample only the current game's client. Return enum values, never raw text.
         // Score geometry is visible during combat even if the opening prompt
         // was missed while another window had focus. It does not require OCR.
@@ -80,10 +80,10 @@ namespace LaneCoach {
         int height=(int)Math.Round(image.Height*(double)width/image.Width);
         using(var scaled=new Bitmap(image,width,height)){
             var ocr=modeOcr.Recognize(scaled);
-            return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height),alreadyBrawl);
+            return ocr==null?null:ModeReader.Parse(DraftReader.Labels(ocr,width,height),alreadyBrawl,inMatch);
         }
     }
-    internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,bool scoreOnly,out int seconds){
+    internal static ModeRead ReadMode(IntPtr expected,Region radar,bool checkReturn,bool scoreOnly,bool inMatch,out int seconds){
         seconds=-1;
         IntPtr prev=IntPtr.Zero;
         try{
@@ -111,7 +111,7 @@ namespace LaneCoach {
             if(scoreOnly)return null;
             using(var full=ReadPart(expected,p.X,p.Y,rc.R,rc.B)){
                 if(GetForegroundWindow()!=expected)return null;
-                var result=MatchScreen(full,checkReturn);
+                var result=MatchScreen(full,checkReturn,inMatch);
                 if(result==null&&checkReturn){
                     int side=(int)Math.Round(rc.B*.49);
                     var r=radar.Box(rc.B);r.Offset(rc.R-side,rc.B-side);
@@ -131,6 +131,14 @@ namespace LaneCoach {
     internal static uint ProcessOf(IntPtr handle){
         uint pid;
         return GetWindowThreadProcessId(handle,out pid)==0?0:pid;
+    }
+    // A minimized window still belongs to the game. If the window was
+    // destroyed, confirm that the process itself has gone away as well.
+    internal static bool GameExited(IntPtr window,uint pid){
+        if(pid==0||ProcessOf(window)==pid)return false;
+        try{return !IsGameProcess(pid);}
+        catch(ArgumentException){return true;}
+        catch(Exception){return false;}
     }
     internal static IntPtr GameHandle(){
         try{return ForegroundGame();}catch(Exception){return IntPtr.Zero;}

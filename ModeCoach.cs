@@ -11,7 +11,7 @@ namespace LaneCoach {
     int modeEpoch;
     double nextMode,countdownUntil=-100,nextFullMode;
     uint modeProcess;
-    bool CanCheckMode{get{return hudOn&&(AutoMode||DraftActive);}}
+    bool CanCheckMode{get{return hudOn&&draftMode!=null&&draftMode.SelectedIndex!=2;}}
     string badgeKey="";
     bool AutoMode{get{return hudOn&&draftMode!=null&&draftMode.SelectedIndex==0;}}
     PlayMode CurrentMode{get{
@@ -29,7 +29,7 @@ namespace LaneCoach {
     }
     string Evidence(){
         if(draftMode.SelectedIndex==2)return "모드 인식 끔 · 난투 아이템은 직접 비교할 수 있어요.";
-        if(draftMode.SelectedIndex!=0)return ModeName(CurrentMode)+" 고정 · 자동으로 전환하려면 자동 구분을 선택하세요.";
+        if(draftMode.SelectedIndex!=0)return ModeName(CurrentMode)+" 고정 · 경기 종료를 확인하면 자동 구분으로 돌아가요.";
         if(!hudOn)return "HUD 인식 꺼짐 · 영역 조절에서 HUD 인식을 켜세요.";
         string mode=ModeName(CurrentMode);
         switch(matchMode.Cue){
@@ -119,8 +119,9 @@ namespace LaneCoach {
         Render(true);
     }
     void ChangeModeSetting(){
-        bool was=boardOpen;roundVote=0;
+        bool was=boardOpen,playing=MatchInProgress;roundVote=0;
         BreakModeReads();matchMode.Clear();
+        if(playing)matchMode.Started();
         DropDraftSignal();
         if(was!=DraftActive){if(was)ForgetHero();ResetLaneReaders();}
         Render(true);
@@ -129,6 +130,41 @@ namespace LaneCoach {
         clock.Reset();nextSample=0;last=lastRing=-1;
         ResetHud(true);ResetMapLayoutMatch();ResetSlots();ResetBroker();ResetTools();rift.Reset();
         previousCash=-1;HideOverlay();
+    }
+    bool returningHome;
+    IntPtr modeWindow;
+    double nextExitCheck;
+    bool MatchInProgress{get{return matchMode.InMatch||clock.Synced||observedRound>0||liveDraft!=null;}}
+    void ReturnHome(){
+        // Leave the confirmed End/Menu cue in place. Repeated lobby frames
+        // must not close a panel the player opens after the match.
+        BreakModeReads();
+        clock.Reset();
+        returningHome=true;
+        try{
+            if(draftMode.SelectedIndex!=2)draftMode.SelectedIndex=0;
+        }finally{returningHome=false;}
+        if(Blocking)ClosePanel();
+        if(mini)SwitchMini(false);
+        HideOverlay();HideDraftLayer();HideInvestment();
+        ResetMatchData();
+        badgeKey="";
+        Render(true);
+    }
+    void LostGameProcess(){
+        bool reset=MatchInProgress||clock.Manual||matchMode.Cue==ModeCue.Queue||
+            (boardOpen&&matchMode.Cue!=ModeCue.Menu&&matchMode.Cue!=ModeCue.End);
+        modeProcess=0;modeWindow=IntPtr.Zero;
+        matchMode.Clear();
+        if(reset)ReturnHome();
+        else BreakModeReads();
+    }
+    void TrackGame(IntPtr handle){
+        if(handle==IntPtr.Zero)return;
+        uint pid=GameClock.ProcessOf(handle);
+        if(pid==0)return;
+        if(modeProcess!=0&&modeProcess!=pid)LostGameProcess();
+        modeProcess=pid;modeWindow=handle;
     }
     void ModeChanged(PlayMode prior,bool playing){
         var cue=matchMode.Cue;
@@ -156,15 +192,23 @@ namespace LaneCoach {
     }
     void ModeSample(ModeRead sample,double at,int laneSeconds){
         if(!CanCheckMode)return;
-        PlayMode prior=CurrentMode;bool started=matchMode.InMatch;
+        PlayMode prior=CurrentMode;
+        bool started=MatchInProgress,queued=matchMode.Cue==ModeCue.Queue;
+        if(!AutoMode&&sample!=null&&sample.Mode!=prior&&sample.Mode!=PlayMode.Unknown&&sample.Cue!=ModeCue.Queue)
+            sample=null;
         bool voted=matchMode.Vote(sample,at,clock.Synced);
+        if(voted&&(sample.Cue==ModeCue.End||sample.Cue==ModeCue.Menu)&&
+           (started||sample.Cue==ModeCue.End&&(queued||clock.Manual))){
+            ReturnHome();
+            return;
+        }
         if(AutoMode){
             if(voted||(DraftActive&&matchMode.LaneReturn(laneSeconds,at)))ModeChanged(prior,started);
-        }else if(voted&&(sample.Cue==ModeCue.End||sample.Cue==ModeCue.Menu||sample.Cue==ModeCue.Queue)){
+        }else if(voted&&sample.Cue==ModeCue.Queue){
             ResetMatchData();Render(true);
         }
         if(matchMode.Pending)nextMode=at+.60;
-        if(sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at,sample.Scoreboard);
+        if((DraftActive||AutoMode)&&sample!=null&&sample.Mode==PlayMode.Brawl&&sample.Round>0)ReadRound(sample.Round,at,sample.Scoreboard);
         else roundVote=0;
         countdownUntil=-100;
         if(DraftActive&&sample!=null&&sample.Countdown&&sample.Round==observedRound){
@@ -181,26 +225,29 @@ namespace LaneCoach {
     }
     bool ScoreOnly(double now){return now<nextFullMode&&StableLanes(now);}
     void PollMode(bool active,double now){
-        if(!active||!CanCheckMode||modeBusy||now<nextMode)return;
+        if(!active){
+            if(modeProcess!=0&&now>=nextExitCheck){
+                nextExitCheck=now+2;
+                if(GameClock.GameExited(modeWindow,modeProcess))LostGameProcess();
+            }
+            return;
+        }
+        if(!CanCheckMode||modeBusy||now<nextMode)return;
         if(draftBusy&&StableLanes(now))return;
         IntPtr handle=GameClock.GameHandle();
         if(handle==IntPtr.Zero)return;
-        uint pid=GameClock.ProcessOf(handle);
-        if(pid==0)return;
-        if(modeProcess!=0&&modeProcess!=pid){
-            clock.Reset();ResetMatchData();ResetAutoMode();
-        }
-        modeProcess=pid;
+        TrackGame(handle);
+        bool inMatch=MatchInProgress;
         bool probe=DraftActive&&!tabHeld,scoreOnly=ScoreOnly(now);Region crop=Radar;
         if(!scoreOnly)nextFullMode=now+12;
         int gen=modeEpoch,version=framesVersion;
         // Keep scanning across the end of each draft, even in the mini window.
         nextMode=now+(DraftActive?(observedRound==0||liveDraft!=null?1.4:2.6):
-            CurrentMode==PlayMode.Unknown?1.55:clock.FreshAt(now)?5.0:1.8);
+            CurrentMode==PlayMode.Unknown?1.55:clock.FreshAt(now)||!AutoMode&&!inMatch?5.0:1.8);
         modeBusy=true;
         ThreadPool.QueueUserWorkItem(delegate{
             int s;
-            var result=GameClock.ReadMode(handle,crop,probe,scoreOnly,out s);
+            var result=GameClock.ReadMode(handle,crop,probe,scoreOnly,inMatch,out s);
             if(closing)return;
             win.Dispatcher.BeginInvoke(new Action(delegate{
                 modeBusy=false;

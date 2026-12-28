@@ -1,8 +1,8 @@
 {
-  "version": "1.14.9",
+  "version": "1.14.10",
   "source": "https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435",
-  "updated": "2026-12-19",
+  "updated": "2026-12-27",
   "heroes": 44,
-  "builds": 96,
-  "sha256": "B846CAC1D346F0474140DF0BAB3CC2CAD4B2DC24A03E68C02BA90C260932932C"
+  "builds": 99,
+  "sha256": "467E542601C8C0FA40F9A34D37C4DED2B85921AB326944872B615E720B428F02"
 }

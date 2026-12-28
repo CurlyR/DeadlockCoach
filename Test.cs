@@ -15,14 +15,14 @@ namespace LaneCoach{
      var header=Btn("Builds");
      Assert(header.TranslatePoint(new Point(0,header.ActualHeight),Get<Border>("LiveCard")).Y<=-4,"actions clear all five status lines");
      Render(true);
-     Assert(builds.Count==44&&builds.Sum(h=>h.Choices.Length)==96,"hero/build snapshot count");
+     Assert(builds.Count==44&&builds.Sum(h=>h.Choices.Length)==99,"hero/build snapshot count");
      Assert(builds.Select(h=>h.Korean).Distinct().Count()==builds.Count,"one row per hero");
      foreach(var h in builds){
         Assert(h.Choices.Length>=1&&h.Choices.Length<=3&&h.Choices.Select(c=>c.Id).Distinct().Count()==h.Choices.Length,"unique builds within hero");
         Assert(h.Matches(BuildHero.Normalize(h.English))&&h.Matches(BuildHero.Normalize(h.Korean)),"hero lookup");
      }
      var haze=builds.Single(h=>h.Matches("ㅎㅇㅈ"));
-     Assert(haze.Korean=="헤이즈"&&haze.Matches(BuildHero.Normalize(" HaZe "))&&haze.Featured("514170").Id=="514170","initials, case and secondary build");
+     Assert(haze.Korean=="헤이즈"&&haze.Matches(BuildHero.Normalize(" HaZe "))&&haze.Featured("1099888").Id=="1099888","initials, case and secondary build");
      Assert(builds.Single(h=>h.Matches("에이브람스")).Korean=="에이브럼스"&&builds.Single(h=>h.Matches("모크릴")).Matches(BuildHero.Normalize("Mo & Krill")),"hero aliases");
      OpenBuilds();
      var tiles=Get<WrapPanel>("BuildHeroes");
@@ -41,7 +41,7 @@ namespace LaneCoach{
      copiedUntil=0.000001;Render(true);Assert(Txt("BuildBadge").Text=="영웅 빌드 번호","reset badge");
      OpenBuilds();
      CopyBuild(haze,haze.Choices[1],v=>{throw new System.Runtime.InteropServices.COMException();});
-     Assert(Blocking&&Txt("BuildResult").Text.Contains("514170"),"manual fallback");
+     Assert(Blocking&&Txt("BuildResult").Text.Contains("1099888"),"manual fallback");
      query.Text="999999999";
      Assert(tiles.Children.Count==0&&choices.Children.Count==0,"no stale results");
      ClosePanel();OpenBuilds();
@@ -331,7 +331,7 @@ namespace LaneCoach{
         CheckStats();CheckBrokerTiming();CheckBrokerRates();CheckLaneBroker();CheckRoleActions();
         CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
         CheckDraftRewards();CheckDraftEnhanced();CheckDraftCombinations();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();
-        CheckMapBuffers();CheckScanBudget();CheckModeRead();CheckMatchModes();CheckBrawlCoach();CheckBrawlHud();CheckBrawlRematch();CheckBrokerContrast();CheckBrawlPreparation();CheckInvestment();
+        CheckMapBuffers();CheckScanBudget();CheckModeRead();CheckMatchModes();CheckMatchHome();CheckBrawlCoach();CheckBrawlHud();CheckBrawlRematch();CheckBrokerContrast();CheckBrawlPreparation();CheckInvestment();
         ChooseShop(ShopMode.Manual);
         CheckOverlay();
         CheckUnifiedView();

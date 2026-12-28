@@ -109,6 +109,7 @@ namespace LaneCoach {
             ShowSkillReminder(24);RefreshHeroBadge(Now);PaintDraft();
         };
         draftMode.SelectionChanged+=delegate{
+            if(returningHome)return;
             SaveDraftPref();ChangeModeSetting();
             if(!draftEditing)ApplyDraft(null);else PaintDraft();
 
@@ -224,7 +225,7 @@ namespace LaneCoach {
             draftMode.SelectedIndex==2?"모드 인식 끔  ·  아래에서 직접 비교할 수 있어요.":
             draftMode.SelectedIndex>=3?"일반전·랭크전 고정 중  ·  난투를 시작하려면 자동 구분으로 바꾸세요.":
             liveDraft!=null?(draftArc?"게임 화면의 왼쪽 · 위쪽 · 오른쪽 순서예요.":"왼쪽부터 순서대로 표시해요."):
-            draftMode.SelectedIndex==1?"난투 고정 중  ·  난투를 마치면 자동 구분으로 돌려주세요.":
+            draftMode.SelectedIndex==1?"난투 고정 중  ·  경기 종료를 확인하면 자동 구분으로 돌아가요.":
             "난투에서 아이템 후보 3~4개를 읽으면 순서대로 비교해요. 읽히지 않으면 아래에서 직접 골라보세요.";
         PaintDraftList();
     }

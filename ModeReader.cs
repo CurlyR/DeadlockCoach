@@ -59,7 +59,7 @@ namespace LaneCoach {
         return text=="ranked"||text=="랭크"||text=="랭크배정"||text=="placement"||
             text=="standard"||text=="일반"||text=="street"||text=="길거리";
     }
-    internal static ModeRead Parse(IEnumerable<Label> labels,bool alreadyBrawl=false){
+    internal static ModeRead Parse(IEnumerable<Label> labels,bool alreadyBrawl=false,bool inMatch=false){
         if(labels==null)return null;
         var all=labels.Where(a=>a!=null&&a.X>=0&&a.X<=1&&a.Y>=0&&a.Y<=1&&a.H>=.01&&a.H<=.19&&
             a.Text.Length>0&&a.Text.Length<80).Take(241).ToArray();
@@ -149,8 +149,8 @@ namespace LaneCoach {
         if(searching||playing)return null;
         if((words.Contains("플레이")||words.Contains("play"))&&(words.Contains("관전")||words.Contains("watch"))&&
             words.Overlaps(new[]{"영웅","heroes","소식","news","프로필","profile"}))return new ModeRead(PlayMode.Unknown,ModeCue.Menu);
-        // Leaving Brawl can go directly to the Atrium without a menu.
-        if(alreadyBrawl&&ui.Any(a=>Math.Abs(a.X-.5)<.065&&a.Y>.08&&a.Y<.15&&
+        // A match can return directly to the Atrium without a results screen.
+        if((inMatch||alreadyBrawl)&&ui.Any(a=>Math.Abs(a.X-.5)<.065&&a.Y>.08&&a.Y<.15&&
                 (Clean(a.Text)=="아트리움"||Clean(a.Text)=="atrium"))&&
             ui.Any(a=>Math.Abs(a.X-.5)<.065&&a.Y>.13&&a.Y<.21&&
                 (Clean(a.Text)=="연습"||Clean(a.Text)=="연습공간"||Clean(a.Text)=="practicerange")))

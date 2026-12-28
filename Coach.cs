@@ -18,7 +18,7 @@ using Path=System.Windows.Shapes.Path;
 [assembly: AssemblyTitle("데드락 코치")]
 [assembly: AssemblyDescription("일반전 · 랭크전 · 길거리 난투 도우미")]
 [assembly: AssemblyProduct("데드락 코치")]
-[assembly: AssemblyVersion("1.14.9.0")]
+[assembly: AssemblyVersion("1.14.10.0")]
 
 namespace LaneCoach {
  partial class Coach {
@@ -197,6 +197,7 @@ namespace LaneCoach {
         double then=Now;
         if(clock.SetFocused(active,then))nextSample=0;
         if(foreground!=active){
+            if(active)TrackGame(GameClock.GameHandle());
             BreakWindowReads(active);
             RememberCounterCash(active,then);
             if(!active)awayAt=then;
@@ -316,10 +317,11 @@ namespace LaneCoach {
         int idx=Array.FindIndex(screens,x=>x.DeviceName==Current.DeviceName);
         Place(screens[(idx+1)%screens.Length],large);
     }
-    void Mini(){
+    void Mini(){SwitchMini(true);}
+    void SwitchMini(bool restore){
         if(Blocking)return;
         HideOverlay();
-        if(win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal;
+        if(restore&&win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal;
         mini=!mini;
         Get<Viewbox>("Dashboard").Visibility=mini?Visibility.Collapsed:Visibility.Visible;
         Get<Grid>("Small").Visibility=mini?Visibility.Visible:Visibility.Collapsed;

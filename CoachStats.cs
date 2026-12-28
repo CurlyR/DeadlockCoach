@@ -58,7 +58,7 @@ namespace LaneCoach {
         var meta=lines[0].Split('\t');
         if(meta.Length!=4||meta[0]!=(ranked?"R1":"V1"))throw new InvalidDataException();
         End=Epoch.AddSeconds(Num(meta[1]));Games=Num(meta[2]);EventEnd=Epoch.AddSeconds(Num(meta[3]));
-        if(End>DateTime.UtcNow.AddHours(48)&&End>Epoch.AddSeconds(ranked?1798020000:1797991200)||Games<1000||
+        if(End>DateTime.UtcNow.AddHours(48)&&End>Epoch.AddSeconds(1798466400)||Games<1000||
            EventEnd>End||EventEnd<Epoch.AddSeconds(1797976474))throw new InvalidDataException();
         var totals=new Dictionary<int,int>();
         var allowed=new HashSet<long>(roster.SelectMany(h=>h.Choices.Select(b=>Pair(h.Id,uint.Parse(b.Id)))));

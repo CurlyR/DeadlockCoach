@@ -104,7 +104,7 @@ namespace LaneCoach {
         c.ModeSample(mid,232,-1);c.ModeSample(mid,232.7,-1);
         Assert(c.DraftActive&&c.SelectedRound==2,"round detection in pinned Brawl");
         c.ModeSample(end,234,-1);c.ModeSample(end,234.7,-1);
-        Assert(c.DraftActive&&c.SelectedRound==0,"clear match while keeping manual mode");
+        Assert(c.AutoMode&&!c.DraftActive&&c.SelectedRound==0,"completed pinned Brawl returns home");
         c.draftMode.SelectedIndex=0;
         var queue=new ModeRead(PlayMode.Brawl,ModeCue.Queue);
         c.AcceptHero(15,235);c.AcceptHero(15,235.5);

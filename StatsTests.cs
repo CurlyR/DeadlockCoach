@@ -21,9 +21,11 @@ namespace LaneCoach {
             else throw new IOException("Unavailable event data");
             return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(data));
         };
-        var next=StatsFeed.Collect(stats.End,feed,(long)(stats.EventEnd-StatsBook.Epoch).TotalSeconds,stats.EventRows,ranked);
+        // Exercise a partial seasonal cache even after the embedded data is final.
+        var partialEnd=BrokerStopUtc.AddHours(-1);
+        var next=StatsFeed.Collect(stats.End,feed,(long)(partialEnd-StatsBook.Epoch).TotalSeconds,stats.EventRows,ranked);
         var book=new StatsBook(next,builds,brokerItems,ranked);
-        Assert(calls==4&&sameMode&&book.Games==10000&&book.EventRows==stats.EventRows&&book.EventEnd==stats.EventEnd,
+        Assert(calls==4&&sameMode&&book.Games==10000&&book.EventRows==stats.EventRows&&book.EventEnd==partialEnd,
             "all four API requests use the same mode and keep its own event data on error");
         calls=0;
         StatsFeed.Collect(BrokerStopUtc.AddDays(10),feed,(long)(BrokerStopUtc-StatsBook.Epoch).TotalSeconds,stats.EventRows,ranked);

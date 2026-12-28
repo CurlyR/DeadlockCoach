@@ -2,6 +2,12 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 경기 종료 후 메인 화면 복귀 · v1.14.10
+
+- `ModeCoach.cs`에서 진행 중이던 경기의 결과·메뉴를 두 번 확인하면 `ReturnHome`을 호출합니다. 고정 모드도 종료를 판독하며 경기 종료 후 자동 구분을 복원합니다. 모드 인식 끔과 HUD 인식 끔 설정은 유지합니다.
+- 게임 창이 포커스를 잃으면 마지막으로 확인한 창과 프로세스를 2초 간격으로 확인합니다. 같은 프로세스가 살아 있거나 확인에 실패한 경우 종료로 취급하지 않습니다. 포커스가 없는 동안 게임 화면을 캡처하지 않습니다.
+- `MatchHomeTests.cs`에서 고정 모드, 결과·아트리움, 새로 연 패널 유지, 미니 창과 최소화, 포커스 변경, 종료 후 다음 경기를 확인합니다. `COACH_ATRIUM_SAMPLE`을 지정하면 일반전 종료 뒤에도 같은 아트리움 화면을 인식하는지 확인합니다.
+
 ## 길거리 난투 아이템 인식 · v1.14.9
 
 - `DraftTexture.cs`는 아이콘 안쪽의 밝기에 2차 곡면을 맞춰 부드러운 빛의 변화를 제거합니다. 전체 밝기와 빨강 성분에서 같은 아이템이 각각 유사도와 차점자 격차 기준을 넘어야 합니다. 일반 아이템에는 더 높은 기준을 씁니다. 비교용 무늬는 한 번 계산해 재사용합니다.
@@ -146,7 +152,7 @@
 
 ### 빌드와 통계
 
-- `CoachStats.cs`의 두 통계 묶음은 `StatsFeed.cs`에서 `game_mode=normal`에 `match_mode=unranked` 또는 `ranked`를 조합합니다. 내장 표본은 `stats.tsv`와 `ranked-stats.tsv`입니다. 머리글 V1과 R1, 캐시 파일 stats-v1.tsv와 ranked-stats-v1.tsv를 분리합니다. 늦게 끝난 요청은 요청 당시 모드에만 반영됩니다. 랭크전 내장 자료는 2026년 12월 23일 19시 KST 직전 7일 264,360경기입니다. 모드 미확인 시에는 상단에 모드 확인 중이라고 표시하고 빌드 통계의 일반전 기준을 명시합니다. 난투 비교는 계속 독립 데이터를 씁니다.
+- `CoachStats.cs`의 두 통계 묶음은 `StatsFeed.cs`에서 `game_mode=normal`에 `match_mode=unranked` 또는 `ranked`를 조합합니다. 내장 표본은 `stats.tsv`와 `ranked-stats.tsv`입니다. 머리글 V1과 R1, 캐시 파일 stats-v1.tsv와 ranked-stats-v1.tsv를 분리합니다. 늦게 끝난 요청은 요청 당시 모드에만 반영됩니다. 랭크전 내장 자료는 2026년 12월 28일 23시 KST 직전 7일 236,494경기입니다. 모드 미확인 시에는 상단에 모드 확인 중이라고 표시하고 빌드 통계의 일반전 기준을 명시합니다. 난투 비교는 계속 독립 데이터를 씁니다.
 - `HeroGuide.cs`는 `builds.tsv`의 44개 영웅 ID마다 `hero-guide.tsv` 한 행을 요구합니다. 탭 구분 17개 열은 ID, 전투 유형, 특징, 한 줄 소개, 직접 플레이, 상대법, 슬롯별 이름과 효과 4쌍, Mobalytics와 Deadlock Wiki의 해당 영웅 URL 2개, 추천 역할 순입니다. 난투 동점 처리용 2열 `Group`과 일반전·랭크전 안내용 17열 `Role`을 구분하세요. [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=english)의 signature1~4를 [한국어 능력 자료](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=koreana)의 class_name에 연결하고 현재 설명과 영문 공략을 대조하세요. 전문을 복제하지 않고 초보자가 따라 할 행동으로 요약합니다.
 - `role-guide.tsv`는 역할, 핵심 임무, 초반 라인전, 중반 운영, 한타의 다섯 열입니다. 주 역할은 코치용 분류로 영웅의 공식 직업을 의미하지 않습니다. [역할별 운영 참고](https://www.deadlockatlas.com/en/guides/deadlock-teamfight-guide)
 - `ModeReaderTests.cs`, `MatchModeTests.cs`, `StatsTests.cs`, `HeroGuideTests.cs`를 빌드 검사에 포함합니다. Windows OCR 검사는 `$env:COACH_OCR_TESTS='1'`을 지정하고 실행합니다. 영웅을 바꿔도 키보드 검색, 빌드 번호 복사와 정렬이 유지되는지 확인하고 난투 모드의 별도 창과 미니 창도 확인하세요.
@@ -194,19 +200,19 @@
 
 ### 집계 기간과 분모
 
-`StatsFeed.cs`는 [Deadlock API](https://api.deadlock-api.com/docs)의 `/v1/analytics/` 경로에 `game_mode=normal`, `match_mode=unranked`를 지정합니다. 영웅·빌드 통계는 요청 시각을 직전 정각으로 내린 뒤 그 시각까지 최근 7일을 사용합니다. 내장 `stats.tsv`의 기준은 한국 시간 2026년 12월 23일 11:00이며 일반전 1,098,809경기입니다.
+`StatsFeed.cs`는 [Deadlock API](https://api.deadlock-api.com/docs)의 `/v1/analytics/` 경로에 `game_mode=normal`, `match_mode=unranked`를 지정합니다. 영웅·빌드 통계는 요청 시각을 직전 정각으로 내린 뒤 그 시각까지 최근 7일을 사용합니다. 내장 `stats.tsv`의 기준은 한국 시간 2026년 12월 28일 23:00이며 일반전 1,099,931경기입니다.
 
 | 통계 | API와 계산 방법 |
 |---|---|
 | 영웅 픽률 | `hero-stats`의 해당 영웅 경기 수를 `game-stats`의 `total_matches`로 나눕니다. 한 경기에 여러 영웅이 등장하므로 전체 픽률의 합은 100%를 넘습니다. |
-| 빌드 픽률 | `hero-build-stats`에 `min_matches=1`을 지정합니다. 영웅 ID와 빌드 번호를 한 쌍으로 집계한 경기 수를 해당 영웅의 시작 빌드를 식별한 모든 경기 수로 나눕니다. 경기 중 변경은 제외합니다. 분모에 추천 96개 외의 빌드도 포함합니다. |
+| 빌드 픽률 | `hero-build-stats`에 `min_matches=1`을 지정합니다. 영웅 ID와 빌드 번호를 한 쌍으로 집계한 경기 수를 해당 영웅의 시작 빌드를 식별한 모든 경기 수로 나눕니다. 경기 중 변경은 제외합니다. 분모에 추천 99개 외의 빌드도 포함합니다. |
 | 브로커 획득 비중 | `item-stats`에 `bucket=hero`, `min_matches=1`, `corrupted_items=include`를 지정하고 `broker.tsv`에 있는 ID만 사용합니다. 같은 영웅·같은 입고 단계에서 각 항목의 획득 건수를 전체 획득 건수로 나눕니다. 제안 빈도와 무작위 불이익은 집계되지 않습니다. |
 
 브로커 집계는 한국 시간 2026년 12월 23일 06:54:34부터 영웅 통계 종료 시각과 12월 26일 17:00 중 이른 시각까지입니다. 일반전 7일치와 기간이 다릅니다. `stats.tsv` 첫 줄의 `V1` 뒤에는 집계 종료 시각, 전체 경기 수, 브로커 종료 시각을 기록합니다. 시각 단위는 유닉스 초입니다. `H`에는 영웅별 경기·승리·빌드 식별 수, `B`와 `I`에는 각각 영웅과 빌드 또는 아이템 조합의 경기·승리 수를 기록합니다.
 
 ### 코치 등급과 갱신
 
-`CoachStats.cs`의 표시 승률은 실제 승리 수를 표본 수로 나눕니다. 등급 계산에만 승률 50%인 200경기를 더해 `(승리 수 + 100) / (표본 수 + 200)`으로 보정합니다. 영웅 44명끼리, 추천 빌드 96개끼리, 브로커는 영웅별 같은 입고 단계끼리 비교합니다. 영웅·빌드는 100건, 브로커는 50건부터 비교하며 기준을 충족한 대상이 두 개 미만이면 등급을 보류합니다. 표본이 있으면 등급을 보류해도 실제 비율은 표시합니다.
+`CoachStats.cs`의 표시 승률은 실제 승리 수를 표본 수로 나눕니다. 등급 계산에만 승률 50%인 200경기를 더해 `(승리 수 + 100) / (표본 수 + 200)`으로 보정합니다. 영웅 44명끼리, 추천 빌드 99개끼리, 브로커는 영웅별 같은 입고 단계끼리 비교합니다. 영웅·빌드는 100건, 브로커는 50건부터 비교하며 기준을 충족한 대상이 두 개 미만이면 등급을 보류합니다. 표본이 있으면 등급을 보류해도 실제 비율은 표시합니다.
 
 동점은 평균 순위로 처리하고 보정 승률 백분위에 80%, 픽률 또는 획득 비중 백분위에 20%를 반영합니다. 80점 이상은 S, 65점 이상은 A, 45점 이상은 B, 25점 이상은 C, 그 미만은 D입니다. 정렬은 표시 순서만 바꿉니다. 첫 추천과 **Ctrl + F11**은 계속 `builds.tsv`의 원문 순서를 사용합니다.
 
@@ -238,7 +244,7 @@
 
 - `HeroBuilds.cs`와 `Main.xaml`이 영웅 선택, 초성·별칭·영문·번호 검색과 복사를 담당합니다. 큰 창에 포커스가 있을 때만 Ctrl + F를 처리합니다. 클립보드에는 사용자가 버튼이나 단축키로 복사한 번호만 씁니다. 실패하면 목록을 유지합니다. 게임 입력, 빠른 구매, 구매 목표를 변경하지 않습니다.
 - `builds.tsv`는 EXE에 포함합니다. 첫 줄은 `# YYYY-MM-DD` 형식의 [원문 갱신일](https://gall.dcinside.com/mgallery/board/view/?id=deadlock&no=150435)입니다. 그 뒤에는 영웅 ID, 한국어 이름, 영어 이름, 공백으로 나눈 별칭, 빌드 1~3개를 탭으로 구분해 한 영웅씩 기록합니다. 빌드는 `번호|플레이어|지역|유형` 형식입니다. 비어 있는 항목의 구분자도 유지하세요. 첫 번호는 원문 순서이며 유형은 원문에 명시된 것만 씁니다.
-- 갱신할 때는 [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=koreana)과 대조한 뒤 PowerShell 7에서 `./maintenance/check-builds.ps1`을 실행합니다. 한 번호가 여러 영웅에 존재할 수 있어 [Deadlock API](https://api.deadlock-api.com/docs)의 `hero_id`와 `build_id`가 모두 일치하는지 검사합니다. 2026년 12월 19일 목록의 44명과 96개 조합을 확인했습니다. 게임 내 실제 적용이나 추천 순위를 검증하는 절차는 아닙니다.
+- 갱신할 때는 [영웅 목록](https://api.deadlock-api.com/v1/assets/heroes?language=koreana)과 대조한 뒤 PowerShell 7에서 `./maintenance/check-builds.ps1`을 실행합니다. 한 번호가 여러 영웅에 존재할 수 있어 [Deadlock API](https://api.deadlock-api.com/docs)의 `hero_id`와 `build_id`가 모두 일치하는지 검사합니다. 2026년 12월 27일 목록의 44명과 99개 조합을 확인했습니다. 게임 내 실제 적용이나 추천 순위를 검증하는 절차는 아닙니다.
 - 목록 변경 시 `Test.cs`의 개수·검색·복사 사례와 README의 기준일을 함께 바꾸세요. `./build.ps1 -Test`는 오프라인으로 동작하며 복사 테스트에는 가짜 클립보드를 씁니다. `builds.png`, `build-search.png`, `first-match.png`에서 한글 표시, 검색 위치와 높이를 확인하세요. 외부 게시물은 실행 중 자동으로 가져오지 않습니다. 검토한 목록을 새 버전에 포함해 배포합니다.
 - `FirstMatch.cs`는 8가지 상황을 설명합니다. [첫 일반전 가이드](FIRST_MATCH.md)에 근거와 상세 조건이 있습니다. `Playbook.cs`, `Tactics.cs`, `Roam.cs`, `Overlay.cs`, `Vitals.cs`의 행동과 핀 우선순위를 함께 확인하세요. `FarmingTests.cs`가 체력 35%와 36%의 경계, 2분 직전·직후, 3분 상자와 4분 지원, 미확인 건물 표시를 검사합니다. 상자나 동상을 파괴한 시각과 개별 재생성은 추적하지 않습니다.
 
@@ -402,7 +408,7 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.9` 다음 수정 버전을 `v1.14.10`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.10.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
+`v1.14.10` 다음 수정 버전을 `v1.14.11`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.11.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
@@ -411,10 +417,10 @@ git status --short
 ./build.ps1 -Test
 git add -- Coach.cs maintenance/build-review.json
 git diff --cached
-git commit -m "Release v1.14.10"
+git commit -m "Release v1.14.11"
 git push origin main
-git tag -a v1.14.10 -m "Deadlock Coach v1.14.10"
-git push origin v1.14.10
+git tag -a v1.14.11 -m "Deadlock Coach v1.14.11"
+git push origin v1.14.11
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.
