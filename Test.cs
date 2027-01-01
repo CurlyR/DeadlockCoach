@@ -329,7 +329,7 @@ namespace LaneCoach{
         Shot("home");
         CheckBuildGuide();CheckHeroGuide();CheckLaneAnalysis();CheckLanePanel();CheckUltimateEye();CheckUltimateTracker();CheckTopBar();
         CheckStats();CheckBrokerTiming();CheckBrokerRates();CheckLaneBroker();CheckRoleActions();
-        CheckMapLayout();CheckCounterCoach();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
+        CheckMapLayout();CheckCounterCoach();CheckSkillCounters();CheckPatchNotes();CheckDraftRead();CheckDraft();CheckBrokerDraft();CheckDraftRefresh();
         CheckDraftRewards();CheckDraftEnhanced();CheckDraftCombinations();CheckDraftBonusIcons();CheckDraftHover();CheckBrokerRecovery();CheckDraftPrompt();CheckLiveBridgePins();
         CheckMapBuffers();CheckScanBudget();CheckModeRead();CheckMatchModes();CheckMatchHome();CheckBrawlCoach();CheckBrawlHud();CheckBrawlRematch();CheckBrokerContrast();CheckBrawlPreparation();CheckInvestment();
         ChooseShop(ShopMode.Manual);

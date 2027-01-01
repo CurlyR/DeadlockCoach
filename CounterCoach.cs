@@ -70,11 +70,13 @@ namespace LaneCoach {
     readonly Button[] counterIssues=new Button[threatNames.Length+1];
     WrapPanel counterRoster,counterResults;
     TextBox counterQuery;
-    TextBlock counterLine,counterHead,counterWallet;
+    TextBlock counterLine,counterHead,counterWallet,counterFoot;
+    Button skillChip,autoFoesButton;
     int counterFocus=-1,counterCash=-2;
     bool CounterHasEnemy(int heroId){return counterEnemies.Contains(heroId);}
     bool ViewingCounters{get{return counterResults!=null&&Blocking&&Get<StackPanel>("CounterPane").Visibility==Visibility.Visible;}}
     void SetCounterEnemies(int[] heroIds){
+        manualCounters=heroIds!=null;priorityEnemy=0;skillView=true;
         counterEnemies.Clear();
         if(heroIds!=null)counterEnemies.AddRange(heroIds.Where(enemyTraits.ContainsKey).Distinct().Take(6));
         counterFocus=-1;
@@ -97,6 +99,8 @@ namespace LaneCoach {
             }
             if(enemyTraits.ContainsKey(id))counterEnemies.Add(id);
         }
+        manualCounters=true;
+        if(!CounterHasEnemy(priorityEnemy))priorityEnemy=0;
         ShowCounters();
     }
     // Primary threat counts twice. Explicit focus is a filter, never inferred from an item price.
@@ -132,6 +136,8 @@ namespace LaneCoach {
         return RankCounters(heroId).Take(2).Select(r=>threatNames[(int)ResponseType(r,heroId)]+" · "+r.Item.Name).ToArray();
     }
     int CounterFit(uint itemId){
+        var direct=MatchSkill(itemId);
+        if(direct!=null)return direct.Hero==priorityEnemy?6:Coverage(itemId)>1?5:4;
         var r=responses.FirstOrDefault(x=>x.Id==itemId);
         if(r==null)return 0;
         var weights=CounterWeights(0);
@@ -139,10 +145,14 @@ namespace LaneCoach {
         return counterFocus>=0&&w>0?3:Math.Min(3,w);
     }
     string CounterKind(uint itemId){
+        var direct=MatchSkill(itemId);
+        if(direct!=null)return LaneName(direct.Hero)+" "+direct.Slot+"번";
         if(CounterFit(itemId)==0)return "";
         return threatNames[(int)ResponseType(responses.First(x=>x.Id==itemId),0)];
     }
     string CounterReason(uint itemId){
+        var direct=MatchSkill(itemId);
+        if(direct!=null)return LaneName(direct.Hero)+" "+direct.Title+" · "+direct.Timing;
         var kind=CounterKind(itemId);
         return kind==""?"":kind+" 대응 · "+responses.First(x=>x.Id==itemId).Reason;
     }
@@ -157,20 +167,23 @@ namespace LaneCoach {
         b.Background=B(on?"244A41":"203438");
     }
     void InitCounterCoach(){
+        skillBook=ReadSkillCounters(ResourceText("skill-counters.tsv"),lessons);
         Bind("CounterBtn",OpenCounters);
         var body=Get<StackPanel>("CounterPane");
-        var top=Row(-1,142,132,262,92,118);top.Height=54;
+        var top=Row(-1,154,142,132,262,92,118);top.Height=54;
         Add(top,Text("상대 영웅   ·   최대 6명까지 선택하세요",19,green,true),0);
         counterQuery=new TextBox{Style=(Style)win.FindResource("Field"),Height=40,MaxLength=40,FontSize=16,
             ToolTip="상대 영웅 이름이나 초성으로 검색"};
         var draft=CounterButton("난투 비교  →",()=>OpenDraft());
         draft.ToolTip="선택한 적과 대응 상황을 유지한 채 길거리 난투 후보를 비교해요.";
         draft.Background=B("22423C");draft.Foreground=green;draft.Margin=new Thickness(3,4,15,4);
-        Add(top,draft,1);
-        Add(top,Text("이름·초성 검색",15,grey),2);
-        Add(top,counterQuery,3);
-        Add(top,CounterButton("검색 해제",()=>counterQuery.Clear()),4);
-        Add(top,CounterButton("모두 지우기",ResetCounters),5);
+        autoFoesButton=CounterButton("적팀 자동 인식",AutoCounters);
+        autoFoesButton.ToolTip="상단에서 확인한 적팀과 직접 지정한 라인 상대를 다시 불러와요.";
+        Add(top,autoFoesButton,1);Add(top,draft,2);
+        Add(top,Text("이름·초성 검색",15,grey),3);
+        Add(top,counterQuery,4);
+        Add(top,CounterButton("검색 해제",()=>counterQuery.Clear()),5);
+        Add(top,CounterButton("모두 지우기",()=>SetCounterEnemies(new int[0])),6);
         body.Children.Add(top);
         counterRoster=new WrapPanel{Height=168};
         foreach(var hero in builds){
@@ -179,7 +192,7 @@ namespace LaneCoach {
             key.FontSize=14;key.Tag=h;
             Threat[] traits;
             if(enemyTraits.TryGetValue(h.Id,out traits))
-                key.ToolTip=h.English+"   ·   "+threatNames[(int)traits[0]]+" / "+threatNames[(int)traits[1]];
+                key.ToolTip=h.English+"   ·   "+threatNames[(int)traits[0]]+" / "+threatNames[(int)traits[1]]+SkillToolTip(h.Id);
             else key.IsEnabled=false;
             counterRoster.Children.Add(key);counterTiles.Add(h.Id,key);
         }
@@ -191,13 +204,14 @@ namespace LaneCoach {
             foreach(Button b in counterRoster.Children)b.Visibility=((BuildHero)b.Tag).Matches(key)?Visibility.Visible:Visibility.Collapsed;
             if(ViewingCounters)CounterStatus();
         };
-        var issueRow=Row(116,-1);issueRow.Height=48;
-        Add(issueRow,Text("상황별 보기",16,white,true),0);
+        var issueRow=Row(132,-1);issueRow.Height=48;
+        skillChip=CounterButton("스킬별 대응",delegate{counterFocus=-1;skillView=true;ShowCounters();});
+        Add(issueRow,skillChip,0);
         var issues=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=counterIssues.Length};
         for(int i=0;i<counterIssues.Length;i++){
             int focus=i-1;
             var chip=CounterButton(focus<0?"조합 기준":threatNames[focus],delegate{
-                counterFocus=counterFocus==focus?-1:focus;ShowCounters();
+                skillView=false;counterFocus=counterFocus==focus?-1:focus;ShowCounters();
             });
             counterIssues[i]=chip;issues.Children.Add(chip);
         }
@@ -208,8 +222,8 @@ namespace LaneCoach {
         body.Children.Add(head);
         counterResults=new WrapPanel{Height=310};
         body.Children.Add(counterResults);
-        var footer=Text("영웅의 기본 특성으로 추천해요. 실제 피해가 다르면 상황을 직접 고르세요. 가격은 부품 할인 전이며, 구매 목표 검색만으로는 예약이 바뀌지 않아요.",15,grey);
-        footer.Height=39;body.Children.Add(footer);
+        counterFoot=Text("",15,grey);
+        counterFoot.Height=39;body.Children.Add(counterFoot);
     }
     void OpenCounters(){
         Modal("CounterPane","카운터 아이템 추천");
@@ -220,13 +234,19 @@ namespace LaneCoach {
         int n=counterEnemies.Count;
         bool missing=counterRoster.Children.Cast<Button>().All(b=>b.Visibility!=Visibility.Visible);
         counterLine.Text=(missing?"검색 결과 없음    ·    ":"")+(n==0?
-            "상대를 모르면 아래에서 가장 힘든 상황을 골라 보세요.":
-            "선택  "+n+" / 6     ·     "+string.Join("    ·    ",counterEnemies.Select(id=>((BuildHero)counterTiles[id].Tag).Korean)));
+            DraftActive?"난투에서는 상대 영웅이나 힘든 상황을 직접 골라 주세요.":
+            manualCounters?"상대를 선택하거나 ‘적팀 자동 인식’으로 돌아가세요.":
+            ScanEnabled?"경기 시작 후 상단에서 적을 확인해요. 영웅을 직접 선택할 수도 있어요.":"상단 인식이 꺼져 있어요. 상대 영웅을 직접 골라 주세요.":
+            (manualCounters?"직접 선택  ":"적팀 연동  ")+n+" / 6     ·     "+string.Join("    ·    ",counterEnemies.Select(id=>((BuildHero)counterTiles[id].Tag).Korean)));
         counterLine.Foreground=missing?gold:n==0?grey:green;
     }
     void ShowCounters(){
         foreach(var pair in counterTiles)CounterSelected(pair.Value,CounterHasEnemy(pair.Key));
-        for(int i=0;i<counterIssues.Length;i++)CounterSelected(counterIssues[i],counterFocus==i-1);
+        CounterSelected(skillChip,SkillMode);
+        autoFoesButton.IsEnabled=!DraftActive;
+        autoFoesButton.Content=ScanEnabled||DraftActive?"적팀 자동 인식":"라인 상대 불러오기";
+        CounterSelected(autoFoesButton,!manualCounters&&ScanEnabled);
+        for(int i=0;i<counterIssues.Length;i++)CounterSelected(counterIssues[i],!SkillMode&&counterFocus==i-1);
         CounterStatus();CounterResults();
     }
     void PaintCounters(){
@@ -236,6 +256,10 @@ namespace LaneCoach {
         counterCash=CounterBalance;
         counterWallet.Text=counterCash<0?"보유 영혼 인식 대기":(HasCash?"보유 영혼  ":"전환 직전 영혼  ")+counterCash.ToString("N0");
         counterResults.Children.Clear();
+        counterFoot.Text=UsingSkillCounters?
+            "‘우선 표시’를 누르면 해당 적이 맨 앞에 나옵니다. 아이템을 누르면 구매 목표에서 검색만 합니다. 가격은 부품 할인 전 정가입니다.":
+            "영웅의 기본 특성으로 추천해요. 실제 피해가 다르면 상황을 직접 고르세요. 가격은 부품 할인 전이며, 구매 목표 검색만으로는 예약이 바뀌지 않아요.";
+        if(UsingSkillCounters){ShowSkillCounters();return;}
         var list=RankCounters(0).Take(6).ToList();
         if(list.Count==0){
             counterHead.Text="어떤 상황에서 자주 쓰러지나요?";
@@ -247,7 +271,7 @@ namespace LaneCoach {
                 {Threat.Tank,"공격해도 적의 체력이 잘 안 줄어요"},
                 {Threat.Channel,"여러 초 동안 이어지는 궁극기를 끊고 싶어요"}}){
                 int issue=(int)pair.Key;
-                var card=CounterButton("",delegate{counterFocus=issue;ShowCounters();});
+                var card=CounterButton("",delegate{skillView=false;counterFocus=issue;ShowCounters();});
                 var labels=new StackPanel();
                 labels.Children.Add(Text(pair.Value,16,white,true));
                 var link=Text(threatNames[issue]+" 대응 보기  →",15,green);link.Margin=new Thickness(0,12,0,0);labels.Children.Add(link);
@@ -287,10 +311,7 @@ namespace LaneCoach {
         var actions=Row(-1,162);actions.Height=36;
         var budget=counterCash<0?"정가 기준":counterCash<item.Price?(item.Price-counterCash).ToString("N0")+" 영혼 부족":HasCash?"정가 구매 가능":"전환 시 정가 충족";
         Add(actions,Text(budget,14,counterCash>=item.Price?green:grey),0);
-        var action=CounterButton("구매 목표에서 찾기",delegate{
-            Btn("ShopGoal").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var q=Get<TextBox>("ShopQuery");q.Text=item.Name;q.SelectAll();q.Focus();
-        });
+        var action=CounterButton("구매 목표에서 찾기",()=>LookUpCounter(item));
         action.FontSize=14;action.Foreground=green;action.ToolTip=item.English+" 검색 · 직접 선택하면 목표가 바뀌어요.";
         Add(actions,action,1);
         body.Children.Add(actions);

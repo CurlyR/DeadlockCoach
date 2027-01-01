@@ -141,6 +141,7 @@ namespace LaneCoach {
         else if(preparing)DisplayBrawlStrip(client,now);
         else if(canDraw&&tabHeld&&!Blocking&&!DraftActive&&!LowHealth&&!showingRisk&&
                 (counterEnemies.Count!=0||counterFocus>=0)){
+            if(UsingSkillCounters){DisplaySkillCounters(client);return;}
             var hints=CounterHints(0);
             if(hints.Length>0){
                 string text="대응 후보      "+String.Join("       /       ",hints);
@@ -178,7 +179,7 @@ namespace LaneCoach {
     }
     void DisplayDraft(D.Rectangle client,DraftRead read){
         int hero=DraftHeroId;
-        string key="pick/"+autoHero+"/"+BrawlSelection+"/"+hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
+        string key="pick/"+autoHero+"/"+BrawlSelection+"/"+hero+"/"+read.Arc+"/"+RoundLabel+"/"+counterFocus+"/"+skillView+"/"+priorityEnemy+"/"+String.Join(",",counterEnemies)+"/"+
             read.Broker+"/"+read.Covered+"/"+read.RetryTitle+"/"+read.RewardKey();
         if(read.Arc&&HoveringWheel(client,coveredDraft!=null&&!coveredDraft.RetryTitle)){
             ShowDraftLayer(client,"hover/"+key,460,72,()=>BrawlStrip(hero,read,false,true),dock:DraftHoverBounds(client));
@@ -198,7 +199,9 @@ namespace LaneCoach {
             var subject=DraftPosition(i,read.Arc)+"   "+item.Name+(up?"  강화":"")+(on?"    추천":"");
             var values=who+"   ·   "+(f==null?"집계 없음":f.Grade+"    승률 "+f.Rate+"    "+f.Count.ToString("N0")+"건");
             string reason=CounterKind(id);
-            if(reason!="")reason+=" · "+item.Tip;
+            var answer=MatchSkill(id);
+            if(answer!=null)reason=LaneName(answer.Hero)+" "+answer.Title+" · "+answer.Method;
+            else if(reason!="")reason+=" · "+item.Tip;
             var extras=read.Extras(i);
             string detail=extras.Length>0?BonusLine(extras):reason==""?item.Tip:reason;
             var title=BrawlLine(subject,17,on?green:white);title.Height=21;lines.Children.Add(title);

@@ -12,6 +12,10 @@ namespace LaneCoach {
     readonly int[] pending=new int[12],confirmed=new int[12];
     double sampled=-100;
     internal int Enemy(int i){return confirmed[6+i];}
+    internal int EnemyPair(int self){
+        int slot=self==0?-1:Array.IndexOf(confirmed,self,0,6);
+        return slot<0?-1:slot/2*2;
+    }
     internal void Break(){sampled=-100;Array.Clear(pending,0,12);}
     internal void Reset(){Break();Array.Clear(confirmed,0,12);}
     internal bool Observe(TopBarFrame f,double now){
@@ -134,6 +138,7 @@ namespace LaneCoach {
     void ResetTopBar(){
         BreakTopBar();nextBar=0;topRoster.Reset();
         Array.Clear(laneDetected,0,4);laneKey=null;
+        ClearDetectedCounters();
     }
     void AcceptTop(TopBarFrame frame,int s,double now){
         if(!ScanEnabled||frame==null||frame.Matched<5){BreakTopBar();PaintLanePanel(s);return;}

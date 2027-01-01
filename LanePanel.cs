@@ -62,7 +62,7 @@ namespace LaneCoach {
         if(PickingLane)ClosePanel();
     }
     bool CanImportLane(){
-        return LaneId(2)==0&&LaneId(3)==0&&counterEnemies.Count>=1&&counterEnemies.Count<=2&&
+        return manualCounters&&LaneId(2)==0&&LaneId(3)==0&&counterEnemies.Count>=1&&counterEnemies.Count<=2&&
             counterEnemies.All(id=>id!=LaneId(0)&&id!=LaneId(1));
     }
     void PaintLanePanel(int s){
@@ -70,7 +70,7 @@ namespace LaneCoach {
         var self=CurrentHero;
         if(!autoHero||!hudOn)laneAutoSelf=0;
         else if(self!=null)laneAutoSelf=self.Id;
-        ProjectLane();PaintUltimates(s);
+        ProjectLane();SyncSkillEnemies(s);PaintUltimates(s);
         var hint=SnackHint(s,MapAligned);
         Txt("SnackHelp").Text=hint!=""?hint:Now<peekUntil&&!foreground?"게임으로 돌아가면 가까운 간식 후보를 찾아요.":
             hidePins?"표식 보이기를 누르면 게임에서 간식을 찾을 수 있어요.":
@@ -148,7 +148,7 @@ namespace LaneCoach {
                 Add(row,tip,1);body.Children.Add(row);
             }
             var guide=lessons[id];
-            b.ToolTip=guide.Role+"   ·   "+(friendly?guide.Playing:guide.Against)+"\n클릭해서 영웅 변경";
+            b.ToolTip=guide.Role+"   ·   "+(friendly?guide.Playing:guide.Against+SkillToolTip(id))+"\n클릭해서 영웅 변경";
         }
         b.Content=body;
     }

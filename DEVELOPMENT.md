@@ -2,6 +2,14 @@
 
 **소스와 배포 이력은 [CurlyR/DeadlockCoach](https://github.com/CurlyR/DeadlockCoach)에서 관리합니다.** 정식판의 기준 소스는 `main`입니다. Google Drive의 문서는 백업이므로 저장소의 코드와 차이가 날 수 있습니다.
 
+## 적팀 스킬별 카운터 아이템 · v1.14.11
+
+- `skill-counters.tsv`에는 영웅 ID, 스킬 번호(1~4), 상점 아이템 ID, 대응 방식, 사용 시점을 탭으로 구분해 기록합니다. `SkillCounters.cs`가 영웅별로 서로 다른 스킬 두 개와 아이템 두 개를 검사하고 `hero-guide.tsv`와 `items.tsv`에서 스킬 이름과 상점 정보를 읽습니다.
+- 패치 때 [스킬](https://api.deadlock-api.com/v1/assets/items/by-type/ability?language=english)과 [상점](https://api.deadlock-api.com/v1/assets/items/by-type/upgrade?language=english)의 ID, 효과와 정가를 대조하세요. [충격의 모루](https://deadlock.wiki/Knockdown)의 기절 지연, [침묵파](https://deadlock.wiki/Silence_Wave)의 시전 전 사용, [마법 해제](https://deadlock.wiki/Dispel_Magic)와 [둔화 주술](https://deadlock.wiki/Slowing_Hex)의 적용 목록, [마법 방어](https://deadlock.wiki/Counterspell)나 [무장 해제 주술](https://deadlock.wiki/Disarming_Hex)의 스킬별 예외도 확인하세요.
+- `SyncSkillEnemies`는 기존 `LaneRoster`에서 경기 시작 뒤 두 번 확인한 적과 직접 지정한 라인 상대를 합칩니다. 추가 화면 캡처를 하지 않습니다. 카운터 창을 직접 수정하면 수동 목록으로 전환합니다. 일반전과 랭크전의 Tab 안내 순서는 우선 지정한 적, 라인 상대, 나머지 적입니다. 화면 너비가 높이의 1.76배 미만이면 앞의 두 명만 아래에 표시합니다.
+- `SharedCounter`는 대응 가능한 영웅 수가 가장 많고 동률이면 더 저렴한 아이템을 표시합니다. `CounterFit`은 길거리 난투에서 직접 고른 적의 스킬에 맞는 후보를 우선 지정 6점, 공통 대응 5점, 단일 대응 4점으로 비교합니다. 조합이나 상황 탭은 기존 0~3점 기준을 유지합니다. 일반전 브로커 승률 추천은 독립적입니다.
+- `SkillCounterTests.cs`에서 44명과 88개 스킬, 중복·누락 방지, 수동 수정, 우선순위, 검색 후 구매 목표 유지, Tab 안내 창 재사용과 포커스 전환, 난투 비교, 경기 초기화를 확인합니다. `skill-counters.png`, `skill-counter-tab.png`, `skill-counter-narrow.png`로 배치를 점검하세요.
+
 ## 경기 종료 후 메인 화면 복귀 · v1.14.10
 
 - `ModeCoach.cs`에서 진행 중이던 경기의 결과·메뉴를 두 번 확인하면 `ReturnHome`을 호출합니다. 고정 모드도 종료를 판독하며 경기 종료 후 자동 구분을 복원합니다. 모드 인식 끔과 HUD 인식 끔 설정은 유지합니다.
@@ -96,7 +104,7 @@
 
 ## 라인전 분석과 회복 간식 강조 · v1.13.0
 
-- `Main.xaml`의 일반전·랭크전 오른쪽 패널은 `LanePanel.cs`가 관리합니다. 나와 같은 라인의 아군 한 명, 적 두 명을 자동으로 찾거나 직접 선택할 수 있습니다. 상대 두 칸이 비어 있고 카운터에 등록한 1~2명이 우리 편과 겹치지 않을 때만 가져올 수 있습니다. 이미 고른 영웅은 다른 칸에서 제외하고, 자동 인식 결과가 겹치면 중복을 해소할 때까지 조합 분석을 보류합니다.
+- `Main.xaml`의 일반전·랭크전 오른쪽 패널은 `LanePanel.cs`가 관리합니다. 나와 같은 라인의 아군 한 명, 적 두 명을 자동으로 찾거나 직접 선택할 수 있습니다. 상대 두 칸이 비어 있고 카운터에 직접 등록한 1~2명이 우리 편과 겹치지 않을 때만 가져올 수 있습니다. 이미 고른 영웅은 다른 칸에서 제외하고, 자동 인식 결과가 겹치면 중복을 해소할 때까지 조합 분석을 보류합니다.
 - `lane-profiles.tsv`에는 `builds.tsv` 영웅 ID별로 특성, 시작 기술, 연계 기술, 강점, 약점, 주의할 기술을 넣습니다. 기술 번호와 설명은 `hero-guide.tsv`와 함께 검토하세요. `LaneAnalysis.cs`의 `Compare`는 상대 한 명부터 공략을 제안하고 2 대 2에서는 우선 대상, 구도, 공격 순서, 주의 사항을 계산합니다. 조합 분석은 정적 특성을 사용합니다. 상대 궁극기 상태는 별도 패널에서 추정합니다.
 - `Overlay.cs`의 `PaintLaneNotice`는 8분 전까지 경기 시각 기준 9초마다 우선 상대의 약점, 연계, 다른 상대의 약점, 주의할 기술을 순환합니다. 조합이 덜 채워지면 확인한 상대와 주의 사항만 사용합니다. 시계 정지, 난투, 상대 미확인, 위험·복귀·저체력, Tab, 간식 강조 중에는 숨깁니다. 기존 18초 빌드 알림은 제거했고 빌드 버튼과 Ctrl+F11은 유지합니다.
 - `Loot.cs`에서 `PeekSnack`을 호출하면 5초 동안 `FocusSnack`이 02:30 이후의 시계, 지도 정렬·방향, 최근 위치 표본을 검사합니다. 조건을 만족하면 `SnackMarker`로 한 곳을 강조하고 `SnackHint`가 미니맵 기준 방향과 대략적인 수평 거리를 표시합니다. 근접 시에는 위를 보도록 안내합니다. 점선은 후보 방향을 가리킵니다. 실제 잔존 여부, 높이, 이동 경로는 판독하지 않습니다. 유효한 후보가 강조되는 동안 추천 원, 캠프 타이머와 경로, 슬롯머신 표식을 잠시 숨깁니다.
@@ -408,7 +416,7 @@ Alt+Tab으로 게임이 비활성화되면 `MatchClock.SetFocused`가 자동 시
 
 ## 새 버전 배포하기
 
-`v1.14.10` 다음 수정 버전을 `v1.14.11`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.11.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
+`v1.14.11` 다음 수정 버전을 `v1.14.12`로 배포한다면 `Coach.cs`를 `[assembly: AssemblyVersion("1.14.12.0")]`으로 바꾸고 테스트하세요. 아래 예시는 빌드 목록이 같은 경우입니다. 확인한 본문 경로를 $article에 지정하고, 다른 변경 파일도 이름을 지정해 추가하세요.
 
 ```powershell
 git status --short
@@ -417,10 +425,10 @@ git status --short
 ./build.ps1 -Test
 git add -- Coach.cs maintenance/build-review.json
 git diff --cached
-git commit -m "Release v1.14.11"
+git commit -m "Release v1.14.12"
 git push origin main
-git tag -a v1.14.11 -m "Deadlock Coach v1.14.11"
-git push origin v1.14.11
+git tag -a v1.14.12 -m "Deadlock Coach v1.14.12"
+git push origin v1.14.12
 ```
 
 태그를 푸시하면 [GitHub Actions](https://github.com/CurlyR/DeadlockCoach/actions)가 테스트와 빌드를 실행합니다. [최신 릴리스](https://github.com/CurlyR/DeadlockCoach/releases/latest)에 `DeadlockCoach.exe`가 올라왔는지 확인하세요. 오류를 고쳐 다시 배포할 때는 더 높은 버전을 사용하세요.

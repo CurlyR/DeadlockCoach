@@ -82,7 +82,7 @@ namespace LaneCoach {
         bool small=hover||now>=skillsUntil&&GetAsyncKeyState(0x12)>=0;
         var manual=ManualComparison();
         string key="strip/"+hero+"/"+RoundLabel+"/"+small+"/"+draftEditing+"/"+ItemPrompt()+"/"+
-            BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+String.Join(",",counterEnemies)+"/"+
+            BrawlSelection+"/"+autoHero+"/"+hudOn+"/"+counterFocus+"/"+skillView+"/"+priorityEnemy+"/"+String.Join(",",counterEnemies)+"/"+
             (manual==null?"":manual.RewardKey());
         ShowDraftLayer(client,key,460,small?72:105,()=>BrawlStrip(hero,manual,draftEditing&&!CheckingOffers,small),
             true,dock:hover?DraftHoverBounds(client):(Rect?)null);

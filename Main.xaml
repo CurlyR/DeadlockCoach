@@ -112,7 +112,7 @@
    <Grid Height="250" Margin="32,82,780,0" VerticalAlignment="Top">
     <Border x:Name="Sky" CornerRadius="16" Background="#182D2D" BorderThickness="1" BorderBrush="#354D4B"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,24,0">
-     <Button x:Name="CounterBtn" Content="카운터" Width="91" Height="37" Margin="0,0,9,0" Background="#EE16282D" Foreground="#F5CB93" BorderBrush="#776447" ToolTip="상대 영웅과 까다로운 상황별 대응 아이템"/>
+     <Button x:Name="CounterBtn" Content="카운터" Width="91" Height="37" Margin="0,0,9,0" Background="#EE16282D" Foreground="#F5CB93" BorderBrush="#776447" ToolTip="적팀 주요 스킬별 대응 아이템과 사용 타이밍 · Tab으로 빠르게 보기"/>
      <Button x:Name="FirstMatch" Content="첫 판 길잡이" Width="129" Height="37" Padding="8,3" Background="#EE16282D" BorderBrush="#52736C" ToolTip="라인에 내리는 법부터 마지막 공격까지"/>
      <Button x:Name="Builds" Margin="9,0,0,0" Width="192" Height="37" Padding="9,3" Foreground="#A3F0CE" Background="#F122483E" BorderBrush="#699985" ToolTip="영웅별 추천 빌드 번호 찾기 · 코치에서 Ctrl + F">
       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,4,8,0"/><Viewbox MaxWidth="148" Height="24" StretchDirection="DownOnly"><TextBlock x:Name="BuildBadge" Text="영웅 빌드 번호"/></Viewbox></StackPanel>
